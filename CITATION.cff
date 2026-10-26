@@ -1,0 +1,26 @@
+
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: rl
+abstract: |-
+  Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed and aims to become self-hosting. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is meant to be written in small, test-gated pieces so that small local language models can generate much of it.
+authors:
+  - family-names: Doiel
+    given-names: R. S.
+    orcid: https://orcid.org/0000-0003-0900-6903
+    email: rsdoiel@gmail.com
+
+
+repository-code: "https://github.com/rsdoiel/rl"
+version: 0.0.0
+
+
+license-url: "https://www.gnu.org/licenses/agpl-3.0.txt"
+keywords:
+  - lisp
+  - webassembly
+  - wazero
+  - bootstrapping
+  - self-hosting
+

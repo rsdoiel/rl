@@ -1,0 +1,32 @@
+;; Unit 010: tags. Pure functions on values; no memory access.
+;; See contract/CONTRACT.md "Value tags".
+
+;; fix(n) -> n << 1 | 1
+(func $fix (export "fix") (param $n i32) (result i32)
+  (i32.or (i32.shl (local.get $n) (i32.const 1)) (i32.const 1)))
+
+;; unfix(v) -> v >> 1, arithmetic
+(func $unfix (export "unfix") (param $v i32) (result i32)
+  (i32.shr_s (local.get $v) (i32.const 1)))
+
+;; is_fix(v) -> 1 if bit 0 is set
+(func $is_fix (export "is_fix") (param $v i32) (result i32)
+  (i32.and (local.get $v) (i32.const 1)))
+
+;; is_pair(v) -> 1 if the low three bits are 100
+(func $is_pair (export "is_pair") (param $v i32) (result i32)
+  (i32.eq (i32.and (local.get $v) (i32.const 7)) (i32.const 4)))
+
+;; is_nil(v) -> 1 if v == 2
+(func $is_nil (export "is_nil") (param $v i32) (result i32)
+  (i32.eq (local.get $v) (i32.const 2)))
+
+;; is_obj(v) -> 1 if the low three bits are 000 and v != 0
+(func $is_obj (export "is_obj") (param $v i32) (result i32)
+  (i32.and
+    (i32.eqz (i32.and (local.get $v) (i32.const 7)))
+    (i32.ne (local.get $v) (i32.const 0))))
+
+;; eq(a, b) -> 1 if the bits are identical
+(func $eq (export "eq") (param $a i32) (param $b i32) (result i32)
+  (i32.eq (local.get $a) (local.get $b)))

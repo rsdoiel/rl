@@ -1,0 +1,65 @@
+# Unit 040: symbols and interning.
+== make_symbol copies the bytes and records the length
+put 0x100 "foo"
+call make_symbol 0x100 3 => $s
+call is_obj $s => 1
+call is_symbol $s => 1
+call obj_type $s => 1
+call obj_len $s => 3
+call symbol_copy $s 0x4100 => 3
+get 0x4100 3 => "foo"
+
+== make_symbol objects are 8-aligned and sized align8(4+len)
+put 0x100 "abcde"
+call make_symbol 0x100 5 => 0x8100
+call heap_used => 16
+call make_symbol 0x100 4 => 0x8110
+call heap_used => 24
+
+== make_symbol does not intern
+put 0x100 "foo"
+call make_symbol 0x100 3 => $a
+call make_symbol 0x100 3 => $b
+call eq $a $b => 0
+
+== is_symbol is false for everything else
+call is_symbol nil => 0
+call is_symbol fix(1) => 0
+call is_symbol 0x8104 => 0
+call is_symbol 0 => 0
+
+== obj_type and obj_len trap on non-objects
+call obj_type nil => trap
+call obj_len fix(3) => trap
+call symbol_copy nil 0x4100 => trap
+
+== intern returns the same object for the same name
+put 0x100 "abc"
+call intern 0x100 3 => $a
+call intern 0x100 3 => $a
+call is_symbol $a => 1
+
+== intern distinguishes different names including prefixes
+put 0x100 "abc"
+call intern 0x100 3 => $abc
+put 0x100 "abd"
+call intern 0x100 3 => $abd
+put 0x100 "ab"
+call intern 0x100 2 => $ab
+call eq $abc $abd => 0
+call eq $abc $ab => 0
+call eq $abd $ab => 0
+put 0x100 "abc"
+call intern 0x100 3 => $abc
+
+== intern allocates only for new names
+put 0x100 "abc"
+call intern 0x100 3 => _
+call heap_used => 16
+call intern 0x100 3 => _
+call heap_used => 16
+
+== intern handles the empty name
+call intern 0x100 0 => $e
+call intern 0x100 0 => $e
+call obj_len $e => 0

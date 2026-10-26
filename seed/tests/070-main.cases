@@ -1,0 +1,30 @@
+# Unit 070: read_print, the spike's success check.
+== round trips
+text read_print "(1 (2 3))" => "(1 (2 3))"
+text read_print "foo" => "foo"
+text read_print "-5" => "-5"
+text read_print "()" => "()"
+text read_print "42" => "42"
+
+== whitespace and comments are normalised
+text read_print "( 1   2 )" => "(1 2)"
+text read_print "  ; c\n (a\n b) " => "(a b)"
+
+== a program-shaped form
+text read_print "(define (f x) (+ x 1))" => "(define (f x) (+ x 1))"
+text read_print "(if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))" => "(if (< n 2) n (+ (fib (- n 1)) (fib (- n 2))))"
+
+== only the first form is read
+text read_print "1 2 3" => "1"
+
+== empty input prints nothing
+text read_print "" => ""
+text read_print "   ; nothing" => ""
+
+== bad input traps
+text read_print "(1" => trap
+text read_print ")" => trap
+text read_print "2000000000" => trap
+
+== a deep list
+text read_print "((((((((((((((((((((x))))))))))))))))))))" => "((((((((((((((((((((x))))))))))))))))))))"

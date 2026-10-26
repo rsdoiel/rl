@@ -1,0 +1,38 @@
+# Unit 030: pairs. Heap starts at 0x8100, so the first pair is 0x8100|4.
+== cons returns a tagged pair at the heap start
+call cons fix(1) nil => 0x8104
+call cons fix(2) nil => 0x810C
+
+== cons car cdr
+call cons fix(1) nil => $p
+call is_pair $p => 1
+call car $p => fix(1)
+call cdr $p => nil
+
+== cons uses eight bytes
+call heap_used => 0
+call cons 1 2 => _
+call heap_used => 8
+
+== set_car and set_cdr return the pair
+call cons fix(1) fix(2) => $p
+call set_car $p fix(9) => $p
+call set_cdr $p fix(8) => $p
+call car $p => fix(9)
+call cdr $p => fix(8)
+
+== a list is pairs linked through cdr
+call cons fix(2) nil => $b
+call cons fix(1) $b => $a
+call car $a => fix(1)
+call cdr $a => $b
+call car $b => fix(2)
+call cdr $b => nil
+
+== car cdr and setters trap on non-pairs
+call car nil => trap
+call car fix(1) => trap
+call cdr nil => trap
+call cdr 0x8108 => trap
+call set_car nil fix(1) => trap
+call set_cdr fix(1) fix(1) => trap

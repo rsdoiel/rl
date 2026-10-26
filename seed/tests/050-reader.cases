@@ -1,0 +1,147 @@
+# Unit 050: the reader. Each case puts source at INBUF (0x100) and calls
+# read_init with its length.
+== is_digit and is_delim
+call is_digit 48 => 1
+call is_digit 57 => 1
+call is_digit 47 => 0
+call is_digit 58 => 0
+call is_digit -1 => 0
+call is_delim -1 => 1
+call is_delim 32 => 1
+call is_delim 10 => 1
+call is_delim 9 => 1
+call is_delim 13 => 1
+call is_delim 40 => 1
+call is_delim 41 => 1
+call is_delim 59 => 1
+call is_delim 97 => 0
+call is_delim 45 => 0
+
+== peek does not consume and reports the end as -1
+put 0x100 "ab"
+call read_init 2 =>
+call peek => 97
+call peek => 97
+call read_init 0 =>
+call peek => -1
+
+== skip_ws skips spaces comments and newlines
+put 0x100 "  ; note\n\t x"
+call read_init 12 =>
+call skip_ws =>
+call peek => 120
+
+== integers
+put 0x100 "42"
+call read_init 2 =>
+call read => fix(42)
+
+== signed integers
+put 0x100 "-17 +5 0"
+call read_init 8 =>
+call read => fix(-17)
+call read => fix(5)
+call read => fix(0)
+
+== the fixnum range edges
+put 0x100 "1073741823 -1073741824"
+call read_init 22 =>
+call read => fix(1073741823)
+call read => fix(-1073741824)
+
+== integers outside the fixnum range trap
+put 0x100 "1073741824"
+call read_init 10 =>
+call read => trap
+
+== a huge integer traps rather than wrapping
+put 0x100 "99999999999999999999"
+call read_init 20 =>
+call read => trap
+
+== lone signs and signed words are symbols
+put 0x100 "- + -a 1a"
+call read_init 9 =>
+call read => $minus
+call is_symbol $minus => 1
+call read => $plus
+call is_symbol $plus => 1
+call eq $minus $plus => 0
+call read => $minus_a
+call is_symbol $minus_a => 1
+call read => $one_a
+call is_symbol $one_a => 1
+
+== symbols are interned
+put 0x100 "x x y"
+call read_init 5 =>
+call read => $x
+call read => $x
+call read => $y
+call eq $x $y => 0
+
+== whitespace and comments between forms
+put 0x100 "  ; hello\n  7"
+call read_init 13 =>
+call read => fix(7)
+
+== empty list is nil
+put 0x100 "()"
+call read_init 2 =>
+call read => nil
+
+== a list
+put 0x100 "(1 2)"
+call read_init 5 =>
+call read => $l
+call car $l => fix(1)
+call cdr $l => $r
+call car $r => fix(2)
+call cdr $r => nil
+
+== a nested list
+put 0x100 "(a (b))"
+call read_init 7 =>
+call read => $l
+call car $l => $a
+call is_symbol $a => 1
+call cdr $l => $r
+call car $r => $inner
+call is_pair $inner => 1
+call car $inner => $b
+call is_symbol $b => 1
+call cdr $inner => nil
+call cdr $r => nil
+
+== no spaces needed around parens
+put 0x100 "(1(2)3)"
+call read_init 7 =>
+call read => $l
+call car $l => fix(1)
+call cdr $l => $r
+call car $r => $mid
+call is_pair $mid => 1
+call cdr $r => $r2
+call car $r2 => fix(3)
+
+== end of input reads as eof
+put 0x100 "   "
+call read_init 3 =>
+call read => 26
+call read => 26
+
+== a comment at the end of input
+put 0x100 "1 ; done"
+call read_init 8 =>
+call read => fix(1)
+call read => 26
+
+== unbalanced input traps
+put 0x100 "(1 2"
+call read_init 4 =>
+call read => trap
+
+== a stray close paren traps
+put 0x100 ")"
+call read_init 1 =>
+call read => trap

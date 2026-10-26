@@ -1,0 +1,87 @@
+# Unit 060: the printer. Output goes to OUTBUF (0x4100).
+== out_byte and out_len
+call out_reset =>
+call out_len => 0
+call out_byte 104 =>
+call out_byte 105 =>
+call out_len => 2
+get 0x4100 2 => "hi"
+call out_reset =>
+call out_len => 0
+
+== print_int
+call out_reset =>
+call print_int 0 =>
+call print_int 42 =>
+call print_int -305 =>
+get 0x4100 7 => "042-305"
+call out_len => 7
+
+== print_int extremes
+call out_reset =>
+call print_int 1073741823 =>
+call print_int -1073741824 =>
+get 0x4100 21 => "1073741823-1073741824"
+
+== print fixnums
+call out_reset =>
+call print fix(7) =>
+call print fix(-12) =>
+get 0x4100 4 => "7-12"
+call out_len => 4
+
+== print immediates
+call out_reset =>
+call print nil =>
+call print true =>
+call print false =>
+get 0x4100 6 => "()#t#f"
+
+== print a symbol
+put 0x100 "hey"
+call intern 0x100 3 => $s
+call out_reset =>
+call print $s =>
+get 0x4100 3 => "hey"
+call out_len => 3
+
+== print a proper list
+call cons fix(3) nil => $c
+call cons fix(2) $c => $b
+call cons fix(1) $b => $a
+call out_reset =>
+call print $a =>
+get 0x4100 7 => "(1 2 3)"
+call out_len => 7
+
+== print a nested list
+call cons fix(3) nil => $c
+call cons fix(2) $c => $b
+call cons $b nil => $d
+call cons fix(1) $d => $a
+call out_reset =>
+call print $a =>
+get 0x4100 9 => "(1 (2 3))"
+call out_len => 9
+
+== print a list holding nil
+call cons nil nil => $a
+call out_reset =>
+call print $a =>
+get 0x4100 4 => "(())"
+
+== print a dotted pair and a dotted tail
+call cons fix(1) fix(2) => $p
+call out_reset =>
+call print $p =>
+get 0x4100 7 => "(1 . 2)"
+call cons fix(0) $p => $q
+call out_reset =>
+call print $q =>
+get 0x4100 9 => "(0 1 . 2)"
+
+== print traps on values it cannot print
+call out_reset =>
+call print 26 => trap
+call print 0x8108 => trap
+call print 6 => trap

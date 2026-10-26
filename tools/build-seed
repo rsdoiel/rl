@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# build-seed [MAX]  assemble build/seed.wasm from seed/units/NNN-*.wat, taking
+# only units numbered <= MAX (default: all). Prints "error: ..." and exits 1
+# when wat2wasm rejects the source.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+max="${1:-999}"
+mkdir -p build
+{
+    echo "(module"
+    for f in seed/units/*.wat; do
+        n="$(basename "$f" | cut -d- -f1)"
+        if [ "$((10#$n))" -le "$((10#$max))" ]; then
+            printf ';; ---- %s\n' "$f"
+            cat "$f"
+        fi
+    done
+    echo ")"
+} > build/seed.wat
+if ! out="$(wat2wasm build/seed.wat -o build/seed.wasm 2>&1)"; then
+    printf 'error: wat2wasm rejected build/seed.wat\n%s\n' "$out" | sed '2,$s/^/       /'
+    exit 1
+fi

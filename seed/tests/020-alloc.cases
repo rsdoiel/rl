@@ -1,0 +1,22 @@
+# Unit 020: the bump allocator.
+== first allocation is at the heap start and sizes round up to 8
+call alloc 1 => 0x8100
+call alloc 8 => 0x8108
+call alloc 9 => 0x8110
+call alloc 0 => 0x8120
+call alloc 16 => 0x8120
+
+== heap_used
+call heap_used => 0
+call alloc 12 => _
+call heap_used => 16
+
+== alloc grows memory past the initial two pages
+call alloc 200000 => 0x8100
+call alloc 8 => 233024
+call heap_used => 200008
+
+== alloc refuses absurd sizes
+call alloc 0x40000001 => trap
+call alloc -1 => trap
+call alloc -8 => trap

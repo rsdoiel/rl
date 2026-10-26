@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# calibrate-queue [MODEL...]  run tools/calibrate.py on each model in turn,
+# unloading each afterwards so the next one is timed on an idle machine.
+# Models that are not installed are skipped with a note. Default list: the
+# generators worth trying, largest first. Do not run other heavy work meanwhile:
+# timings (and speed) are only meaningful on a quiet machine.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+models=("$@")
+if [ ${#models[@]} -eq 0 ]; then
+    models=(granite3.3:8b granite-code:8b llama3:latest olmo-3:7b-instruct phi3:3.8b
+            qwen2.5:3b llama3.2:3b granite4:latest granite-code:latest gemma2:2b
+            llama3.2:1b tinyllama:latest)
+fi
+for m in "${models[@]}"; do
+    if ! ollama list | awk 'NR>1{print $1}' | grep -qx "$m"; then
+        echo "=== $m: not installed, skipped"
+        continue
+    fi
+    echo "=== $m  $(date +%T)"
+    uv run tools/calibrate.py "$m" --attempts 3
+    ollama stop "$m" >/dev/null 2>&1
+done
+echo "=== queue finished $(date +%T)"

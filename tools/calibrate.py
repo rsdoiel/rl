@@ -1,0 +1,184 @@
+# /// script
+# requires-python = ">=3.10"
+# ///
+"""Calibration driver (throwaway): can a small local model write one seed function?
+
+usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...]
+
+For each task the function is removed from a scratch copy of the repository,
+the model is given the contract, reference functions and the function header,
+and its answer is put back and run through tools/rlgate. A failure is sent back
+for another attempt. One JSON line per attempt goes to testout/calibrate-*.jsonl.
+Talks to Ollama at $OLLAMA_URL (default http://localhost:11434) with the standard library only.
+"""
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+
+# task name -> (unit file, gate number)
+TASKS = {
+    "is_digit": ("050-reader.wat", 50),
+    "is_delim": ("050-reader.wat", 50),
+    "all_digits": ("050-reader.wat", 50),
+    "print_uint": ("060-printer.wat", 60),
+}
+# reference functions shown in every prompt (never a task itself)
+REFERENCES = [("010-tags.wat", "is_obj"), ("060-printer.wat", "print_symbol"), ("030-pairs.wat", "cons")]
+
+
+def balanced_from(text, start):
+    """Index just past the form that opens at text[start] == '('. Skips ';;' comments."""
+    depth, i = 0, start
+    while i < len(text):
+        c = text[i]
+        if c == ";" and text.startswith(";;", i):
+            i = text.find("\n", i)
+            if i < 0:
+                break
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    raise ValueError("unbalanced parentheses")
+
+
+def find_func(text, name):
+    """(comment_start, func_start, func_end) for (func $name ..., comment_start covers the ';;' block above."""
+    m = re.search(r"\(func \$%s[ \n]" % re.escape(name), text)
+    if not m:
+        raise KeyError(name)
+    start, end = m.start(), balanced_from(text, m.start())
+    c = start
+    lines = text[:start].split("\n")[:-1]
+    while lines and lines[-1].startswith(";;"):
+        c -= len(lines.pop()) + 1
+    return c, start, end
+
+
+def header_of(func_text):
+    return func_text.split("\n")[0]
+
+
+def extract_func(reply):
+    """First complete (func ...) form in the reply, preferring a fenced block."""
+    blocks = re.findall(r"```[a-zA-Z]*\n(.*?)```", reply, re.S)
+    for body in blocks + [reply]:
+        m = re.search(r"\(func\b", body)
+        if m:
+            try:
+                return body[m.start():balanced_from(body, m.start())]
+            except ValueError:
+                continue
+    return None
+
+
+# Retries must differ from the first try: a fixed seed at low temperature gave
+# near-identical answers on every attempt in the first run.
+TEMPERATURES = [0.2, 0.5, 0.8, 0.8, 0.8]
+
+
+def chat(model, messages, attempt, timeout):
+    req = urllib.request.Request(
+        URL + "/api/chat",
+        data=json.dumps({"model": model, "messages": messages, "stream": False, "keep_alive": "30m",
+                         "options": {"temperature": TEMPERATURES[min(attempt, len(TEMPERATURES)) - 1],
+                                     "seed": attempt, "num_ctx": 8192, "num_predict": 700}}).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def build_prompt(task, unit_text, scratch):
+    contract = (REPO / "contract/CONTRACT.md").read_text()
+    refs = ""
+    for unit, name in REFERENCES:
+        t = (REPO / "seed/units" / unit).read_text()
+        c, _, e = find_func(t, name)
+        refs += t[c:e] + "\n\n"
+    c, s, e = find_func(unit_text, task)
+    spec = unit_text[c:s].strip()
+    hdr = header_of(unit_text[s:e])
+    return (
+        "You write WebAssembly text format (WAT) for wat2wasm 1.0.36, in the same folded style as the examples.\n"
+        "Reply with exactly one complete (func ...) form in a ```wat block and nothing else. Do not write a (module).\n"
+        "Use only the globals, functions and layouts in the contract. Start from exactly the header line given.\n\n"
+        "## Contract\n\n" + contract + "\n## Example functions from the same module\n\n```wat\n" + refs + "```\n\n"
+        "## Your task\n\n" + spec + "\n\nHeader to start from:\n\n```wat\n" + hdr + "\n```\n"
+    )
+
+
+def run_task(model, task, attempts, timeout, log):
+    unit, gate_n = TASKS[task]
+    scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
+    work = scratch / "repo"
+    shutil.copytree(REPO, work, ignore=shutil.ignore_patterns(".git", "build", "bin", "testout", "__pycache__"))
+    upath = work / "seed/units" / unit
+    original = upath.read_text()
+    c, s, e = find_func(original, task)
+    upath.write_text(original[:c] + original[e:])  # function and its comment removed
+    prompt = build_prompt(task, original, scratch)
+    messages = [{"role": "user", "content": prompt}]
+    for n in range(1, attempts + 1):
+        t0 = time.time()
+        try:
+            resp = chat(model, messages, n, timeout)
+        except Exception as ex:  # server down, timeout
+            log({"task": task, "attempt": n, "error": f"chat: {ex}"})
+            return False
+        reply = resp["message"]["content"]
+        func = extract_func(reply)
+        ev = resp.get("eval_count", 0)
+        evd = resp.get("eval_duration", 1) / 1e9
+        rec = {"model": model, "task": task, "attempt": n, "seconds": round(time.time() - t0, 1),
+               "load_seconds": round(resp.get("load_duration", 0) / 1e9, 1),
+               "prompt_tokens": resp.get("prompt_eval_count"),
+               "tokens": ev, "tok_per_s": round(ev / evd, 2) if evd else None, "reply": reply}
+        if func is None:
+            rec["result"] = "no_func"
+            feedback = "I could not find a complete (func ...) form in your reply. Reply with one ```wat block holding one complete (func ...)."
+        else:
+            upath.write_text(original[:c] + original[e:] + "\n" + func + "\n")
+            g = subprocess.run(["tools/rlgate", str(gate_n)], cwd=work, capture_output=True, text=True, timeout=600)
+            out = (g.stdout + g.stderr).strip()
+            rec["gate_exit"] = g.returncode
+            rec["gate_tail"] = "\n".join(out.splitlines()[-12:])
+            rec["result"] = "pass" if g.returncode == 0 else "fail"
+            feedback = "The gate failed:\n\n" + rec["gate_tail"] + "\n\nFix the function. Reply with one complete (func ...) in a ```wat block."
+        log(rec)
+        if rec["result"] == "pass":
+            shutil.rmtree(scratch, ignore_errors=True)
+            return True
+        messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": feedback}]
+    shutil.rmtree(scratch, ignore_errors=True)
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("model")
+    ap.add_argument("--attempts", type=int, default=3)
+    ap.add_argument("--tasks", default=",".join(TASKS))
+    ap.add_argument("--timeout", type=int, default=900, help="seconds allowed per model call")
+    a = ap.parse_args()
+    out = REPO / "testout"
+    out.mkdir(exist_ok=True)
+    path = out / f"calibrate-{a.model.replace(':', '_').replace('/', '_')}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    f = path.open("a")
+
+    def log(rec):
+        f.write(json.dumps(rec) + "\n")
+        f.flush()
+        print(f"{rec.get('task')} attempt {rec.get('attempt')}: {rec.get('result', rec.get('error'))}"
+              f" ({rec.get('seconds')}s, load {rec.get('load_seconds')}s, {rec.get('tokens')} tok, {rec.get('tok_per_s')} tok/s)", flush=True)
+
+    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log) for t in a.tasks.split(",")}
+    print(json.dumps({"model": a.model, "passed": ok, "log": str(path)}), flush=True)
+    sys.exit(0 if all(ok.values()) else 1)
+
+
+main()

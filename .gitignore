@@ -1,0 +1,11 @@
+dialog.txt.bak
+bin/
+dist/
+testout/
+*.wasm
+!seed/seed.wasm
+.env
+*.env
+build/
+testout-calibrate.log
+dialog.txt

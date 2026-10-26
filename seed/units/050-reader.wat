@@ -1,0 +1,149 @@
+;; Unit 050: the reader. See contract/CONTRACT.md "Unit 050". Reads from $rp
+;; up to $re. read and read_list recurse on the Wasm call stack.
+
+;; read_init(len): point the reader at len bytes of INBUF. Traps if len > 0x4000.
+(func $read_init (export "read_init") (param $len i32)
+  (if (i32.gt_u (local.get $len) (i32.const 0x4000))
+    (then unreachable))
+  (global.set $rp (i32.const 0x100))
+  (global.set $re (i32.add (i32.const 0x100) (local.get $len))))
+
+;; peek() -> the next byte without consuming it, or -1 at the end
+(func $peek (export "peek") (result i32)
+  (if (result i32) (i32.ge_u (global.get $rp) (global.get $re))
+    (then (i32.const -1))
+    (else (i32.load8_u (global.get $rp)))))
+
+;; is_digit(c) -> 1 for '0'..'9'
+(func $is_digit (export "is_digit") (param $c i32) (result i32)
+  (i32.lt_u (i32.sub (local.get $c) (i32.const 48)) (i32.const 10)))
+
+;; is_delim(c) -> 1 for end (-1), space, tab, CR, LF, '(' , ')' and ';'
+(func $is_delim (export "is_delim") (param $c i32) (result i32)
+  (i32.or
+    (i32.or
+      (i32.or (i32.eq (local.get $c) (i32.const -1)) (i32.eq (local.get $c) (i32.const 32)))
+      (i32.or (i32.eq (local.get $c) (i32.const 9)) (i32.eq (local.get $c) (i32.const 10))))
+    (i32.or
+      (i32.or (i32.eq (local.get $c) (i32.const 13)) (i32.eq (local.get $c) (i32.const 40)))
+      (i32.or (i32.eq (local.get $c) (i32.const 41)) (i32.eq (local.get $c) (i32.const 59))))))
+
+;; skip_ws(): skip spaces, tabs, CR, LF and ';' comments (to end of line)
+(func $skip_ws (export "skip_ws")
+  (local $c i32)
+  (loop $again
+    (local.set $c (call $peek))
+    (if (i32.or
+          (i32.or (i32.eq (local.get $c) (i32.const 32)) (i32.eq (local.get $c) (i32.const 9)))
+          (i32.or (i32.eq (local.get $c) (i32.const 10)) (i32.eq (local.get $c) (i32.const 13))))
+      (then
+        (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+        (br $again)))
+    (if (i32.eq (local.get $c) (i32.const 59))
+      (then
+        (block $eol
+          (loop $skip
+            (local.set $c (call $peek))
+            (br_if $eol (i32.eq (local.get $c) (i32.const -1)))
+            (br_if $eol (i32.eq (local.get $c) (i32.const 10)))
+            (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+            (br $skip)))
+        (br $again)))))
+
+;; all_digits(from, to) -> 1 if every byte in [from, to) is a digit
+(func $all_digits (param $from i32) (param $to i32) (result i32)
+  (loop $next
+    (if (i32.ge_u (local.get $from) (local.get $to))
+      (then (return (i32.const 1))))
+    (if (i32.eqz (call $is_digit (i32.load8_u (local.get $from))))
+      (then (return (i32.const 0))))
+    (local.set $from (i32.add (local.get $from) (i32.const 1)))
+    (br $next))
+  (i32.const 0))
+
+;; parse_int(neg, from, to) -> fixnum of the decimal digits in [from, to).
+;; Traps if the value is outside -1073741824 .. 1073741823. Digits are
+;; accumulated unsigned; 107374182 is the largest value that can take another
+;; digit without passing 1073741824.
+(func $parse_int (param $neg i32) (param $from i32) (param $to i32) (result i32)
+  (local $acc i32)
+  (loop $next
+    (if (i32.lt_u (local.get $from) (local.get $to))
+      (then
+        (if (i32.gt_u (local.get $acc) (i32.const 107374182))
+          (then unreachable))
+        (local.set $acc
+          (i32.add (i32.mul (local.get $acc) (i32.const 10))
+                   (i32.sub (i32.load8_u (local.get $from)) (i32.const 48))))
+        (if (i32.gt_u (local.get $acc) (i32.const 1073741824))
+          (then unreachable))
+        (local.set $from (i32.add (local.get $from) (i32.const 1)))
+        (br $next))))
+  (if (local.get $neg)
+    (then (return (call $fix (i32.sub (i32.const 0) (local.get $acc))))))
+  (if (i32.gt_u (local.get $acc) (i32.const 1073741823))
+    (then unreachable))
+  (call $fix (local.get $acc)))
+
+;; read_atom() -> a fixnum if the token is [+-]digits, otherwise an interned symbol
+(func $read_atom (export "read_atom") (result i32)
+  (local $start i32)
+  (local $ds i32)
+  (local $c i32)
+  (local.set $start (global.get $rp))
+  (loop $scan
+    (if (i32.eqz (call $is_delim (call $peek)))
+      (then
+        (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+        (br $scan))))
+  (local.set $ds (local.get $start))
+  (local.set $c (i32.load8_u (local.get $start)))
+  (if (i32.or (i32.eq (local.get $c) (i32.const 43)) (i32.eq (local.get $c) (i32.const 45)))
+    (then (local.set $ds (i32.add (local.get $start) (i32.const 1)))))
+  (if (i32.and
+        (i32.lt_u (local.get $ds) (global.get $rp))
+        (call $all_digits (local.get $ds) (global.get $rp)))
+    (then
+      (return (call $parse_int
+                (i32.eq (local.get $c) (i32.const 45))
+                (local.get $ds)
+                (global.get $rp)))))
+  (call $intern (local.get $start) (i32.sub (global.get $rp) (local.get $start))))
+
+;; read_list() -> the list up to the matching ')'. '(' is already consumed.
+;; Traps at the end of input.
+(func $read_list (export "read_list") (result i32)
+  (local $head i32)
+  (local $tail i32)
+  (local $cell i32)
+  (local.set $head (i32.const 2))
+  (loop $next
+    (call $skip_ws)
+    (if (i32.eq (call $peek) (i32.const -1))
+      (then unreachable))
+    (if (i32.eq (call $peek) (i32.const 41))
+      (then
+        (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+        (return (local.get $head))))
+    (local.set $cell (call $cons (call $read) (i32.const 2)))
+    (if (call $is_nil (local.get $head))
+      (then (local.set $head (local.get $cell)))
+      (else (drop (call $set_cdr (local.get $tail) (local.get $cell)))))
+    (local.set $tail (local.get $cell))
+    (br $next))
+  unreachable)
+
+;; read() -> one form; eof (26) at the end of input. Traps on a stray ')'.
+(func $read (export "read") (result i32)
+  (local $c i32)
+  (call $skip_ws)
+  (local.set $c (call $peek))
+  (if (i32.eq (local.get $c) (i32.const -1))
+    (then (return (i32.const 26))))
+  (if (i32.eq (local.get $c) (i32.const 40))
+    (then
+      (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+      (return (call $read_list))))
+  (if (i32.eq (local.get $c) (i32.const 41))
+    (then unreachable))
+  (call $read_atom))

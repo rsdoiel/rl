@@ -1,0 +1,44 @@
+# Unit 010: tags. Pure functions, no memory.
+== fix and unfix
+call fix 5 => 11
+call fix 0 => 1
+call fix -1 => -1
+call unfix 11 => 5
+call unfix fix(-7) => -7
+call unfix -1 => -1
+call unfix fix(1073741823) => 1073741823
+call unfix fix(-1073741824) => -1073741824
+
+== is_fix
+call is_fix fix(3) => 1
+call is_fix fix(-3) => 1
+call is_fix nil => 0
+call is_fix 0x8108 => 0
+call is_fix 0x810C => 0
+
+== is_pair looks at the low three bits
+call is_pair 0x810C => 1
+call is_pair 0x8108 => 0
+call is_pair fix(1) => 0
+call is_pair nil => 0
+call is_pair 0x8114 => 1
+
+== is_nil
+call is_nil nil => 1
+call is_nil false => 0
+call is_nil 0 => 0
+call is_nil fix(0) => 0
+
+== is_obj
+call is_obj 0x8108 => 1
+call is_obj 0x810C => 0
+call is_obj nil => 0
+call is_obj 0 => 0
+call is_obj fix(8) => 0
+
+== eq
+call eq 5 5 => 1
+call eq 5 7 => 0
+call eq nil nil => 1
+call eq nil false => 0
+call eq true true => 1
