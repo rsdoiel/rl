@@ -3,7 +3,7 @@
 # ///
 """Calibration driver (throwaway): can a small local model write one seed function?
 
-usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...]
+usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...] [--url URL] [--prompt full|compact]
 
 For each task the function is removed from a scratch copy of the repository,
 the model is given the contract, reference functions and the function header,
@@ -118,7 +118,8 @@ TEMPERATURES = [0.2, 0.5, 0.8, 0.8, 0.8]
 def chat(model, messages, attempt, timeout):
     req = urllib.request.Request(
         URL + "/api/chat",
-        data=json.dumps({"model": model, "messages": messages, "stream": False, "keep_alive": "30m",
+        data=json.dumps({"model": model, "messages": messages, "stream": False,
+                         **({"keep_alive": "30m"} if ":11434" in URL else {}),  # hailo-ollama answers 500 to keep_alive
                          "options": {"temperature": TEMPERATURES[min(attempt, len(TEMPERATURES)) - 1],
                                      "seed": attempt, "num_ctx": 8192, "num_predict": 700}}).encode(),
         headers={"Content-Type": "application/json"})
@@ -145,7 +146,38 @@ def build_prompt(task, unit_text, scratch):
     )
 
 
-def run_task(model, task, attempts, timeout, log):
+RULES = """Write WebAssembly text (WAT) for wat2wasm. Reply with one (func ...) in a ```wat block, nothing else, no (module).
+Rules: comments start with ;; . Folded form: (i32.add (local.get $a) (local.get $b)). Every instruction has a fixed operand count (i32.or takes exactly two). Declare locals first: (local $x i32). Set with (local.set $x VALUE). The body must leave exactly the declared result. Legal i32 ops (each written with the i32. prefix): const add sub mul div_u rem_u and or xor shl shr_u eqz eq ne lt_u le_u gt_u ge_u load load8_u store store8; others: if/then/else, block, loop, br, br_if, return, call, drop, select, global.get/set.
+Example:
+```wat
+;; is_upper(c) -> 1 for 'A'..'Z'
+(func $is_upper (export "is_upper") (param $c i32) (result i32)
+  (i32.lt_u (i32.sub (local.get $c) (i32.const 65)) (i32.const 26)))
+```
+"""
+
+
+def build_compact_prompt(task, unit_text):
+    """Short prompt for servers that fail on long input (hailo-ollama, about 3000 characters):
+    the rules and one example, the task comment and header, and the comment and header (never
+    the body) of each seed function the reference solution calls."""
+    c, s, e = find_func(unit_text, task)
+    spec = unit_text[c:s].strip()
+    hdr = header_of(unit_text[s:e])
+    helpers = ""
+    for name in dict.fromkeys(re.findall(r"\(call \$(\w+)", unit_text[s:e])):
+        for u in sorted((REPO / "seed/units").glob("*.wat")):
+            ut = u.read_text()
+            if re.search(r"\(func \$%s[ \n]" % re.escape(name), ut):
+                hc, hs, he = find_func(ut, name)
+                helpers += ut[hc:hs].strip() + "\n" + header_of(ut[hs:he]) + " ...)\n"
+                break
+    out = RULES + "\nFunctions you may call:\n" + (helpers or "(none)\n") + \
+        "\nTask:\n" + spec + "\n\nStart from exactly this header:\n```wat\n" + hdr + "\n```\n"
+    return out
+
+
+def run_task(model, task, attempts, timeout, log, prompt_kind="full"):
     unit, gate_n = TASKS[task]
     scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
     work = scratch / "repo"
@@ -155,7 +187,7 @@ def run_task(model, task, attempts, timeout, log):
     c, s, e = find_func(original, task)
     upath.write_text(original[:c] + original[e:])  # function and its comment removed
     hdr = header_of(original[s:e])
-    prompt = build_prompt(task, original, scratch)
+    prompt = build_compact_prompt(task, original) if prompt_kind == "compact" else build_prompt(task, original, scratch)
     messages = [{"role": "user", "content": prompt}]
     for n in range(1, attempts + 1):
         t0 = time.time()
@@ -168,7 +200,7 @@ def run_task(model, task, attempts, timeout, log):
         func = extract_func(reply)
         ev = resp.get("eval_count", 0)
         evd = resp.get("eval_duration", 1) / 1e9
-        rec = {"model": model, "task": task, "attempt": n, "seconds": round(time.time() - t0, 1),
+        rec = {"model": model, "backend": URL, "prompt_kind": prompt_kind, "prompt_chars": len(prompt), "task": task, "attempt": n, "seconds": round(time.time() - t0, 1),
                "load_seconds": round(resp.get("load_duration", 0) / 1e9, 1),
                "prompt_tokens": resp.get("prompt_eval_count"),
                "tokens": ev, "tok_per_s": round(ev / evd, 2) if evd else None, "reply": reply}
@@ -195,15 +227,19 @@ def run_task(model, task, attempts, timeout, log):
 
 
 def main():
+    global URL
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
     ap.add_argument("--attempts", type=int, default=3)
     ap.add_argument("--tasks", default=",".join(TASKS))
+    ap.add_argument("--url", default=URL, help="Ollama-shaped server, e.g. http://localhost:8000 for hailo-ollama")
+    ap.add_argument("--prompt", choices=["full", "compact"], default="full")
     ap.add_argument("--timeout", type=int, default=900, help="seconds allowed per model call")
     a = ap.parse_args()
+    URL = a.url
     out = REPO / "testout"
     out.mkdir(exist_ok=True)
-    path = out / f"calibrate-{a.model.replace(':', '_').replace('/', '_')}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    path = out / f"calibrate-{a.prompt}-{URL.rsplit(':', 1)[-1]}-{a.model.replace(':', '_').replace('/', '_')}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     f = path.open("a")
 
     def log(rec):
@@ -212,7 +248,7 @@ def main():
         print(f"{rec.get('task')} attempt {rec.get('attempt')}: {rec.get('result', rec.get('error'))}"
               f" ({rec.get('seconds')}s, load {rec.get('load_seconds')}s, {rec.get('tokens')} tok, {rec.get('tok_per_s')} tok/s)", flush=True)
 
-    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log) for t in a.tasks.split(",")}
+    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log, a.prompt) for t in a.tasks.split(",")}
     print(json.dumps({"model": a.model, "passed": ok, "log": str(path)}), flush=True)
     sys.exit(0 if all(ok.values()) else 1)
 
