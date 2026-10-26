@@ -77,6 +77,39 @@ def extract_func(reply):
     return None
 
 
+def splice_header(func, header):
+    """Replace the model's own header with the given one, keeping only its body.
+
+    The header is everything up to the end of the last leading (export ...), (param ...),
+    (result ...) or (type ...) child of the (func ...) form; the model sometimes drops
+    (result i32), which is a type error unrelated to its logic. Returns func unchanged
+    if it has no recognisable header.
+    """
+    i = func.find("(func") + len("(func")
+    end, depth = None, 0
+    while i < len(func):
+        c = func[i]
+        if c == ";" and func.startswith(";;", i):
+            i = func.find("\n", i)
+            if i < 0:
+                break
+        elif c == "(":
+            m = re.match(r"\((export|param|result|type)\b", func[i:])
+            if depth == 0 and not m:
+                break
+            if depth == 0:
+                i = balanced_from(func, i)
+                end = i
+                continue
+            depth += 1
+        elif c == ")":
+            break
+        i += 1
+    if end is None:
+        return func
+    return header + func[end:]
+
+
 # Retries must differ from the first try: a fixed seed at low temperature gave
 # near-identical answers on every attempt in the first run.
 TEMPERATURES = [0.2, 0.5, 0.8, 0.8, 0.8]
@@ -121,6 +154,7 @@ def run_task(model, task, attempts, timeout, log):
     original = upath.read_text()
     c, s, e = find_func(original, task)
     upath.write_text(original[:c] + original[e:])  # function and its comment removed
+    hdr = header_of(original[s:e])
     prompt = build_prompt(task, original, scratch)
     messages = [{"role": "user", "content": prompt}]
     for n in range(1, attempts + 1):
@@ -142,7 +176,9 @@ def run_task(model, task, attempts, timeout, log):
             rec["result"] = "no_func"
             feedback = "I could not find a complete (func ...) form in your reply. Reply with one ```wat block holding one complete (func ...)."
         else:
-            upath.write_text(original[:c] + original[e:] + "\n" + func + "\n")
+            spliced = splice_header(func, hdr)
+            rec["spliced"] = spliced != func
+            upath.write_text(original[:c] + original[e:] + "\n" + spliced + "\n")
             g = subprocess.run(["tools/rlgate", str(gate_n)], cwd=work, capture_output=True, text=True, timeout=600)
             out = (g.stdout + g.stderr).strip()
             rec["gate_exit"] = g.returncode

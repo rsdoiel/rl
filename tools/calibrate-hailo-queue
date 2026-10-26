@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# calibrate-hailo-queue [MODEL...]  run tools/calibrate2.py with the compact prompt against
+# hailo-ollama (:8000), one model after another. Never interrupt it mid-request: the server
+# wedges until `systemctl --user restart hailo-ollama`. It handles one request at a time.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+models=("$@")
+if [ ${#models[@]} -eq 0 ]; then
+    models=(qwen2.5-coder:1.5b llama3.2:3b qwen2.5-instruct:1.5b qwen2:1.5b deepseek_r1_distill_qwen:1.5b)
+fi
+for m in "${models[@]}"; do
+    echo "=== $m  $(date +%T)"
+    uv run tools/calibrate2.py "$m" --url http://localhost:8000 --prompt compact --attempts 3 --timeout 1800
+done
+echo "=== hailo queue finished $(date +%T)"

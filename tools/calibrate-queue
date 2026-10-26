@@ -13,7 +13,7 @@ if [ ${#models[@]} -eq 0 ]; then
             llama3.2:1b tinyllama:latest)
 fi
 for m in "${models[@]}"; do
-    if ! ollama list | awk 'NR>1{print $1}' | grep -qx "$m"; then
+    if ! ollama list | awk 'NR>1{print $1}' | grep -qxE "${m}(:latest)?"; then
         echo "=== $m: not installed, skipped"
         continue
     fi
