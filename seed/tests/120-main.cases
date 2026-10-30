@@ -1,0 +1,175 @@
+# Unit 120: eval_print, the text entry point. eval_init happens on first use.
+
+== self-evaluating forms
+text eval_print "42" => "42"
+text eval_print "-7" => "-7"
+text eval_print "#t" => "#t"
+text eval_print "#f" => "#f"
+text eval_print "()" => "()"
+
+== no forms, or an unspecified result, print nothing
+text eval_print "" => ""
+text eval_print "   ; just a comment" => ""
+text eval_print "(if #f 1)" => ""
+text eval_print "(begin)" => ""
+
+== quote
+text eval_print "(quote x)" => "x"
+text eval_print "(quote (1 2 3))" => "(1 2 3)"
+text eval_print "(quote (a . b))" => "(a . b)"
+text eval_print "(quote ())" => "()"
+text eval_print "(quote (quote x))" => "(quote x)"
+
+== quote needs exactly one argument
+text eval_print "(quote)" => trap
+text eval_print "(quote 1 2)" => trap
+
+== if
+text eval_print "(if #t 1 2)" => "1"
+text eval_print "(if #f 1 2)" => "2"
+text eval_print "(if 0 1 2)" => "1"
+text eval_print "(if () 1 2)" => "1"
+text eval_print "(if #t 1)" => "1"
+
+== if evaluates its test, and only the branch it takes
+text eval_print "(if (if #f #f #t) 10 20)" => "10"
+text eval_print "(if (if (if #t #t #f) #t #f) 1 2)" => "1"
+text eval_print "(if #t (quote a) (quote b))" => "a"
+text eval_print "(if #t 1 undefined-symbol)" => "1"
+text eval_print "(if #f undefined-symbol 2)" => "2"
+
+== if with the wrong shape traps
+text eval_print "(if)" => trap
+text eval_print "(if #t)" => trap
+text eval_print "(if 1 2 3 4)" => trap
+text eval_print "(if . 1)" => trap
+
+== begin
+text eval_print "(begin 1)" => "1"
+text eval_print "(begin 1 2 3)" => "3"
+text eval_print "(begin (quote a) (if #f 1 2))" => "2"
+text eval_print "(begin 1 . 2)" => trap
+
+== begin runs earlier forms for their effect on evaluation order, not value
+text eval_print "(begin undefined-symbol 1)" => trap
+
+== several top-level forms: the last value is printed
+text eval_print "1 2 3" => "3"
+text eval_print "(quote a) (quote b)" => "b"
+
+== a symbol that is not bound traps; special form names are not variables
+text eval_print "x" => trap
+text eval_print "quote" => trap
+
+== a symbol defined by the host evaluates to its value
+text eval_print "1" => "1"
+put 0x100 "x"
+call intern 0x100 1 => $x
+call global_define $x fix(5) =>
+text eval_print "x" => "5"
+text eval_print "(if x x 0)" => "5"
+text eval_print "(quote x)" => "x"
+
+== the stack is back to empty after each evaluation
+text eval_print "(begin 1 (if #t (begin 2 3) 4) 5)" => "5"
+call stack_depth => 0
+
+== primitives, called
+text eval_print "(+ 1 2)" => "3"
+text eval_print "(- 10 3)" => "7"
+text eval_print "(* 6 7)" => "42"
+text eval_print "(quotient 7 2)" => "3"
+text eval_print "(remainder 7 2)" => "1"
+text eval_print "(= 1 1)" => "#t"
+text eval_print "(< 1 2)" => "#t"
+text eval_print "(> 1 2)" => "#f"
+text eval_print "(cons 1 2)" => "(1 . 2)"
+text eval_print "(car (cons 1 2))" => "1"
+text eval_print "(cdr (cons 1 2))" => "2"
+text eval_print "(eq? (quote a) (quote a))" => "#t"
+text eval_print "(eq? (quote a) (quote b))" => "#f"
+text eval_print "(null? ())" => "#t"
+text eval_print "(pair? (cons 1 2))" => "#t"
+text eval_print "(number? 5)" => "#t"
+text eval_print "(symbol? (quote a))" => "#t"
+text eval_print "(not #f)" => "#t"
+text eval_print "(not 0)" => "#f"
+
+== operands are evaluated, nested
+text eval_print "(+ (* 2 3) (- 10 4))" => "12"
+text eval_print "(cons (+ 1 1) (cons (+ 1 2) ()))" => "(2 3)"
+text eval_print "(if (< 1 2) (+ 10 1) (+ 20 2))" => "11"
+text eval_print "(if (> 1 2) (+ 10 1) (+ 20 2))" => "22"
+
+== primitives and closures are values
+text eval_print "+" => "#<primitive>"
+text eval_print "(lambda (x) x)" => "#<closure>"
+text eval_print "(cons (lambda (x) x) ())" => "(#<closure>)"
+text eval_print "((lambda (f) (f 3 4)) +)" => "7"
+
+== a primitive called wrongly traps
+text eval_print "(+ 1)" => trap
+text eval_print "(+ 1 2 3)" => trap
+text eval_print "(car)" => trap
+text eval_print "(+ 1 (quote a))" => trap
+text eval_print "(+ 1073741823 1)" => trap
+text eval_print "(* 32768 32768)" => trap
+text eval_print "(quotient 1 0)" => trap
+text eval_print "(car 1)" => trap
+
+== lambda
+text eval_print "((lambda (x) x) 5)" => "5"
+text eval_print "((lambda (x y) (- x y)) 10 3)" => "7"
+text eval_print "((lambda () 7))" => "7"
+text eval_print "((lambda (x) 1 2 x) 9)" => "9"
+text eval_print "((lambda (x) (+ x x)) (+ 1 2))" => "6"
+text eval_print "((lambda (f) (f 3)) (lambda (x) (* x x)))" => "9"
+
+== a closure captures the environment where it was made
+text eval_print "(((lambda (x) (lambda (y) (+ x y))) 3) 4)" => "7"
+text eval_print "((((lambda (x) (lambda (y) (lambda (z) (+ x (+ y z))))) 1) 2) 3)" => "6"
+
+== an inner binding shadows an outer one
+text eval_print "((lambda (x) ((lambda (x) x) 2)) 1)" => "2"
+text eval_print "((lambda (x) (lambda (x) x)) 1)" => "#<closure>"
+
+== the environment is restored after a call in each position
+text eval_print "((lambda (x) (begin ((lambda (x) x) 2) x)) 1)" => "1"
+text eval_print "((lambda (x) (+ ((lambda (x) x) 2) x)) 1)" => "3"
+text eval_print "((lambda (x) (if ((lambda (x) #t) 5) x 0)) 7)" => "7"
+text eval_print "((lambda (x) (cons x ((lambda (x) x) 2))) 1)" => "(1 . 2)"
+
+== a lambda body that is not a procedure call is still a body
+text eval_print "((lambda (x) (quote done)) 1)" => "done"
+
+== calling something that is not a procedure traps
+text eval_print "(1 2)" => trap
+text eval_print "((quote a))" => trap
+text eval_print "(())" => trap
+text eval_print "(#t)" => trap
+
+== wrong argument counts and malformed lambdas trap
+text eval_print "((lambda (x) x))" => trap
+text eval_print "((lambda (x) x) 1 2)" => trap
+text eval_print "((lambda () 1) 1)" => trap
+text eval_print "((lambda (1) 1) 2)" => trap
+text eval_print "(lambda)" => trap
+text eval_print "(lambda (x))" => trap
+text eval_print "(lambda x x)" => trap
+text eval_print "(lambda . 1)" => trap
+text eval_print "(+ . 1)" => trap
+
+== tail calls do not grow the stack: 100000 iterations on a 65536-word stack
+text eval_print "((lambda (loop n) (loop loop n)) (lambda (self n) (if (= n 0) 99 (self self (- n 1)))) 100000)" => "99"
+call stack_depth => 0
+
+== a tail call from the middle of a begin
+text eval_print "((lambda (loop n) (loop loop n)) (lambda (self n) (begin 1 (if (= n 0) 77 (self self (- n 1))))) 100000)" => "77"
+call stack_depth => 0
+
+== non-tail recursion uses the stack and still works within it
+text eval_print "((lambda (go n) (go go n)) (lambda (self n) (if (= n 0) 0 (+ n (self self (- n 1))))) 1000)" => "500500"
+text eval_print "((lambda (go n) (go go n)) (lambda (self n) (if (= n 0) 0 (+ n (self self (- n 1))))) 10000)" => "50005000"
+
+== recursion deeper than the stack traps instead of corrupting memory
+text eval_print "((lambda (go n) (go go n)) (lambda (self n) (if (= n 0) 0 (+ n (self self (- n 1))))) 100000)" => trap

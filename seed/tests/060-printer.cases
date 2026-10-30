@@ -84,4 +84,16 @@ get 0x4100 9 => "(0 1 . 2)"
 call out_reset =>
 call print 26 => trap
 call print 0x8108 => trap
-call print 6 => trap
+call print 42 => trap
+
+== closures, primitives and the unspecified value print as opaque text
+call out_reset =>
+call print 0x8106 =>
+get 0x4100 10 => "#<closure>"
+call out_reset =>
+call print 0x342 =>
+get 0x4100 12 => "#<primitive>"
+call out_reset =>
+call print 34 =>
+get 0x4100 14 => "#<unspecified>"
+call out_len => 14

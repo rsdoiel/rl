@@ -1,0 +1,207 @@
+# Unit 100: the evaluator core (self-evaluating values, symbols, quote, if, begin).
+# These cases drive eval directly with forms built by cons. The text-level cases
+# are in 120-main.cases.
+
+== eval needs eval_init: without a stack it traps
+call eval fix(1) => trap
+
+== self-evaluating values
+call eval_init =>
+call eval fix(42) => fix(42)
+call eval fix(-7) => fix(-7)
+call eval true => true
+call eval false => false
+call eval nil => nil
+call eval 26 => 26
+call eval 34 => 34
+
+== eval leaves the stack as it found it
+call eval_init =>
+call eval fix(1) =>  fix(1)
+call stack_depth => 0
+
+== a symbol evaluates to its global value
+call eval_init =>
+put 0x100 "x"
+call intern 0x100 1 => $x
+call global_define $x fix(9) =>
+call eval $x => fix(9)
+call stack_depth => 0
+
+== an unbound symbol traps
+call eval_init =>
+put 0x100 "nope"
+call intern 0x100 4 => $s
+call eval $s => trap
+
+== quote returns its argument unevaluated
+call eval_init =>
+put 0x100 "quote"
+call intern 0x100 5 => $quote
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x nil => $args
+call cons $quote $args => $form
+call eval $form => $x
+
+== quote of a pair gives back that very pair
+call eval_init =>
+put 0x100 "quote"
+call intern 0x100 5 => $quote
+call cons fix(1) fix(2) => $p
+call cons $p nil => $args
+call cons $quote $args => $form
+call eval $form => $p
+
+== quote with the wrong number of arguments traps
+call eval_init =>
+put 0x100 "quote"
+call intern 0x100 5 => $quote
+call cons $quote nil => $none
+call eval $none => trap
+call cons fix(1) nil => $one
+call cons fix(2) $one => $two
+call cons $quote $two => $form
+call eval $form => trap
+
+== if picks a branch
+call eval_init =>
+put 0x100 "if"
+call intern 0x100 2 => $if
+call cons fix(2) nil => $e
+call cons fix(1) $e => $te
+call cons true $te => $t_form_args
+call cons $if $t_form_args => $t_form
+call eval $t_form => fix(1)
+call cons false $te => $f_form_args
+call cons $if $f_form_args => $f_form
+call eval $f_form => fix(2)
+call stack_depth => 0
+
+== only false is false
+call eval_init =>
+put 0x100 "if"
+call intern 0x100 2 => $if
+call cons fix(2) nil => $e
+call cons fix(1) $e => $te
+call cons nil $te => $a
+call cons $if $a => $nil_form
+call eval $nil_form => fix(1)
+call cons fix(0) $te => $b
+call cons $if $b => $zero_form
+call eval $zero_form => fix(1)
+
+== if with no else gives the unspecified value
+call eval_init =>
+put 0x100 "if"
+call intern 0x100 2 => $if
+call cons fix(1) nil => $then
+call cons false $then => $args
+call cons $if $args => $form
+call eval $form => 34
+
+== if with the wrong number of arguments traps
+call eval_init =>
+put 0x100 "if"
+call intern 0x100 2 => $if
+call cons $if nil => $f0
+call eval $f0 => trap
+call cons true nil => $a1
+call cons $if $a1 => $f1
+call eval $f1 => trap
+call cons fix(1) nil => $x
+call cons fix(1) $x => $x2
+call cons fix(1) $x2 => $x3
+call cons true $x3 => $x4
+call cons $if $x4 => $f4
+call eval $f4 => trap
+
+== begin evaluates in order and returns the last value
+call eval_init =>
+put 0x100 "begin"
+call intern 0x100 5 => $begin
+call cons fix(3) nil => $c
+call cons fix(2) $c => $b
+call cons fix(1) $b => $a
+call cons $begin $a => $form
+call eval $form => fix(3)
+call stack_depth => 0
+
+== an empty begin is unspecified; a one-form begin is that form
+call eval_init =>
+put 0x100 "begin"
+call intern 0x100 5 => $begin
+call cons $begin nil => $empty
+call eval $empty => 34
+call cons fix(7) nil => $one
+call cons $begin $one => $f
+call eval $f => fix(7)
+
+== a begin ending in a dotted tail traps
+call eval_init =>
+put 0x100 "begin"
+call intern 0x100 5 => $begin
+call cons fix(1) fix(2) => $tail
+call cons $begin $tail => $form
+call eval $form => trap
+
+== make_closure builds a cell tagged 110 and the accessors read it back
+call eval_init =>
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x nil => $params
+call cons $x nil => $body
+call cons $x fix(4) => $b
+call cons $b nil => $env
+call make_closure $params $body $env => $c
+call is_closure $c => 1
+call is_pair $c => 0
+call is_obj $c => 0
+call closure_params $c => $params
+call closure_body $c => $body
+call closure_env $c => $env
+
+== a closure cell is 16 bytes
+call make_closure nil nil nil => $a
+call heap_used => 16
+call make_closure nil nil nil => $b
+call heap_used => 32
+
+== the closure accessors trap on anything else
+call closure_params nil => trap
+call closure_body fix(3) => trap
+call closure_env 0x8104 => trap
+call closure_params 0x8100 => trap
+
+== a closure and a primitive evaluate to themselves
+call eval_init =>
+call make_closure nil nil nil => $c
+call eval $c => $c
+call eval 0x342 => 0x342
+call stack_depth => 0
+
+== evaluating a lambda form makes a closure over the empty environment
+call eval_init =>
+put 0x100 "lambda"
+call intern 0x100 6 => $lambda
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x nil => $params
+call cons $x nil => $body
+call cons $params $body => $rest
+call cons $lambda $rest => $form
+call eval $form => $c
+call is_closure $c => 1
+call closure_env $c => nil
+call car $body => $x
+call closure_params $c => $params
+call stack_depth => 0
+
+== eval_init defines the primitives
+call eval_init =>
+put 0x100 "+"
+call intern 0x100 1 => $plus
+call eval $plus => 0x42
+put 0x100 "not"
+call intern 0x100 3 => $not
+call eval $not => 0x1042

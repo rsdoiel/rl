@@ -145,3 +145,14 @@ call read => trap
 put 0x100 ")"
 call read_init 1 =>
 call read => trap
+
+== the tokens hash-t and hash-f read as booleans; longer tokens stay symbols
+put 0x100 "#t #f #tx #"
+call read_init 11 =>
+call read => true
+call read => false
+call read => $a
+call is_symbol $a => 1
+call read => $b
+call is_symbol $b => 1
+call read => 26

@@ -16,6 +16,22 @@
   (i32.store8 (global.get $op) (local.get $c))
   (global.set $op (i32.add (global.get $op) (i32.const 1))))
 
+;; Text for the values that have no readable form. They sit in the reserved
+;; low memory (see the memory map in the contract).
+(data (i32.const 0xB0) "#<closure>")
+(data (i32.const 0xBC) "#<primitive>")
+(data (i32.const 0xC8) "#<unspecified>")
+
+;; out_data(addr, len): append len bytes from addr
+(func $out_data (param $addr i32) (param $len i32)
+  (local $i i32)
+  (block $done
+    (loop $next
+      (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+      (call $out_byte (i32.load8_u (i32.add (local.get $addr) (local.get $i))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $next))))
+
 ;; print_uint(m): decimal digits of m, treated as unsigned
 (func $print_uint (param $m i32)
   (if (i32.ge_u (local.get $m) (i32.const 10))
@@ -67,7 +83,8 @@
     (call $print (local.get $tail))
     (call $out_byte (i32.const 41))))
 
-;; print(v): fixnum, symbol, list, (), #t or #f. Traps on anything else.
+;; print(v): fixnum, symbol, list, (), #t, #f, #<closure>, #<primitive> or
+;; #<unspecified>. Traps on anything else.
 (func $print (export "print") (param $v i32)
   (if (call $is_fix (local.get $v))
     (then (call $print_int (call $unfix (local.get $v))) (return)))
@@ -81,4 +98,10 @@
     (then (call $print_list (local.get $v)) (return)))
   (if (call $is_symbol (local.get $v))
     (then (call $print_symbol (local.get $v)) (return)))
+  (if (call $is_closure (local.get $v))
+    (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
+  (if (call $is_primitive (local.get $v))
+    (then (call $out_data (i32.const 0xBC) (i32.const 12)) (return)))
+  (if (i32.eq (local.get $v) (i32.const 34))
+    (then (call $out_data (i32.const 0xC8) (i32.const 14)) (return)))
   unreachable)

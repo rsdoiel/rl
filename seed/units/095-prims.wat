@@ -1,0 +1,173 @@
+;; Unit 095: primitives. See contract/CONTRACT.md "Primitives".
+;;
+;; A primitive value is an immediate: (id << 8) | 0x42. The id is the position
+;; of the primitive's name in the table below, so the order of the names IS the
+;; numbering, and call_prim dispatches on that number. The tier 1 set:
+;;
+;;   0 +   1 -   2 *   3 quotient   4 remainder   5 =   6 <   7 >   8 cons   9 eq?
+;;   10 car   11 cdr   12 null?   13 pair?   14 number?   15 symbol?   16 not
+;;
+;; ids 0 to 9 take two arguments, ids 10 to 16 take one.
+;;
+;; Fixnums are tagged (n << 1 | 1), so these functions untag with unfix, compute
+;; on plain i32 or i64, check that the answer still fits 31 bits, and tag again
+;; with fix. Overflow is a trap, never a silent wrap (contract open question 3).
+
+;; The names, NUL-separated, ended by an empty name (a second NUL).
+(data (i32.const 0x50)
+  "+\00-\00*\00quotient\00remainder\00=\00<\00>\00cons\00eq?\00car\00cdr\00null?\00pair?\00number?\00symbol?\00not\00\00")
+
+;; prim_value(id) -> the primitive value with that id
+(func $prim_value (export "prim_value") (param $id i32) (result i32)
+  (i32.or (i32.shl (local.get $id) (i32.const 8)) (i32.const 0x42)))
+
+;; prim_id(v) -> the id of a primitive. Traps unless v is a primitive.
+(func $prim_id (export "prim_id") (param $v i32) (result i32)
+  (if (i32.eqz (call $is_primitive (local.get $v)))
+    (then unreachable))
+  (i32.shr_u (local.get $v) (i32.const 8)))
+
+;; make_bool(x) -> true (18) if x is non-zero, else false (10)
+(func $make_bool (export "make_bool") (param $x i32) (result i32)
+  (select (i32.const 18) (i32.const 10) (local.get $x)))
+
+;; check_fix(v) -> v; traps unless v is a fixnum
+(func $check_fix (param $v i32) (result i32)
+  (if (i32.eqz (call $is_fix (local.get $v)))
+    (then unreachable))
+  (local.get $v))
+
+;; fix31(n) -> the fixnum for n; traps if n does not fit 31 bits. Shifting left
+;; one then arithmetic right one gives n back exactly when n fits.
+(func $fix31 (param $n i32) (result i32)
+  (if (i32.ne (i32.shr_s (i32.shl (local.get $n) (i32.const 1)) (i32.const 1))
+              (local.get $n))
+    (then unreachable))
+  (call $fix (local.get $n)))
+
+;; num_add(a, b), num_sub(a, b): fixnum results. Both operands are 31-bit, so
+;; the i32 sum or difference cannot itself overflow; only the 31-bit check can fail.
+(func $num_add (export "num_add") (param $a i32) (param $b i32) (result i32)
+  (call $fix31 (i32.add (call $unfix (call $check_fix (local.get $a)))
+                        (call $unfix (call $check_fix (local.get $b))))))
+
+(func $num_sub (export "num_sub") (param $a i32) (param $b i32) (result i32)
+  (call $fix31 (i32.sub (call $unfix (call $check_fix (local.get $a)))
+                        (call $unfix (call $check_fix (local.get $b))))))
+
+;; num_mul(a, b): the product of two 31-bit numbers needs up to 62 bits, so it
+;; is computed in i64 and wrapped back to i32 only if it survives a round trip.
+(func $num_mul (export "num_mul") (param $a i32) (param $b i32) (result i32)
+  (local $p i64)
+  (local.set $p
+    (i64.mul (i64.extend_i32_s (call $unfix (call $check_fix (local.get $a))))
+             (i64.extend_i32_s (call $unfix (call $check_fix (local.get $b))))))
+  (if (i64.ne (i64.extend_i32_s (i32.wrap_i64 (local.get $p))) (local.get $p))
+    (then unreachable))
+  (call $fix31 (i32.wrap_i64 (local.get $p))))
+
+;; num_quotient(a, b): truncated division. Traps on b == 0. The one quotient
+;; that overflows 31 bits, -2^30 / -1, is caught by fix31.
+(func $num_quotient (export "num_quotient") (param $a i32) (param $b i32) (result i32)
+  (local $y i32)
+  (local.set $y (call $unfix (call $check_fix (local.get $b))))
+  (if (i32.eqz (local.get $y))
+    (then unreachable))
+  (call $fix31 (i32.div_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
+
+;; num_remainder(a, b): the remainder has the sign of a. Traps on b == 0.
+(func $num_remainder (export "num_remainder") (param $a i32) (param $b i32) (result i32)
+  (local $y i32)
+  (local.set $y (call $unfix (call $check_fix (local.get $b))))
+  (if (i32.eqz (local.get $y))
+    (then unreachable))
+  (call $fix31 (i32.rem_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
+
+;; num_eq, num_lt, num_gt: compare two fixnums, giving true or false. Tagged
+;; fixnums keep their order, but untagging first keeps the intent obvious.
+(func $num_eq (export "num_eq") (param $a i32) (param $b i32) (result i32)
+  (call $make_bool (i32.eq (call $unfix (call $check_fix (local.get $a)))
+                           (call $unfix (call $check_fix (local.get $b))))))
+
+(func $num_lt (export "num_lt") (param $a i32) (param $b i32) (result i32)
+  (call $make_bool (i32.lt_s (call $unfix (call $check_fix (local.get $a)))
+                             (call $unfix (call $check_fix (local.get $b))))))
+
+(func $num_gt (export "num_gt") (param $a i32) (param $b i32) (result i32)
+  (call $make_bool (i32.gt_s (call $unfix (call $check_fix (local.get $a)))
+                             (call $unfix (call $check_fix (local.get $b))))))
+
+;; call_prim(id, args) -> the primitive's result. args is the list of already
+;; evaluated arguments. Traps on an unknown id or the wrong number of arguments.
+;; The if-chain is the switch: the first id that matches returns.
+(func $call_prim (export "call_prim") (param $id i32) (param $args i32) (result i32)
+  (local $a i32)
+  (local $b i32)
+  (if (i32.gt_u (local.get $id) (i32.const 16))
+    (then unreachable))
+  (if (i32.ge_u (local.get $id) (i32.const 10))
+    (then                                                 ;; one argument
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (local.set $a (call $car (local.get $args))))
+    (else                                                 ;; two arguments
+      (call $check_len (local.get $args) (i32.const 2) (i32.const 2))
+      (local.set $a (call $car (local.get $args)))
+      (local.set $b (call $car (call $cdr (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 0))
+    (then (return (call $num_add (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 1))
+    (then (return (call $num_sub (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 2))
+    (then (return (call $num_mul (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 3))
+    (then (return (call $num_quotient (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 4))
+    (then (return (call $num_remainder (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 5))
+    (then (return (call $num_eq (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 6))
+    (then (return (call $num_lt (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 7))
+    (then (return (call $num_gt (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 8))
+    (then (return (call $cons (local.get $a) (local.get $b)))))
+  (if (i32.eq (local.get $id) (i32.const 9))
+    (then (return (call $make_bool (call $eq (local.get $a) (local.get $b))))))
+  (if (i32.eq (local.get $id) (i32.const 10))
+    (then (return (call $car (local.get $a)))))
+  (if (i32.eq (local.get $id) (i32.const 11))
+    (then (return (call $cdr (local.get $a)))))
+  (if (i32.eq (local.get $id) (i32.const 12))
+    (then (return (call $make_bool (call $is_nil (local.get $a))))))
+  (if (i32.eq (local.get $id) (i32.const 13))
+    (then (return (call $make_bool (call $is_pair (local.get $a))))))
+  (if (i32.eq (local.get $id) (i32.const 14))
+    (then (return (call $make_bool (call $is_fix (local.get $a))))))
+  (if (i32.eq (local.get $id) (i32.const 15))
+    (then (return (call $make_bool (call $is_symbol (local.get $a))))))
+  ;; id 16, not: only false is false
+  (call $make_bool (i32.eq (local.get $a) (i32.const 10))))
+
+;; bind_primitives(): define every primitive in $genv, under the names in the
+;; table at 0x50, numbered by position. Walks the table with one pointer: find
+;; the NUL that ends a name, intern the bytes before it, step past the NUL.
+(func $bind_primitives (export "bind_primitives")
+  (local $p i32)
+  (local $start i32)
+  (local $id i32)
+  (local.set $p (i32.const 0x50))
+  (block $done
+    (loop $next
+      (br_if $done (i32.eqz (i32.load8_u (local.get $p))))      ;; empty name: end
+      (local.set $start (local.get $p))
+      (loop $scan
+        (if (i32.load8_u (local.get $p))
+          (then
+            (local.set $p (i32.add (local.get $p) (i32.const 1)))
+            (br $scan))))
+      (call $global_define
+        (call $intern (local.get $start) (i32.sub (local.get $p) (local.get $start)))
+        (call $prim_value (local.get $id)))
+      (local.set $id (i32.add (local.get $id) (i32.const 1)))
+      (local.set $p (i32.add (local.get $p) (i32.const 1)))     ;; step over the NUL
+      (br $next))))

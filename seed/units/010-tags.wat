@@ -30,3 +30,11 @@
 ;; eq(a, b) -> 1 if the bits are identical
 (func $eq (export "eq") (param $a i32) (param $b i32) (result i32)
   (i32.eq (local.get $a) (local.get $b)))
+
+;; is_closure(v) -> 1 if the low three bits are 110
+(func $is_closure (export "is_closure") (param $v i32) (result i32)
+  (i32.eq (i32.and (local.get $v) (i32.const 7)) (i32.const 6)))
+
+;; is_primitive(v) -> 1 if the low byte is 0x42 (an immediate whose id is v >> 8)
+(func $is_primitive (export "is_primitive") (param $v i32) (result i32)
+  (i32.eq (i32.and (local.get $v) (i32.const 0xFF)) (i32.const 0x42)))

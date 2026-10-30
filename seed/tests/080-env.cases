@@ -1,0 +1,155 @@
+# Unit 080: lists and environments.
+# Symbols are interned from the input buffer; bindings are built with cons.
+
+== list_length counts pairs
+call list_length nil => 0
+call cons fix(1) nil => $a
+call list_length $a => 1
+call cons fix(2) $a => $b
+call list_length $b => 2
+
+== list_length traps on an improper list or an atom
+call list_length fix(3) => trap
+call cons fix(1) fix(2) => $p
+call list_length $p => trap
+
+== list_reverse reverses and copies
+call list_reverse nil => nil
+call cons fix(3) nil => $c
+call cons fix(2) $c => $b
+call cons fix(1) $b => $a
+call list_reverse $a => $r
+call car $r => fix(3)
+call car $a => fix(1)
+call list_length $r => 3
+call cdr $r => $r2
+call car $r2 => fix(2)
+call cdr $r2 => $r3
+call car $r3 => fix(1)
+call cdr $r3 => nil
+
+== list_reverse traps on an improper list
+call cons fix(1) fix(2) => $p
+call list_reverse $p => trap
+call list_reverse fix(1) => trap
+
+== env_lookup finds a local binding and returns the pair
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x fix(7) => $bx
+call cons $bx nil => $env
+call env_lookup $x $env => $bx
+call cdr $bx => fix(7)
+
+== env_lookup prefers the innermost binding
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x fix(1) => $outer
+call cons $x fix(2) => $inner
+call cons $outer nil => $e1
+call cons $inner $e1 => $e2
+call env_lookup $x $e2 => $inner
+call env_lookup $x $e1 => $outer
+
+== env_lookup falls back to the globals
+put 0x100 "g"
+call intern 0x100 1 => $g
+call global_define $g fix(5) =>
+call env_lookup $g nil => $b
+call cdr $b => fix(5)
+
+== a local binding shadows a global
+put 0x100 "x"
+call intern 0x100 1 => $x
+call global_define $x fix(1) =>
+call cons $x fix(2) => $lb
+call cons $lb nil => $env
+call env_lookup $x $env => $lb
+call env_lookup $x nil => $gb
+call cdr $gb => fix(1)
+
+== env_lookup traps on an unbound symbol or a malformed environment
+put 0x100 "nope"
+call intern 0x100 4 => $s
+call env_lookup $s nil => trap
+call cons fix(1) nil => $bad
+call env_lookup $s $bad => trap
+call env_lookup $s fix(1) => trap
+
+== global_define updates in place so earlier lookups see the change
+put 0x100 "v"
+call intern 0x100 1 => $v
+call global_define $v fix(1) =>
+call env_lookup $v nil => $b
+call global_define $v fix(2) =>
+call env_lookup $v nil => $b
+call cdr $b => fix(2)
+
+== global_define adds distinct names side by side
+put 0x100 "a"
+call intern 0x100 1 => $a
+put 0x100 "b"
+call intern 0x100 1 => $b
+call global_define $a fix(1) =>
+call global_define $b fix(2) =>
+call env_lookup $a nil => $ba
+call env_lookup $b nil => $bb
+call cdr $ba => fix(1)
+call cdr $bb => fix(2)
+
+== env_extend binds each parameter to its argument
+put 0x100 "p"
+call intern 0x100 1 => $p
+put 0x100 "q"
+call intern 0x100 1 => $q
+call cons $q nil => $ps1
+call cons $p $ps1 => $params
+call cons fix(20) nil => $as1
+call cons fix(10) $as1 => $args
+call env_extend $params $args nil => $env
+call list_length $env => 2
+call env_lookup $p $env => $bp
+call env_lookup $q $env => $bq
+call cdr $bp => fix(10)
+call cdr $bq => fix(20)
+
+== env_extend keeps the outer environment and shadows it
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons $x fix(1) => $ob
+call cons $ob nil => $outer
+call cons $x nil => $params
+call cons fix(2) nil => $args
+call env_extend $params $args $outer => $env
+call list_length $env => 2
+call env_lookup $x $env => $nb
+call cdr $nb => fix(2)
+call cdr $ob => fix(1)
+
+== env_extend with no parameters returns env unchanged
+call env_extend nil nil nil => nil
+call cons fix(1) nil => $e
+call env_extend nil nil $e => $e
+
+== env_extend traps on an arity mismatch or a non-symbol parameter
+put 0x100 "p"
+call intern 0x100 1 => $p
+call cons $p nil => $params
+call env_extend $params nil nil => trap
+call cons fix(1) nil => $args
+call env_extend nil $args nil => trap
+call cons fix(1) nil => $badparams
+call env_extend $badparams $args nil => trap
+
+== check_len accepts a length in range and traps outside it
+call cons fix(2) nil => $b
+call cons fix(1) $b => $a
+call check_len $a 2 2 =>
+call check_len $a 1 3 =>
+call check_len $a 3 4 => trap
+call check_len $a 0 1 => trap
+call check_len nil 0 0 =>
+call check_len nil 1 1 => trap
+call cons fix(1) fix(2) => $p
+call check_len $p 0 9 => trap
+call check_len fix(1) 0 9 => trap

@@ -23,9 +23,9 @@ A Lisp value is an `i32`. The low three bits say what it is.
 | `000` | heap object | the address of its header; 8-aligned; never 0 |
 | `100` | pair | `address \| 4`; the 8-byte cell at `address` holds car then cdr |
 | `010` | immediate | see below |
-| `110` | reserved | closures later |
+| `110` | closure | `address \| 6`; a 16-byte headerless cell holds params, body, env, 0 (evaluator, draft below) |
 
-Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26.
+Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26. The evaluator adds `unspecified` = 34 and primitives (below).
 
 A pair value `p` therefore has `cdr` at address `p` (that is `address + 4`) and
 `car` at address `p - 4`.
@@ -40,7 +40,7 @@ object's size is `align8(4 + length)`.
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28; `define`, `set!`, `let` to come), the primitive name table at 0x50 (NUL-separated, ended by an empty name), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x80FF` | output buffer, 16 KiB (`OUTBUF` = 0x4100) |
 | `0x8100 -` | heap; `HEAP_START` = 0x8100 |
@@ -57,6 +57,12 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$rp` | reader position (address) | 0x100 |
 | `$re` | reader end (address, exclusive) | 0x100 |
 | `$op` | output position (address) | 0x4100 |
+| `$genv` | global environment, an alist of `(symbol . value)` pairs | nil (2) |
+| `$sp` | next free evaluator stack word (address) | 0 |
+| `$stack_base` | first stack word (address) | 0 |
+| `$stack_limit` | one past the last stack word (address) | 0 |
+| `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
+| `$s_quote` `$s_if` `$s_begin` `$s_lambda` | the interned special form symbols, set by `eval_init` | 0 |
 
 ## Functions
 
@@ -71,6 +77,8 @@ Unit 010, tags (no memory access):
 | `is_nil` | `(v) -> 0/1` | `v == 2` |
 | `is_obj` | `(v) -> 0/1` | low three bits are `000` and `v != 0` |
 | `eq` | `(a b) -> 0/1` | identical bits |
+| `is_closure` | `(v) -> 0/1` | low three bits are `110` |
+| `is_primitive` | `(v) -> 0/1` | low byte is `0x42` |
 
 Unit 020, heap:
 
@@ -109,7 +117,7 @@ Unit 050, reader. The reader reads from `$rp` to `$re`:
 | `skip_ws` | `() -> ` | skip spaces, tabs, CR, LF and `;` comments to end of line |
 | `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)` or `;` |
 | `is_digit` | `(c) -> 0/1` | `0`-`9` |
-| `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only) or else a symbol; a fixnum outside the 31-bit range traps |
+| `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 31-bit range traps |
 | `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; trap at end of input |
 | `read` | `() -> v` | one form; `eof` (26) at end of input; trap on `)` with no `(` |
 
@@ -121,13 +129,197 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#<closure>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
 
 Unit 070, entry:
 
 | function | signature | meaning |
 |---|---|---|
 | `read_print` | `(len) -> outlen` | read the first form from `len` bytes at INBUF and print it; returns the number of bytes in OUTBUF (0 for empty input) |
+
+## Evaluator (DRAFT for review: steps 1 and 2 are implemented; `define`, `set!`, `let` and tier 2 primitives are not)
+
+Everything in this section is proposed. It is not implemented, no case file
+exercises it, and it may change until the author accepts it. The tags above are
+unchanged; the evaluator only fills the slots they reserved.
+
+### New values
+
+| value | encoding |
+|---|---|
+| `unspecified` | immediate 34 (`0x22`); result of `define`, `set!`, a body-less `begin` |
+| primitive | immediate `(id << 8) \| 0x42`; `id` indexes the primitive table; no allocation |
+| closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
+| bytevector | heap object type 2; header length is the byte count; bytes follow the header (tier 2, see Primitives) |
+
+### Environments
+
+An environment is an association list of `(symbol . value)` pairs, searched
+front to back with `eq`. `nil` is the empty local environment. Globals live in
+`$genv`, an alist searched after the local environment is exhausted.
+
+- A binding is a pair, so `set!` is `set_cdr` on it and closures that share a
+  binding see each other's changes.
+- `define` is allowed at top level only (local environment `nil`). It updates the
+  binding in `$genv` if one exists, else conses a new one on the front. Because
+  closures never copy `$genv`, a function can refer to a global defined later.
+- `lambda` captures the current local environment.
+- A call extends the closure's environment with one new pair per parameter.
+- Lookup of an unbound symbol traps. `set!` of an unbound symbol traps.
+
+### Special forms
+
+`quote`, `if`, `lambda`, `define`, `set!`, `let`, `begin`. They are recognised by
+`eq` against pre-interned symbols, so a local binding does not shadow them.
+`(define (f a b) body...)` is rewritten to `(define f (lambda (a b) body...))`.
+`(let ((a x) (b y)) body...)` is rewritten to `((lambda (a b) body...) x y)`, which
+allocates. `if` without an else gives `unspecified`. Anything that is not
+`#f` is true, including `nil` and `0`.
+
+Not in this tier: macros, `and`, `or`, `cond`, `letrec`, internal `define`,
+`call/cc`, varargs. Macros come next because the stage-1 compiler will want them;
+they are an open question (below).
+
+### Machine
+
+A CEK-style loop over an explicit stack. No evaluator function recurses on the
+Wasm call stack, so depth is limited by the stack region, not the host, and a
+tail call does not grow the stack.
+
+Registers (globals): `$ex` expression, `$env` local environment, `$val` last
+value, `$sp` next free stack word, `$stack_base`, `$stack_limit`, `$genv`.
+`eval_init` allocates the stack region from the heap with `alloc` (65536 words,
+256 KiB), so the existing memory map and the addresses in the tier 1 case files do
+not move. Overflow traps.
+
+A frame is a run of words with a raw (untagged) kind on top, pushed as shown
+(first listed is deepest):
+
+| kind | value | words (deepest first) | when `$val` returns to it |
+|---|---|---|---|
+| `K_HALT` | 0 | | stop; the answer is `$val` |
+| `K_IF` | 1 | `env then else` | choose `then` or `else`, restore `env`, eval it |
+| `K_SEQ` | 2 | `env rest` | `rest` is non-empty: if one form is left, pop the frame and eval it (tail position), else keep the frame with `rest = cdr rest` and eval `car rest` |
+| `K_ARGS` | 3 | `env todo done` | `todo` is the forms not yet started and `done` the values so far, newest first. Restore `env`, cons `$val` onto `done`; if `todo` is empty, reverse and apply, else push the frame again with `cdr todo` and eval `car todo` |
+| `K_DEF` | 4 | `name` | bind `name` to `$val` in `$genv`; `$val = unspecified` |
+| `K_SET` | 5 | `env name` | `set_cdr` the binding of `name`; `$val = unspecified` |
+
+Evaluating `$ex` in `$env`: a fixnum, boolean, `nil`, `eof`, `unspecified`,
+closure or primitive is its own value; a symbol is looked up; a pair is a special
+form if its head is one, else a call. A call pushes `K_ARGS` with `todo` = the operands
+and `done` = `()`, then evaluates the operator; operator and operands go left to right.
+
+Apply, with `done` reversed into `f a1 ... an`:
+
+- primitive: dispatch on `id`, `$val` = the result.
+- closure: arity must match (trap otherwise); `$env` = the closure's env extended
+  with the parameters; evaluate the body as `K_SEQ`.
+- anything else: trap.
+
+The frame is popped before the body of a call, a `K_IF` branch or the last form of
+a `K_SEQ` is evaluated. That is the whole of tail-call elimination.
+
+### Functions (proposed)
+
+Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases`; `find_binding` is an internal helper):
+
+| function | signature | meaning |
+|---|---|---|
+| `env_lookup` | `(sym env) -> binding` | the `(sym . value)` pair, searching `env` then `$genv`; trap if unbound |
+| `env_extend` | `(params args env) -> env` | one pair per parameter; trap on length mismatch |
+| `global_define` | `(sym v) -> ` | update or add the binding in `$genv` |
+| `list_reverse` | `(l) -> l` | new list, order reversed; trap on a non-list |
+| `list_length` | `(l) -> n` | trap on an improper list |
+| `check_len` | `(form min max) -> ` | trap unless `form` is a proper list of length `min` to `max` |
+
+Unit 090, stack (implemented, 51 assertions in `seed/tests/090-stack.cases`):
+
+| function | signature | meaning |
+|---|---|---|
+| `stack_alloc` | `(words) -> ` | allocate a region of that many words from the heap and make it empty; trap if `words` is 0 or above 0x1000000 |
+| `stack_init` | `() -> ` | `stack_alloc 65536` (256 KiB) |
+| `stack_depth` | `() -> n` | words currently on the stack |
+| `push` | `(w) -> ` | store at `$sp`, advance; trap at the limit (and before any `stack_alloc`) |
+| `pop` | `() -> w` | retreat and load; trap when empty (and before any `stack_alloc`) |
+
+Unit 095, primitives (implemented, `seed/tests/095-prims.cases`). It sits before the
+evaluator so that `apply` can call it and every unit gate builds on its own. A primitive
+value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x50:
+
+| id | name | args | id | name | args |
+|---|---|---|---|---|---|
+| 0 | `+` | 2 | 10 | `car` | 1 |
+| 1 | `-` | 2 | 11 | `cdr` | 1 |
+| 2 | `*` | 2 | 12 | `null?` | 1 |
+| 3 | `quotient` | 2 | 13 | `pair?` | 1 |
+| 4 | `remainder` | 2 | 14 | `number?` | 1 |
+| 5 | `=` | 2 | 15 | `symbol?` | 1 |
+| 6 | `<` | 2 | 16 | `not` | 1 |
+| 7 | `>` | 2 | | | |
+| 8 | `cons` | 2 | | | |
+| 9 | `eq?` | 2 | | | |
+
+Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
+31-bit range traps (open question 3, answered by default: trap, not wrap). Division by zero traps.
+`quotient` truncates toward zero and `remainder` has the sign of the dividend. Exactly
+two arguments for ids 0 to 9 and one for 10 to 16, else trap. No varargs yet.
+
+| function | signature | meaning |
+|---|---|---|
+| `prim_value` | `(id) -> v` | `(id << 8) \| 0x42` |
+| `prim_id` | `(v) -> id` | trap unless `is_primitive` |
+| `make_bool` | `(x) -> v` | `true` if `x` is non-zero, else `false` |
+| `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` | `(a b) -> v` | the fixnum result |
+| `num_eq` `num_lt` `num_gt` | `(a b) -> v` | `true` or `false` |
+| `call_prim` | `(id args) -> v` | apply primitive `id` to the evaluated argument list |
+| `bind_primitives` | `() -> ` | `global_define` every name in the table |
+
+Tier 2 primitives, needed by the stage-1 compiler to emit Wasm and not yet written:
+`make-bytevector bytevector-length bytevector-u8-ref bytevector-u8-set! bitwise-and
+bitwise-or bitwise-xor arithmetic-shift`, and `list`/`length`/`append`/`apply` once
+varargs exist.
+
+Unit 100, evaluator (steps 1 and 2 implemented, 130 assertions in `seed/tests/100-eval.cases`
+plus the language-level cases in `120-main.cases`; `define`, `set!` and `let` not yet):
+
+| function | signature | meaning |
+|---|---|---|
+| `eval_init` | `() -> ` | `stack_init`, `$genv = nil`, intern the special form names, `bind_primitives` |
+| `make_closure` | `(params body env) -> v` | allocate the 16-byte cell, return `addr \| 6` |
+| `closure_params` `closure_body` `closure_env` | `(c) -> v` | the cell's fields; trap unless `c` is a closure |
+| `eval` | `(expr) -> v` | run the loop to `K_HALT` and return `$val`; needs `eval_init` first |
+
+`apply(f, args)` and the step functions (`step_eval`, `step_return`, `run_body`,
+`eval_call`, `eval_lambda`, ...) are internal. `apply` returns the next machine mode
+rather than a value. A call to anything that is not a primitive or a closure traps.
+
+Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` itself when no stack exists):
+
+| function | signature | meaning |
+|---|---|---|
+| `eval_print` | `(len) -> outlen` | read every form in `len` bytes at INBUF, evaluate each in turn, print the last value into OUTBUF (nothing for `unspecified`); returns the byte count |
+
+`print` is extended: closures print as `#<closure>`, primitives as `#<primitive>`.
+
+### Evaluator limits
+
+- Environment lookup is linear. Interning is already linear.
+- Errors are still traps; there are no condition values, so a program cannot
+  catch its own error.
+- GC (when it comes) must scan `$stack_base .. $sp`. Frames have raw kinds on top,
+  so the scan walks them kind by kind rather than treating every word as a value.
+- `let` allocates a closure cell and an argument list for every evaluation.
+
+### Open questions for review
+
+1. Macros: a closure flagged as a macro, or a separate heap type? Needed before
+   stage 1, not before the evaluator passes its tests.
+2. Error values: keep traps until the stage-1 compiler needs to report a
+   source error, or add a `K_CATCH` frame now?
+3. Is 31-bit overflow a trap (above) or a silent wrap? Trapping is safer for a
+   model-written test suite; wrapping is what a byte-emitting compiler may expect.
+4. Is "the stack is allocated from the heap" acceptable, or do you want a fixed
+   region in the memory map?
 
 ## Known limits of the spike
 

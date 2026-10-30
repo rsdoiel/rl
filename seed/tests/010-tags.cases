@@ -42,3 +42,19 @@ call eq 5 7 => 0
 call eq nil nil => 1
 call eq nil false => 0
 call eq true true => 1
+
+== is_closure looks at the low three bits
+call is_closure 6 => 1
+call is_closure 0x8106 => 1
+call is_closure 0x8104 => 0
+call is_closure 0x8100 => 0
+call is_closure fix(3) => 0
+call is_closure nil => 0
+
+== is_primitive looks at the low byte
+call is_primitive 0x42 => 1
+call is_primitive 0x142 => 1
+call is_primitive 0x1342 => 1
+call is_primitive 0x22 => 0
+call is_primitive 26 => 0
+call is_primitive fix(3) => 0

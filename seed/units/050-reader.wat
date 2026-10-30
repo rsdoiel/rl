@@ -85,7 +85,8 @@
     (then unreachable))
   (call $fix (local.get $acc)))
 
-;; read_atom() -> a fixnum if the token is [+-]digits, otherwise an interned symbol
+;; read_atom() -> a fixnum if the token is [+-]digits, true or false if it is
+;; exactly #t or #f, otherwise an interned symbol
 (func $read_atom (export "read_atom") (result i32)
   (local $start i32)
   (local $ds i32)
@@ -108,6 +109,14 @@
                 (i32.eq (local.get $c) (i32.const 45))
                 (local.get $ds)
                 (global.get $rp)))))
+  ;; exactly "#t" or "#f" is a boolean, not a symbol
+  (if (i32.and
+        (i32.eq (i32.sub (global.get $rp) (local.get $start)) (i32.const 2))
+        (i32.eq (local.get $c) (i32.const 35)))
+    (then
+      (local.set $c (i32.load8_u offset=1 (local.get $start)))
+      (if (i32.eq (local.get $c) (i32.const 116)) (then (return (i32.const 18))))
+      (if (i32.eq (local.get $c) (i32.const 102)) (then (return (i32.const 10))))))
   (call $intern (local.get $start) (i32.sub (global.get $rp) (local.get $start))))
 
 ;; read_list() -> the list up to the matching ')'. '(' is already consumed.

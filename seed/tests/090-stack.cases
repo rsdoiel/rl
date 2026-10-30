@@ -1,0 +1,72 @@
+# Unit 090: the evaluator's stack. stack_alloc takes a size so overflow is testable.
+
+== stack_init takes 256 KiB from the heap start
+call stack_init =>
+call heap_used => 262144
+call stack_depth => 0
+
+== a push then a pop returns the word
+call stack_alloc 8 =>
+call push 77 =>
+call stack_depth => 1
+call pop => 77
+call stack_depth => 0
+
+== the stack is last in, first out
+call stack_alloc 8 =>
+call push 1 =>
+call push 2 =>
+call push 3 =>
+call stack_depth => 3
+call pop => 3
+call pop => 2
+call pop => 1
+
+== words are raw: negatives and tagged values survive
+call stack_alloc 4 =>
+call push -1 =>
+call push fix(5) =>
+call push nil =>
+call pop => nil
+call pop => fix(5)
+call pop => -1
+
+== the stack can be filled exactly, then overflow traps
+call stack_alloc 2 =>
+call push 1 =>
+call push 2 =>
+call stack_depth => 2
+call push 3 => trap
+call pop => 2
+call push 9 =>
+call pop => 9
+
+== pop on an empty stack traps
+call stack_alloc 2 =>
+call pop => trap
+call push 1 =>
+call pop => 1
+call pop => trap
+
+== push and pop trap before any stack exists
+call push 1 => trap
+call pop => trap
+
+== stack_alloc traps on a size of zero or a huge size
+call stack_alloc 0 => trap
+call stack_alloc 0x1000001 => trap
+
+== stack_alloc sits beside the heap and does not disturb it
+call cons fix(1) nil => $p
+call stack_alloc 4 =>
+call car $p => fix(1)
+call cons fix(2) nil => $q
+call push 5 =>
+call car $q => fix(2)
+call pop => 5
+
+== the stack region is 8-aligned, outside pairs, and accounted for in heap_used
+call stack_alloc 3 =>
+call heap_used => 16
+call stack_alloc 4 =>
+call heap_used => 32

@@ -1,0 +1,166 @@
+# Unit 095: primitives. Arithmetic is tested through the num_ functions, the
+# dispatcher and the name table through call_prim and bind_primitives.
+
+== prim_value and prim_id round trip
+call prim_value 0 => 0x42
+call prim_value 3 => 0x342
+call prim_id 0x342 => 3
+call prim_id 0x42 => 0
+call is_primitive 0x342 => 1
+
+== prim_id traps on a non-primitive
+call prim_id fix(3) => trap
+call prim_id nil => trap
+
+== make_bool
+call make_bool 1 => true
+call make_bool 0 => false
+call make_bool 77 => true
+
+== num_add and num_sub
+call num_add fix(2) fix(3) => fix(5)
+call num_add fix(-2) fix(3) => fix(1)
+call num_add fix(0) fix(0) => fix(0)
+call num_sub fix(2) fix(3) => fix(-1)
+call num_sub fix(10) fix(3) => fix(7)
+
+== num_mul
+call num_mul fix(6) fix(7) => fix(42)
+call num_mul fix(-6) fix(7) => fix(-42)
+call num_mul fix(-6) fix(-7) => fix(42)
+call num_mul fix(0) fix(1000000) => fix(0)
+call num_mul fix(32768) fix(32767) => fix(1073709056)
+
+== num_quotient and num_remainder truncate toward zero
+call num_quotient fix(7) fix(2) => fix(3)
+call num_quotient fix(-7) fix(2) => fix(-3)
+call num_quotient fix(7) fix(-2) => fix(-3)
+call num_remainder fix(7) fix(2) => fix(1)
+call num_remainder fix(-7) fix(2) => fix(-1)
+call num_remainder fix(7) fix(-2) => fix(1)
+
+== division by zero traps
+call num_quotient fix(7) fix(0) => trap
+call num_remainder fix(7) fix(0) => trap
+
+== arithmetic traps instead of wrapping past 31 bits
+call num_add fix(1073741823) fix(1) => trap
+call num_add fix(1073741823) fix(0) => fix(1073741823)
+call num_add fix(-1073741824) fix(-1) => trap
+call num_sub fix(-1073741824) fix(1) => trap
+call num_sub fix(0) fix(-1073741824) => trap
+call num_mul fix(32768) fix(32768) => trap
+call num_mul fix(1073741823) fix(2) => trap
+call num_mul fix(-1073741824) fix(-1) => trap
+call num_mul fix(65536) fix(65536) => trap
+call num_mul fix(-65536) fix(65536) => trap
+call num_mul fix(65536) fix(16383) => fix(1073676288)
+call num_quotient fix(-1073741824) fix(-1) => trap
+
+== arithmetic traps on non-fixnums
+call num_add nil fix(1) => trap
+call num_add fix(1) true => trap
+call num_sub 0x8104 fix(1) => trap
+call num_mul fix(1) nil => trap
+call num_quotient fix(1) nil => trap
+call num_remainder nil fix(1) => trap
+
+== comparisons
+call num_eq fix(3) fix(3) => true
+call num_eq fix(3) fix(4) => false
+call num_lt fix(3) fix(4) => true
+call num_lt fix(4) fix(3) => false
+call num_lt fix(3) fix(3) => false
+call num_lt fix(-5) fix(2) => true
+call num_gt fix(4) fix(3) => true
+call num_gt fix(3) fix(3) => false
+call num_gt fix(2) fix(-5) => true
+call num_eq nil nil => trap
+call num_lt fix(1) nil => trap
+
+== call_prim dispatches on the id
+call cons fix(3) nil => $t
+call cons fix(2) $t => $two
+call call_prim 0 $two => fix(5)
+call call_prim 1 $two => fix(-1)
+call call_prim 2 $two => fix(6)
+call call_prim 3 $two => fix(0)
+call call_prim 4 $two => fix(2)
+call call_prim 5 $two => false
+call call_prim 6 $two => true
+call call_prim 7 $two => false
+call call_prim 9 $two => false
+call call_prim 8 $two => $p
+call car $p => fix(2)
+call cdr $p => fix(3)
+
+== call_prim for the one-argument primitives
+call cons fix(1) fix(2) => $p
+call cons $p nil => $argp
+call call_prim 10 $argp => fix(1)
+call call_prim 11 $argp => fix(2)
+call call_prim 12 $argp => false
+call call_prim 13 $argp => true
+call call_prim 14 $argp => false
+call call_prim 15 $argp => false
+call call_prim 16 $argp => false
+call cons nil nil => $argnil
+call call_prim 12 $argnil => true
+call cons false nil => $argf
+call call_prim 16 $argf => true
+call cons fix(7) nil => $argn
+call call_prim 14 $argn => true
+
+== call_prim number? and symbol? and eq?
+put 0x100 "s"
+call intern 0x100 1 => $s
+call cons $s nil => $args
+call call_prim 15 $args => true
+call call_prim 14 $args => false
+call cons $s $args => $same
+call call_prim 9 $same => true
+
+== call_prim traps on the wrong argument count or an unknown id
+call cons fix(1) nil => $one
+call cons fix(1) $one => $two
+call call_prim 0 $one => trap
+call call_prim 0 nil => trap
+call call_prim 10 $two => trap
+call call_prim 10 nil => trap
+call call_prim 17 $one => trap
+call call_prim -1 $one => trap
+call call_prim 0 fix(3) => trap
+
+== car and cdr trap on a non-pair through call_prim
+call cons nil nil => $args
+call call_prim 10 $args => trap
+call call_prim 11 $args => trap
+
+== bind_primitives defines every name with its id
+call bind_primitives =>
+put 0x100 "+"
+call intern 0x100 1 => $plus
+call env_lookup $plus nil => $b1
+call cdr $b1 => 0x42
+put 0x100 "quotient"
+call intern 0x100 8 => $q
+call env_lookup $q nil => $b2
+call cdr $b2 => 0x342
+put 0x100 "not"
+call intern 0x100 3 => $n
+call env_lookup $n nil => $b3
+call cdr $b3 => 0x1042
+put 0x100 "eq?"
+call intern 0x100 3 => $e
+call env_lookup $e nil => $b4
+call cdr $b4 => 0x942
+put 0x100 "symbol?"
+call intern 0x100 7 => $sy
+call env_lookup $sy nil => $b5
+call cdr $b5 => 0xF42
+
+== bind_primitives defines exactly seventeen names
+call bind_primitives =>
+put 0x100 "bogus"
+call intern 0x100 5 => $bogus
+call env_lookup $bogus nil => trap
