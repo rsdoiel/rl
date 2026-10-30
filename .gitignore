@@ -9,3 +9,4 @@ testout/
 build/
 testout-calibrate.log
 dialog.txt
+__pycache__/
