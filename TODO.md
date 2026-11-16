@@ -20,3 +20,15 @@
 - [ ] Gate style check for folded form (optional)
 
 - [ ] Hailo: find out why llama3.2:3b runs to the 700-token cap in 8 of 9 attempts on the HAT and in 0 of 12 on Ollama (stop tokens? try options.stop)
+
+## Modernization (2026-11-16)
+
+To match the workspace standard (knowledge and opml are the models; Go 1.27.3 across repositories). Do one repository at a time; run the tests and `make -n release` after each step.
+
+- [ ] Go 1.27.3: change `go 1.26.4` in go.mod, the `Go >=` lines in codemeta.json, README.md and INSTALL.md; run `go mod tidy`, `go vet ./...` and the tests.
+- [ ] Makefile: add `generate` (cmt for version.go, CITATION.cff, about.md, installers); make `build` stop running cmt. Model: opml/Makefile.
+- [ ] Makefile: add `check-release` and make `release` run `generate` then `check-release`.
+- [ ] Makefile: add `check-go-version` (go.mod, codemeta.json and the Go in use agree); `check-release` calls it.
+- [ ] Add publish.bash and publish.ps1 (copy knowledge's).
+- [ ] Add release.bash and release.ps1 (fountain's / knowledge's).
+- [ ] Add INSTALL_NOTES_macOS.md and INSTALL_NOTES_Windows.md (copy from knowledge); the generated installers point at them.
