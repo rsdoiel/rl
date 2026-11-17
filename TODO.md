@@ -29,6 +29,6 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] Makefile: add `generate`. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Makefile: add `check-release` and make `release` run `generate` then `check-release`. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Makefile: add `check-go-version`. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
-- [x] Add publish. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
-- [x] Add release. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
-- [x] Add INSTALL_NOTES_macOS. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
+- [x] Add publish.bash and publish.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
+- [x] Add release.bash and release.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
+- [x] Add the macOS and Windows install notes. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
