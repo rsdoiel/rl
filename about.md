@@ -14,7 +14,7 @@ version: 0.0.0
 license_url: https://www.gnu.org/licenses/agpl-3.0.txt
 
 programming_language:
-  - Go >= 1.26.4
+  - Go >= 1.27.3
   - WebAssembly text format (WAT)
 
 keywords:
@@ -51,7 +51,7 @@ Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small 
 
 ## Programming languages
 
-- Go >= 1.26.4
+- Go >= 1.27.3
 - WebAssembly text format (WAT)
 
 
@@ -59,7 +59,7 @@ Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small 
 
 ## Software Requirements
 
-- Go >= 1.26.4
+- Go >= 1.27.3
 - wabt >= 1.0.36 (wat2wasm, development time only)
 
 
