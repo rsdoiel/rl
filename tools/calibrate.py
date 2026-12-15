@@ -3,12 +3,13 @@
 # ///
 """Calibration driver (throwaway): can a small local model write one seed function?
 
-usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...] [--url URL] [--prompt full|compact]
+usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...] [--url URL] [--prompt full|compact] [--fresh]
 
 For each task the function is removed from a scratch copy of the repository,
 the model is given the contract, reference functions and the function header,
 and its answer is put back and run through tools/rlgate. A failure is sent back
-for another attempt. One JSON line per attempt goes to testout/calibrate-*.jsonl.
+for another attempt. With --fresh nothing is sent back: every attempt is a new
+conversation with its own seed and all of them run, which gives a pass rate. One JSON line per attempt goes to testout/calibrate-*.jsonl.
 Talks to Ollama at $OLLAMA_URL (default http://localhost:11434) with the standard library only.
 """
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
@@ -177,7 +178,7 @@ def build_compact_prompt(task, unit_text):
     return out
 
 
-def run_task(model, task, attempts, timeout, log, prompt_kind="full"):
+def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=False):
     unit, gate_n = TASKS[task]
     scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
     work = scratch / "repo"
@@ -189,6 +190,7 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full"):
     hdr = header_of(original[s:e])
     prompt = build_compact_prompt(task, original) if prompt_kind == "compact" else build_prompt(task, original, scratch)
     messages = [{"role": "user", "content": prompt}]
+    passed = False
     for n in range(1, attempts + 1):
         t0 = time.time()
         try:
@@ -200,7 +202,7 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full"):
         func = extract_func(reply)
         ev = resp.get("eval_count", 0)
         evd = resp.get("eval_duration", 1) / 1e9
-        rec = {"model": model, "backend": URL, "prompt_kind": prompt_kind, "prompt_chars": len(prompt), "task": task, "attempt": n, "seconds": round(time.time() - t0, 1),
+        rec = {"model": model, "backend": URL, "prompt_kind": prompt_kind, "prompt_chars": len(prompt), "task": task, "attempt": n, "fresh": fresh, "seconds": round(time.time() - t0, 1),
                "load_seconds": round(resp.get("load_duration", 0) / 1e9, 1),
                "prompt_tokens": resp.get("prompt_eval_count"),
                "tokens": ev, "tok_per_s": round(ev / evd, 2) if evd else None, "reply": reply}
@@ -218,12 +220,14 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full"):
             rec["result"] = "pass" if g.returncode == 0 else "fail"
             feedback = "The gate failed:\n\n" + rec["gate_tail"] + "\n\nFix the function. Reply with one complete (func ...) in a ```wat block."
         log(rec)
-        if rec["result"] == "pass":
-            shutil.rmtree(scratch, ignore_errors=True)
-            return True
+        passed = passed or rec["result"] == "pass"
+        if fresh:
+            continue
+        if passed:
+            break
         messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": feedback}]
     shutil.rmtree(scratch, ignore_errors=True)
-    return False
+    return passed
 
 
 def main():
@@ -235,6 +239,7 @@ def main():
     ap.add_argument("--url", default=URL, help="Ollama-shaped server, e.g. http://localhost:8000 for hailo-ollama")
     ap.add_argument("--prompt", choices=["full", "compact"], default="full")
     ap.add_argument("--timeout", type=int, default=900, help="seconds allowed per model call")
+    ap.add_argument("--fresh", action="store_true", help="new conversation for every attempt, and run all of them")
     a = ap.parse_args()
     URL = a.url
     out = REPO / "testout"
@@ -248,7 +253,7 @@ def main():
         print(f"{rec.get('task')} attempt {rec.get('attempt')}: {rec.get('result', rec.get('error'))}"
               f" ({rec.get('seconds')}s, load {rec.get('load_seconds')}s, {rec.get('tokens')} tok, {rec.get('tok_per_s')} tok/s)", flush=True)
 
-    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log, a.prompt) for t in a.tasks.split(",")}
+    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log, a.prompt, a.fresh) for t in a.tasks.split(",")}
     print(json.dumps({"model": a.model, "passed": ok, "log": str(path)}), flush=True)
     sys.exit(0 if all(ok.values()) else 1)
 

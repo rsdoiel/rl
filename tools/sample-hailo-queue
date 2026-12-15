@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# sample-hailo-queue [MODEL...]  pass rates on hailo-ollama (:8000): ATTEMPTS (default 10) fresh
+# attempts per task in TASKS (default is_digit,is_delim) for each model. 120 requests by default,
+# one to two and a half hours. Run it under tmux. Never interrupt it mid-request: the server can
+# wedge until `systemctl --user restart hailo-ollama`.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+models=("$@")
+if [ ${#models[@]} -eq 0 ]; then
+    models=(qwen2.5-coder:1.5b qwen2.5:1.5b qwen2:1.5b qwen3:1.7b llama3.2:1b deepseek_r1:1.5b)
+fi
+mkdir -p testout
+run="testout/sample-hailo-$(date +%Y%m%d-%H%M%S).log"
+for m in "${models[@]}"; do
+    echo "=== $m  $(date +%T)"
+    uv run tools/calibrate.py "$m" --url http://localhost:8000 --prompt compact --fresh \
+        --attempts "${ATTEMPTS:-10}" --tasks "${TASKS:-is_digit,is_delim}" --timeout 1800
+done 2>&1 | tee "$run"
+echo "=== sampling finished $(date +%T), output in $run"

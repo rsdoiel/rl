@@ -19,7 +19,7 @@
 - [ ] A forgiving intermediate form (Lisp-like pseudo-code translated to WAT by a script)
 - [ ] Gate style check for folded form (optional)
 
-- [ ] Hailo: find out why llama3.2:3b runs to the 700-token cap in 8 of 9 attempts on the HAT and in 0 of 12 on Ollama (stop tokens? try options.stop)
+- [x] Hailo: find out why llama3.2:3b runs to the 700-token cap in 8 of 9 attempts on the HAT and in 0 of 12 on Ollama. The HAT replies are repetition loops; `stop` and `repeat_penalty` are ignored there. 3B is gone in 5.4.0, and on llama3.2:1b the HAT (3 of 12) and Ollama (4 of 12) hit the cap about equally (2026-12-15; see the hailo-ollama API note).
 
 ## Modernization (2026-11-16)
 
