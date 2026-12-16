@@ -21,6 +21,14 @@
 (data (i32.const 0xB0) "#<closure>")
 (data (i32.const 0xBC) "#<primitive>")
 (data (i32.const 0xC8) "#<unspecified>")
+(data (i32.const 0xD8) "#<macro>")
+
+;; is_macro(v) -> 1 if v is a closure whose fourth cell word is 1, else 0
+(func $is_macro (export "is_macro") (param $v i32) (result i32)
+  (if (result i32) (call $is_closure (local.get $v))
+    (then (i32.eq (i32.load offset=12 (i32.sub (local.get $v) (i32.const 6)))
+                  (i32.const 1)))
+    (else (i32.const 0))))
 
 ;; out_data(addr, len): append len bytes from addr
 (func $out_data (param $addr i32) (param $len i32)
@@ -103,8 +111,8 @@
       (br $next)))
   (call $out_byte (i32.const 41)))
 
-;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<primitive> or
-;; #<unspecified>. Traps on anything else.
+;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<macro>,
+;; #<primitive> or #<unspecified>. Traps on anything else.
 (func $print (export "print") (param $v i32)
   (if (call $is_fix (local.get $v))
     (then (call $print_int (call $unfix (local.get $v))) (return)))
@@ -122,6 +130,8 @@
     (then
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
         (then (call $print_bytevector (local.get $v)) (return)))))
+  (if (call $is_macro (local.get $v))
+    (then (call $out_data (i32.const 0xD8) (i32.const 8)) (return)))
   (if (call $is_closure (local.get $v))
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (call $is_primitive (local.get $v))

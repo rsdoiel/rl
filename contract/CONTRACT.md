@@ -41,7 +41,7 @@ bytevector's bytes) follow the header at `address + 4`. The object's size is
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x7FFF` | output buffer, 16128 bytes (`OUTBUF` = 0x4100) |
 | `0x8000 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
@@ -64,7 +64,7 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$stack_base` | first stack word (address) | 0 |
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
-| `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` | the interned special form symbols, set by `eval_init` | 0 |
+| `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
 ## Functions
 
@@ -131,7 +131,8 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<macro>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
+| `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
 
@@ -152,6 +153,7 @@ unchanged; the evaluator only fills the slots they reserved.
 | `unspecified` | immediate 34 (`0x22`); result of `define`, `set!`, a body-less `begin` |
 | primitive | immediate `(id << 8) \| 0x42`; `id` indexes the primitive table; no allocation |
 | closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
+| macro | a closure cell whose fourth word is `1` |
 | bytevector | heap object type 2; header length is the byte count; bytes follow the header (see Primitives) |
 
 ### Environments
@@ -173,7 +175,7 @@ front to back with `eq`. `nil` is the empty local environment. Globals live in
 
 ### Special forms
 
-`quote`, `if`, `lambda`, `define`, `set!`, `let`, `begin`. They are recognised by
+`quote`, `if`, `lambda`, `define`, `define-macro`, `set!`, `let`, `begin`. They are recognised by
 `eq` against pre-interned symbols, so a local binding does not shadow them.
 `(define (f a b) body...)` is rewritten to `(define f (lambda (a b) body...))`.
 `(let ((a x) (b y)) body...)` is rewritten to `((lambda (a b) body...) x y)`, which
@@ -182,9 +184,21 @@ rest parameter is bound to a new list of the arguments left over. `lambda` and
 `define` trap on anything else. `if` without an else gives `unspecified`. Anything that is not
 `#f` is true, including `nil` and `0`.
 
-Not in this tier: macros, `and`, `or`, `cond`, `letrec`, internal `define`,
-`call/cc`. Macros come next because the stage-1 compiler will want them;
-they are an open question (below).
+### Macros
+
+`(define-macro (name p ...) body...)` binds `name` globally to a macro. It is
+allowed at top level only, and the parameter list is as for `define`, so
+`(name p . rest)` takes a body of any length. It gives `unspecified`.
+
+When the operator of a call turns out to be a macro, the operand forms are not
+evaluated. They are bound to the parameters as they are, the body runs, and the
+value it returns is evaluated in the environment of the call. A form in tail
+position stays in tail position. A macro is expanded every time the call is
+evaluated, and expansion is not hygienic: names in the result mean whatever they
+mean where the macro was used. `apply` of a macro traps.
+
+Not in this tier: `and`, `or`, `cond`, `letrec`, internal `define`, `call/cc`,
+quasiquote.
 
 ### Machine
 
@@ -209,11 +223,14 @@ A frame is a run of words with a raw (untagged) kind on top, pushed as shown
 | `K_ARGS` | 3 | `env todo done` | `todo` is the forms not yet started and `done` the values so far, newest first. Restore `env`, cons `$val` onto `done`; if `todo` is empty, reverse and apply, else push the frame again with `cdr todo` and eval `car todo` |
 | `K_DEF` | 4 | `name` | bind `name` to `$val` in `$genv`; `$val = unspecified` |
 | `K_SET` | 5 | `env name` | `set_cdr` the binding of `name`; `$val = unspecified` |
+| `K_EXPAND` | 6 | `env` | `$val` is what a macro returned: restore `env` and eval it |
 
 Evaluating `$ex` in `$env`: a fixnum, boolean, `nil`, `eof`, `unspecified`,
 closure or primitive is its own value; a symbol is looked up; a pair is a special
 form if its head is one, else a call. A call pushes `K_ARGS` with `todo` = the operands
 and `done` = `()`, then evaluates the operator; operator and operands go left to right.
+If the operator is a macro, the `K_ARGS` step pushes `K_EXPAND` and enters the
+macro with `todo` as its arguments.
 
 Apply, with `done` reversed into `f a1 ... an`:
 
@@ -224,7 +241,7 @@ Apply, with `done` reversed into `f a1 ... an`:
 - any other primitive: dispatch on `id`, `$val` = the result.
 - closure: the arguments must fit the parameters (trap otherwise); `$env` = the closure's env extended
   with the parameters; evaluate the body as `K_SEQ`.
-- anything else: trap.
+- anything else, a macro included: trap.
 
 The frame is popped before the body of a call, a `K_IF` branch or the last form of
 a `K_SEQ` is evaluated. That is the whole of tail-call elimination.
@@ -292,6 +309,7 @@ The tier 2 set:
 | 20 | `bytevector-u8-set!` | 3 | 26 | `length` | 1 |
 | 21 | `bitwise-and` | 2 | 27 | `append` | any |
 | 22 | `bitwise-or` | 2 | 28 | `apply` | 2 or more |
+| | | | 29 | `bytevector?` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
@@ -355,8 +373,8 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` 
 ### Open questions for review
 
 1. Macros. **Answered 2026-12-16:** a closure whose fourth cell word is 1 (it
-   is 0 for a procedure); no new tag or heap type. Not yet built; the defining
-   form is still to be decided.
+   is 0 for a procedure); no new tag or heap type. **Built 2026-12-16** with
+   `define-macro` as the defining form.
 2. Errors. **Answered 2026-12-16:** errors stay traps (no catch frame), but
    before trapping the seed stores an error code and the offending value in two
    globals the host can read. Not yet built.

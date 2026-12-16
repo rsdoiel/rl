@@ -301,6 +301,9 @@ text eval_print "(make-bytevector 2)" => "#u8(0 0)"
 text eval_print "(define b (make-bytevector 3)) (bytevector-u8-set! b 1 200) b" => "#u8(0 200 0)"
 text eval_print "(bytevector-u8-ref b 1)" => "200"
 text eval_print "(bytevector-length b)" => "3"
+text eval_print "(bytevector? b)" => "#t"
+text eval_print "(bytevector? (quote b))" => "#f"
+text eval_print "(bytevector? (list 1 2))" => "#f"
 text eval_print "(bytevector-u8-set! b 0 1)" => ""
 text eval_print "(bytevector-u8-ref b 3)" => trap
 
@@ -394,3 +397,57 @@ text eval_print "(define (f . 1) 2)" => trap
 == a tail call through a rest parameter does not grow the stack
 text eval_print "(define (loop n . r) (if (= n 0) (length r) (loop (- n 1) n n))) (loop 100000)" => "2"
 call stack_depth => 0
+
+== define-macro gives nothing, and a macro prints as #<macro>
+text eval_print "(define-macro (m) 1)" => ""
+text eval_print "m" => "#<macro>"
+text eval_print "(define (f) 1) f" => "#<closure>"
+
+== the operands of a macro are not evaluated; its result is
+text eval_print "(define-macro (my-if c a b) (list (quote if) c a b)) (my-if #t 1 (car 5))" => "1"
+text eval_print "(my-if #f (car 5) 2)" => "2"
+text eval_print "(define-macro (q x) (list (quote quote) x)) (q (+ 1 2))" => "(+ 1 2)"
+call stack_depth => 0
+
+== a rest parameter takes a body of any length
+text eval_print "(define-macro (unless c . body) (list (quote if) c #f (cons (quote begin) body)))" => ""
+text eval_print "(unless #f 1 2 3)" => "3"
+text eval_print "(unless #t (car 5))" => "#f"
+
+== the expansion is evaluated where the macro was used
+text eval_print "(define-macro (get-y) (quote y)) (define (f y) (get-y)) (f 7)" => "7"
+text eval_print "(define (g y) (list (get-y) y)) (g 8)" => "(8 8)"
+text eval_print "(define y 1) (get-y)" => "1"
+
+== a macro body may use define and a macro at top level
+text eval_print "(define-macro (def n v) (list (quote define) n v)) (def z 3) z" => "3"
+text eval_print "(define-macro (def2 n) (list (quote def) n 4)) (def2 w) w" => "4"
+
+== an expansion in a procedure body cannot define
+text eval_print "(define-macro (def n v) (list (quote define) n v))" => ""
+text eval_print "(define (f) (def w 1)) (f)" => trap
+
+== a tail call through a macro does not grow the stack
+text eval_print "(define-macro (if0 n a b) (list (quote if) (list (quote =) n 0) a b))" => ""
+text eval_print "(define (loop n) (if0 n 99 (loop (- n 1)))) (loop 100000)" => "99"
+call stack_depth => 0
+
+== a macro reached through a parameter still expands
+text eval_print "(define-macro (q x) (list (quote quote) x))" => ""
+text eval_print "((lambda (h) (h (a b))) q)" => "(a b)"
+
+== apply refuses a macro
+text eval_print "(define-macro (m) 1) (apply m (list))" => trap
+
+== a macro checks its argument count
+text eval_print "(define-macro (m a) a) (m)" => trap
+text eval_print "(define-macro (n a) a) (n 1 2)" => trap
+
+== define-macro refuses a bad form
+text eval_print "(define-macro m 1)" => trap
+text eval_print "(define-macro (1) 2)" => trap
+text eval_print "(define-macro (m))" => trap
+text eval_print "(define-macro (m 1) 2)" => trap
+
+== define-macro is refused in a body
+text eval_print "((lambda () (define-macro (m) 1)))" => trap

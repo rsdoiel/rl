@@ -12,7 +12,7 @@
 ;;
 ;; Frame kinds (raw words on top of each frame; see the contract table):
 ;;   0 HALT  1 IF [env then else]  2 SEQ [env rest]  3 ARGS [env todo done]
-;;   4 DEF [name]  5 SET [env name]
+;;   4 DEF [name]  5 SET [env name]  6 EXPAND [env]
 ;;
 ;; The names of the special forms are interned once, in eval_init, from the
 ;; bytes of the data segments below (the reserved low memory, 0x10 to 0xFF).
@@ -25,13 +25,14 @@
 (data (i32.const 0x30) "define")
 (data (i32.const 0x38) "set!")
 (data (i32.const 0x40) "let")
+(data (i32.const 0x48) "define-macro")
 
 ;; intern_const(addr, len) -> the interned symbol for the bytes at addr
 (func $intern_const (param $addr i32) (param $len i32) (result i32)
   (call $intern (local.get $addr) (local.get $len)))
 
-;; A closure is a 16-byte headerless cell: params, body, env, 0. The value is
-;; the cell's address | 6.
+;; A closure is a 16-byte headerless cell: params, body, env, and a word that is
+;; 1 for a macro and 0 for a procedure. The value is the cell's address | 6.
 
 ;; make_closure(params, body, env) -> a new closure
 (func $make_closure (export "make_closure")
@@ -74,6 +75,7 @@
   (global.set $s_define (call $intern_const (i32.const 0x30) (i32.const 6)))
   (global.set $s_set    (call $intern_const (i32.const 0x38) (i32.const 4)))
   (global.set $s_let    (call $intern_const (i32.const 0x40) (i32.const 3)))
+  (global.set $s_define_macro (call $intern_const (i32.const 0x48) (i32.const 12)))
   (call $bind_primitives))
 
 ;; eval_quote(form) -> mode 1: (quote x) is x, unevaluated
@@ -168,6 +170,28 @@
   (global.set $ex (call $car (call $cdr (call $cdr (local.get $form)))))
   (i32.const 0))
 
+;; eval_define_macro(form) -> mode 1: (define-macro (name p ...) body ...) makes a
+;; closure, marks it as a macro and binds name to it. Top level only.
+(func $eval_define_macro (param $form i32) (result i32)
+  (local $target i32)
+  (local $params i32)
+  (local $c i32)
+  (if (i32.eqz (call $is_nil (global.get $env)))
+    (then unreachable))
+  (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
+  (local.set $target (call $car (call $cdr (local.get $form))))
+  (local.set $params (call $cdr (local.get $target)))        ;; traps unless a pair
+  (call $check_params (local.get $params))
+  (local.set $c (call $make_closure (local.get $params)
+                                    (call $cdr (call $cdr (local.get $form)))
+                                    (global.get $env)))
+  (i32.store offset=12 (i32.sub (local.get $c) (i32.const 6)) (i32.const 1))
+  (call $global_define
+    (call $check_name (call $car (local.get $target)))
+    (local.get $c))
+  (global.set $val (i32.const 34))
+  (i32.const 1))
+
 ;; eval_set(form) -> mode 0: (set! name expr). Pushes SET [env name] and
 ;; evaluates expr; the binding is looked up when the value comes back.
 (func $eval_set (param $form i32) (result i32)
@@ -223,13 +247,28 @@
 
 ;; apply(f, args) -> next mode: apply f to the list args.
 ;;   primitive: the result is $val, mode 1.
-;;   closure:   $env becomes the closure's env plus one binding per parameter
-;;              (env_extend traps on a wrong argument count), and its body runs.
-;;   anything else is not a procedure and traps.
+;;   closure:   enter it.
+;;   anything else, a macro included, is not a procedure and traps.
 ;; The ARGS frame is already popped, so a call in tail position adds no frame.
 ;;   the primitive apply (id 28): replace f and args by the ones it names, and
 ;;   carry on. A loop, so apply of apply does not recurse and a call made
 ;;   through apply in tail position is still a tail call.
+;; enter(f, args) -> next mode: $env becomes the closure's env plus one binding
+;; per parameter (env_extend traps on a wrong argument count), and its body runs.
+(func $enter (param $f i32) (param $args i32) (result i32)
+  (global.set $env
+    (call $env_extend (call $closure_params (local.get $f))
+                      (local.get $args)
+                      (call $closure_env (local.get $f))))
+  ;; nil means top level to eval_define. A body must never look like that,
+  ;; so a call that would leave $env empty gets one binding named nil, which
+  ;; no symbol can match.
+  (if (call $is_nil (global.get $env))
+    (then
+      (global.set $env
+        (call $cons (call $cons (i32.const 2) (i32.const 2)) (i32.const 2)))))
+  (call $run_body (call $closure_body (local.get $f))))
+
 (func $apply (param $f i32) (param $args i32) (result i32)
   (block $direct
     (loop $spread
@@ -242,20 +281,10 @@
     (then
       (global.set $val (call $call_prim (call $prim_id (local.get $f)) (local.get $args)))
       (return (i32.const 1))))
+  (if (call $is_macro (local.get $f))
+    (then unreachable))
   (if (call $is_closure (local.get $f))
-    (then
-      (global.set $env
-        (call $env_extend (call $closure_params (local.get $f))
-                          (local.get $args)
-                          (call $closure_env (local.get $f))))
-      ;; nil means top level to eval_define. A body must never look like that,
-      ;; so a call that would leave $env empty gets one binding named nil, which
-      ;; no symbol can match.
-      (if (call $is_nil (global.get $env))
-        (then
-          (global.set $env
-            (call $cons (call $cons (i32.const 2) (i32.const 2)) (i32.const 2)))))
-      (return (call $run_body (call $closure_body (local.get $f))))))
+    (then (return (call $enter (local.get $f) (local.get $args)))))
   unreachable)
 
 ;; step_eval() -> next mode: evaluate $ex in $env.
@@ -283,6 +312,8 @@
     (then (return (call $eval_lambda (local.get $form)))))
   (if (call $eq (local.get $head) (global.get $s_define))
     (then (return (call $eval_define (local.get $form)))))
+  (if (call $eq (local.get $head) (global.get $s_define_macro))
+    (then (return (call $eval_define_macro (local.get $form)))))
   (if (call $eq (local.get $head) (global.get $s_set))
     (then (return (call $eval_set (local.get $form)))))
   (if (call $eq (local.get $head) (global.get $s_let))
@@ -325,6 +356,13 @@
       (local.set $a (call $pop))                    ;; done, newest value first
       (local.set $b (call $pop))                    ;; todo, the forms not yet started
       (global.set $env (call $pop))
+      ;; done is empty when $val is the operator. A macro takes the operand
+      ;; forms as they are; EXPAND then evaluates what it returns, here.
+      (if (i32.and (call $is_nil (local.get $a)) (call $is_macro (global.get $val)))
+        (then
+          (call $push (global.get $env))
+          (call $push (i32.const 6))                ;; kind EXPAND
+          (return (call $enter (global.get $val) (local.get $b)))))
       (local.set $a (call $cons (global.get $val) (local.get $a)))
       (if (call $is_nil (local.get $b))
         (then                                       ;; all evaluated: f a1 ... an
@@ -349,6 +387,11 @@
                            (global.get $val)))
       (global.set $val (i32.const 34))
       (return (i32.const 1))))
+  (if (i32.eq (local.get $kind) (i32.const 6))      ;; EXPAND: [env]
+    (then
+      (global.set $env (call $pop))
+      (global.set $ex (global.get $val))
+      (return (i32.const 0))))
   unreachable)
 
 ;; eval(expr) -> the value of expr in the empty local environment. Requires

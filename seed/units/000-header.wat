@@ -19,3 +19,4 @@
 (global $s_define (mut i32) (i32.const 0))
 (global $s_set    (mut i32) (i32.const 0))
 (global $s_let    (mut i32) (i32.const 0))
+(global $s_define_macro (mut i32) (i32.const 0))

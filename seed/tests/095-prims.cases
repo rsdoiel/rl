@@ -149,6 +149,8 @@ call call_prim 26 $argl => fix(2)
 call call_prim 27 $argl => $two
 call call_prim 25 nil => nil
 call call_prim 27 nil => nil
+call call_prim 29 $argb => true
+call call_prim 29 $argl => false
 
 == make-bytevector takes one or two arguments, fill 0 by default
 call cons fix(3) nil => $n
@@ -171,6 +173,8 @@ call call_prim 21 $three => trap
 call call_prim 24 $one => trap
 call call_prim 26 nil => trap
 call call_prim 26 $two => trap
+call call_prim 29 nil => trap
+call call_prim 29 $two => trap
 
 == call_prim traps on the wrong argument count or an unknown id
 call cons fix(1) nil => $one
@@ -180,7 +184,7 @@ call call_prim 0 nil => trap
 call call_prim 10 $two => trap
 call call_prim 10 nil => trap
 call call_prim 28 $one => trap      # apply is the evaluator's job
-call call_prim 29 $one => trap
+call call_prim 30 $one => trap
 call call_prim -1 $one => trap
 call call_prim 0 fix(3) => trap
 
@@ -226,6 +230,10 @@ put 0x100 "apply"
 call intern 0x100 5 => $ap
 call env_lookup $ap nil => $b3
 call cdr $b3 => 0x1C42
+put 0x100 "bytevector?"
+call intern 0x100 11 => $bq
+call env_lookup $bq nil => $b4
+call cdr $b4 => 0x1D42
 
 == bind_primitives defines only the names in its table
 call bind_primitives =>
