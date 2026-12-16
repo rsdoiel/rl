@@ -205,3 +205,15 @@ call eval $plus => 0x42
 put 0x100 "not"
 call intern 0x100 3 => $not
 call eval $not => 0x1042
+
+== a define whose parameter list is improper traps
+call eval_init =>
+put 0x100 "define"
+call intern 0x100 6 => $define
+put 0x100 "f"
+call intern 0x100 1 => $f
+call cons $f fix(1) => $target
+call cons fix(2) nil => $body
+call cons $target $body => $rest
+call cons $define $rest => $form
+call eval $form => trap

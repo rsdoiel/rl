@@ -12,6 +12,7 @@
 ;;
 ;; Frame kinds (raw words on top of each frame; see the contract table):
 ;;   0 HALT  1 IF [env then else]  2 SEQ [env rest]  3 ARGS [env todo done]
+;;   4 DEF [name]  5 SET [env name]
 ;;
 ;; The names of the special forms are interned once, in eval_init, from the
 ;; bytes of the data segments below (the reserved low memory, 0x10 to 0xFF).
@@ -21,6 +22,9 @@
 (data (i32.const 0x18) "if")
 (data (i32.const 0x20) "begin")
 (data (i32.const 0x28) "lambda")
+(data (i32.const 0x30) "define")
+(data (i32.const 0x38) "set!")
+(data (i32.const 0x40) "let")
 
 ;; intern_const(addr, len) -> the interned symbol for the bytes at addr
 (func $intern_const (param $addr i32) (param $len i32) (result i32)
@@ -67,6 +71,9 @@
   (global.set $s_if    (call $intern_const (i32.const 0x18) (i32.const 2)))
   (global.set $s_begin (call $intern_const (i32.const 0x20) (i32.const 5)))
   (global.set $s_lambda (call $intern_const (i32.const 0x28) (i32.const 6)))
+  (global.set $s_define (call $intern_const (i32.const 0x30) (i32.const 6)))
+  (global.set $s_set    (call $intern_const (i32.const 0x38) (i32.const 4)))
+  (global.set $s_let    (call $intern_const (i32.const 0x40) (i32.const 3)))
   (call $bind_primitives))
 
 ;; eval_quote(form) -> mode 1: (quote x) is x, unevaluated
@@ -127,6 +134,81 @@
       (global.get $env)))
   (i32.const 1))
 
+;; check_name(v) -> v; traps unless v is a symbol
+(func $check_name (param $v i32) (result i32)
+  (if (i32.eqz (call $is_symbol (local.get $v)))
+    (then unreachable))
+  (local.get $v))
+
+;; eval_define(form) -> next mode. Top level only: $env must be nil.
+;;   (define name expr)           push DEF [name], evaluate expr
+;;   (define (name p ...) body)   the same as (define name (lambda (p ...) body)),
+;;                                but the closure is made here, so no form is built
+(func $eval_define (param $form i32) (result i32)
+  (local $target i32)
+  (local $params i32)
+  (if (i32.eqz (call $is_nil (global.get $env)))
+    (then unreachable))
+  (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
+  (local.set $target (call $car (call $cdr (local.get $form))))
+  (if (call $is_pair (local.get $target))
+    (then
+      (local.set $params (call $cdr (local.get $target)))
+      (drop (call $list_length (local.get $params)))          ;; traps on (f . a)
+      (call $global_define
+        (call $check_name (call $car (local.get $target)))
+        (call $make_closure (local.get $params)
+                            (call $cdr (call $cdr (local.get $form)))
+                            (global.get $env)))
+      (global.set $val (i32.const 34))
+      (return (i32.const 1))))
+  (call $check_len (local.get $form) (i32.const 3) (i32.const 3))
+  (call $push (call $check_name (local.get $target)))
+  (call $push (i32.const 4))                                  ;; kind DEF
+  (global.set $ex (call $car (call $cdr (call $cdr (local.get $form)))))
+  (i32.const 0))
+
+;; eval_set(form) -> mode 0: (set! name expr). Pushes SET [env name] and
+;; evaluates expr; the binding is looked up when the value comes back.
+(func $eval_set (param $form i32) (result i32)
+  (call $check_len (local.get $form) (i32.const 3) (i32.const 3))
+  (call $push (global.get $env))
+  (call $push (call $check_name (call $car (call $cdr (local.get $form)))))
+  (call $push (i32.const 5))                                  ;; kind SET
+  (global.set $ex (call $car (call $cdr (call $cdr (local.get $form)))))
+  (i32.const 0))
+
+;; eval_let(form) -> mode 0: rewrite (let ((a x) (b y)) body ...) into
+;; ((lambda (a b) body ...) x y) and evaluate that. The head of the new call is
+;; a form starting with $s_lambda itself, so a variable named lambda cannot
+;; change what let means.
+(func $eval_let (param $form i32) (result i32)
+  (local $list i32)
+  (local $b i32)
+  (local $params i32)
+  (local $inits i32)
+  (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
+  (local.set $list (call $car (call $cdr (local.get $form))))
+  (local.set $params (i32.const 2))
+  (local.set $inits (i32.const 2))
+  (block $done
+    (loop $next
+      (br_if $done (call $is_nil (local.get $list)))
+      (local.set $b (call $car (local.get $list)))
+      (call $check_len (local.get $b) (i32.const 2) (i32.const 2))
+      (local.set $params (call $cons (call $car (local.get $b)) (local.get $params)))
+      (local.set $inits (call $cons (call $car (call $cdr (local.get $b))) (local.get $inits)))
+      (local.set $list (call $cdr (local.get $list)))
+      (br $next)))
+  ;; both lists were built backwards
+  (global.set $ex
+    (call $cons
+      (call $cons (global.get $s_lambda)
+        (call $cons (call $list_reverse (local.get $params))
+                    (call $cdr (call $cdr (local.get $form)))))
+      (call $list_reverse (local.get $inits))))
+  (i32.const 0))
+
 ;; eval_call(form) -> mode 0: start a call. Pushes ARGS [env todo done] with
 ;; todo = the operands after the operator and done = (), then evaluates the
 ;; operator. Operator and operands are evaluated left to right.
@@ -182,6 +264,12 @@
     (then (return (call $eval_begin (local.get $form)))))
   (if (call $eq (local.get $head) (global.get $s_lambda))
     (then (return (call $eval_lambda (local.get $form)))))
+  (if (call $eq (local.get $head) (global.get $s_define))
+    (then (return (call $eval_define (local.get $form)))))
+  (if (call $eq (local.get $head) (global.get $s_set))
+    (then (return (call $eval_set (local.get $form)))))
+  (if (call $eq (local.get $head) (global.get $s_let))
+    (then (return (call $eval_let (local.get $form)))))
   (call $eval_call (local.get $form)))
 
 ;; step_return() -> next mode: give $val to the frame on top of the stack.
@@ -231,6 +319,19 @@
       (call $push (i32.const 3))
       (global.set $ex (call $car (local.get $b)))
       (return (i32.const 0))))
+  (if (i32.eq (local.get $kind) (i32.const 4))      ;; DEF: [name]
+    (then
+      (call $global_define (call $pop) (global.get $val))
+      (global.set $val (i32.const 34))
+      (return (i32.const 1))))
+  (if (i32.eq (local.get $kind) (i32.const 5))      ;; SET: [env name]
+    (then
+      (local.set $a (call $pop))                    ;; name
+      (global.set $env (call $pop))
+      (drop (call $set_cdr (call $env_lookup (local.get $a) (global.get $env))
+                           (global.get $val)))
+      (global.set $val (i32.const 34))
+      (return (i32.const 1))))
   unreachable)
 
 ;; eval(expr) -> the value of expr in the empty local environment. Requires

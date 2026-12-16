@@ -16,3 +16,6 @@
 (global $s_if    (mut i32) (i32.const 0))
 (global $s_begin (mut i32) (i32.const 0))
 (global $s_lambda (mut i32) (i32.const 0))
+(global $s_define (mut i32) (i32.const 0))
+(global $s_set    (mut i32) (i32.const 0))
+(global $s_let    (mut i32) (i32.const 0))

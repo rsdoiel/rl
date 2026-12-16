@@ -173,3 +173,111 @@ text eval_print "((lambda (go n) (go go n)) (lambda (self n) (if (= n 0) 0 (+ n 
 
 == recursion deeper than the stack traps instead of corrupting memory
 text eval_print "((lambda (go n) (go go n)) (lambda (self n) (if (= n 0) 0 (+ n (self self (- n 1))))) 100000)" => trap
+
+== define binds a global and prints nothing
+text eval_print "(define x 5)" => ""
+text eval_print "x" => "5"
+text eval_print "(define y (+ x 1)) y" => "6"
+call stack_depth => 0
+
+== define again updates the same global
+text eval_print "(define x 1) (define x 2) x" => "2"
+text eval_print "(define x (+ x 40)) x" => "42"
+
+== define in a top-level begin or if
+text eval_print "(begin (define a 1) (define b 2)) (+ a b)" => "3"
+text eval_print "(if #t (define c 3)) c" => "3"
+
+== define with a parameter list makes a procedure
+text eval_print "(define (sub a b) (- a b)) (sub 10 3)" => "7"
+text eval_print "(define (seven) 7) (seven)" => "7"
+text eval_print "(define (last a) 1 2 a) (last 9)" => "9"
+text eval_print "(define (id x) x) id" => "#<closure>"
+
+== a procedure may refer to itself and to globals defined later
+text eval_print "(define (sum n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 1000)" => "500500"
+text eval_print "(define (f) (g)) (define (g) 11) (f)" => "11"
+text eval_print "(define (ev n) (if (= n 0) #t (od (- n 1)))) (define (od n) (if (= n 0) #f (ev (- n 1)))) (ev 100001)" => "#f"
+call stack_depth => 0
+
+== define inside a procedure with parameters traps
+text eval_print "((lambda (x) (define y 1)) 0)" => trap
+text eval_print "(define (f a) (define b a) b) (f 1)" => trap
+
+== malformed define traps
+text eval_print "(define)" => trap
+text eval_print "(define x)" => trap
+text eval_print "(define x 1 2)" => trap
+text eval_print "(define 1 2)" => trap
+text eval_print "(define () 1)" => trap
+text eval_print "(define (1 a) a)" => trap
+text eval_print "(define (f))" => trap
+
+== set changes a global
+text eval_print "(define x 1) (set! x 2) x" => "2"
+text eval_print "(set! x (+ x 5))" => ""
+text eval_print "x" => "7"
+call stack_depth => 0
+
+== set changes a local binding and leaves the global alone
+text eval_print "(define x 1) ((lambda (x) (set! x 9) x) 5)" => "9"
+text eval_print "x" => "1"
+
+== set reaches a global from inside a procedure
+text eval_print "(define n 0) (define (bump) (set! n (+ n 1))) (bump) (bump) n" => "2"
+
+== the value of set is evaluated in the local environment
+text eval_print "((lambda (a b) (set! a (+ b 1)) a) 1 10)" => "11"
+text eval_print "((lambda (a) (+ (begin (set! a ((lambda (a) a) 4)) a) a)) 1)" => "8"
+
+== closures that share a binding see each other changes
+text eval_print "(define (make n) (cons (lambda () (set! n (+ n 1))) (lambda () n)))" => ""
+text eval_print "(define p (make 10)) (define q (make 20))" => ""
+text eval_print "((car p)) ((car p)) ((cdr p))" => "12"
+text eval_print "((cdr q))" => "20"
+
+== set of an unbound symbol or a malformed set traps
+text eval_print "(set! nope 1)" => trap
+text eval_print "(set!)" => trap
+text eval_print "(define x 1) (set! x)" => trap
+text eval_print "(define x 1) (set! x 1 2)" => trap
+text eval_print "(set! 1 2)" => trap
+text eval_print "(set! (a) 2)" => trap
+
+== let binds names for its body
+text eval_print "(let ((a 1) (b 2)) (+ a b))" => "3"
+text eval_print "(let () 7)" => "7"
+text eval_print "(let ((a 1)) 2 3 a)" => "1"
+text eval_print "(let ((a 10) (b 3)) (- a b))" => "7"
+call stack_depth => 0
+
+== let evaluates its initial values outside the new bindings
+text eval_print "(define x 1) (let ((x 2) (y x)) y)" => "1"
+text eval_print "(let ((x 2)) (let ((x 3) (y x)) (cons x y)))" => "(3 . 2)"
+
+== let restores the environment and closes over it
+text eval_print "(define x 1) (cons (let ((x 2)) x) x)" => "(2 . 1)"
+text eval_print "((let ((n 40)) (lambda (m) (+ n m))) 2)" => "42"
+
+== let works when lambda is shadowed
+text eval_print "((lambda (lambda) (let ((a lambda)) a)) 5)" => "5"
+
+== a loop through let is still a tail call
+text eval_print "(define (loop n) (let ((m n)) (if (= m 0) 99 (loop (- m 1))))) (loop 100000)" => "99"
+call stack_depth => 0
+
+== malformed let traps
+text eval_print "(let)" => trap
+text eval_print "(let ((a 1)))" => trap
+text eval_print "(let x 1)" => trap
+text eval_print "(let (x) 1)" => trap
+text eval_print "(let ((x)) 1)" => trap
+text eval_print "(let ((x 1 2)) x)" => trap
+text eval_print "(let ((1 2)) 3)" => trap
+
+== the new special form names are not variables
+text eval_print "define" => trap
+text eval_print "let" => trap
+
+== defining a procedure is unspecified even after a value
+text eval_print "5 (define (f) 1)" => ""

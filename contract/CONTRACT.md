@@ -40,7 +40,7 @@ object's size is `align8(4 + length)`.
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28; `define`, `set!`, `let` to come), the primitive name table at 0x50 (NUL-separated, ended by an empty name), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40), the primitive name table at 0x50 (NUL-separated, ended by an empty name), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x80FF` | output buffer, 16 KiB (`OUTBUF` = 0x4100) |
 | `0x8100 -` | heap; `HEAP_START` = 0x8100 |
@@ -62,7 +62,7 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$stack_base` | first stack word (address) | 0 |
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
-| `$s_quote` `$s_if` `$s_begin` `$s_lambda` | the interned special form symbols, set by `eval_init` | 0 |
+| `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` | the interned special form symbols, set by `eval_init` | 0 |
 
 ## Functions
 
@@ -137,10 +137,10 @@ Unit 070, entry:
 |---|---|---|
 | `read_print` | `(len) -> outlen` | read the first form from `len` bytes at INBUF and print it; returns the number of bytes in OUTBUF (0 for empty input) |
 
-## Evaluator (DRAFT for review: steps 1 and 2 are implemented; `define`, `set!`, `let` and tier 2 primitives are not)
+## Evaluator (DRAFT for review: steps 1 to 3 are implemented; tier 2 primitives are not)
 
-Everything in this section is proposed. It is not implemented, no case file
-exercises it, and it may change until the author accepts it. The tags above are
+Everything in this section is proposed and may change until the author accepts
+it; apart from tier 2 primitives it is implemented and tested. The tags above are
 unchanged; the evaluator only fills the slots they reserved.
 
 ### New values
@@ -173,7 +173,8 @@ front to back with `eq`. `nil` is the empty local environment. Globals live in
 `eq` against pre-interned symbols, so a local binding does not shadow them.
 `(define (f a b) body...)` is rewritten to `(define f (lambda (a b) body...))`.
 `(let ((a x) (b y)) body...)` is rewritten to `((lambda (a b) body...) x y)`, which
-allocates. `if` without an else gives `unspecified`. Anything that is not
+allocates. The reader has no dotted-pair syntax (`.` reads as a symbol), so
+procedures cannot be written with a rest parameter. `if` without an else gives `unspecified`. Anything that is not
 `#f` is true, including `nil` and `0`.
 
 Not in this tier: macros, `and`, `or`, `cond`, `letrec`, internal `define`,
@@ -279,8 +280,8 @@ Tier 2 primitives, needed by the stage-1 compiler to emit Wasm and not yet writt
 bitwise-or bitwise-xor arithmetic-shift`, and `list`/`length`/`append`/`apply` once
 varargs exist.
 
-Unit 100, evaluator (steps 1 and 2 implemented, 130 assertions in `seed/tests/100-eval.cases`
-plus the language-level cases in `120-main.cases`; `define`, `set!` and `let` not yet):
+Unit 100, evaluator (steps 1 to 3 implemented, `seed/tests/100-eval.cases`
+plus the language-level cases in `120-main.cases`, which cover `define`, `set!` and `let`):
 
 | function | signature | meaning |
 |---|---|---|
@@ -320,6 +321,9 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` 
    model-written test suite; wrapping is what a byte-emitting compiler may expect.
 4. Is "the stack is allocated from the heap" acceptable, or do you want a fixed
    region in the memory map?
+5. `define` is refused when the local environment is not `nil`. A procedure with
+   no parameters, made at top level, also has a `nil` environment, so
+   `((lambda () (define x 1)))` defines a global. Accept that, or refuse it?
 
 ## Known limits of the spike
 
