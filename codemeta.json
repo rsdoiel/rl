@@ -24,11 +24,11 @@
   "name": "rl",
   "license": "https://www.gnu.org/licenses/agpl-3.0.txt",
   "programmingLanguage": [
-    "Go >= 1.27.3",
+    "Go >= 1.27.5",
     "WebAssembly text format (WAT)"
   ],
   "softwareRequirements": [
-    "Go >= 1.27.3",
+    "Go >= 1.27.5",
     "wabt >= 1.0.36 (wat2wasm, development time only)"
   ],
   "softwareSuggestions": [

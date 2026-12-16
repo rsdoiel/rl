@@ -1,7 +1,7 @@
 module github.com/rsdoiel/rl
 
-go 1.27.3
+go 1.27.5
 
 require github.com/tetratelabs/wazero v1.12.0
 
-require golang.org/x/sys v0.44.0 // indirect
+require golang.org/x/sys v0.51.0 // indirect
