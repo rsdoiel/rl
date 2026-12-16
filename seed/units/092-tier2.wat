@@ -6,7 +6,7 @@
 ;; check_fix(v) -> v; traps unless v is a fixnum
 (func $check_fix (param $v i32) (result i32)
   (if (i32.eqz (call $is_fix (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 2) (local.get $v))))
   (local.get $v))
 
 ;; fix31(n) -> the fixnum for n; traps if n does not fit 31 bits. Shifting left
@@ -14,7 +14,7 @@
 (func $fix31 (param $n i32) (result i32)
   (if (i32.ne (i32.shr_s (i32.shl (local.get $n) (i32.const 1)) (i32.const 1))
               (local.get $n))
-    (then unreachable))
+    (then (call $fail (i32.const 3) (i32.const 34))))
   (call $fix (local.get $n)))
 
 ;; A bytevector is a heap object of type 2: the header (length << 8 | 2) and
@@ -32,7 +32,7 @@
   (local $n i32)
   (local.set $n (call $unfix (call $check_fix (local.get $v))))
   (if (i32.gt_u (local.get $n) (i32.const 255))
-    (then unreachable))
+    (then (call $fail (i32.const 12) (local.get $v))))
   (local.get $n))
 
 ;; make_bytevector(length, fill) -> a new bytevector with every byte set to fill.
@@ -44,7 +44,7 @@
   (local $bv i32)
   (local.set $n (call $unfix (call $check_fix (local.get $length))))
   (if (i32.gt_u (local.get $n) (i32.const 0xFFFFFF))
-    (then unreachable))
+    (then (call $fail (i32.const 12) (local.get $length))))
   (local.set $byte (call $check_byte (local.get $fill)))
   (local.set $bv (call $alloc (i32.add (i32.const 4) (local.get $n))))
   (i32.store (local.get $bv)
@@ -55,7 +55,7 @@
 ;; check_bytevector(v) -> v; traps unless v is a bytevector
 (func $check_bytevector (param $v i32) (result i32)
   (if (i32.eqz (call $is_bytevector (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 11) (local.get $v))))
   (local.get $v))
 
 ;; bytevector_length(b) -> the number of bytes, as a fixnum
@@ -69,7 +69,7 @@
   (drop (call $check_bytevector (local.get $b)))
   (local.set $i (call $unfix (call $check_fix (local.get $index))))
   (if (i32.ge_u (local.get $i) (call $obj_len (local.get $b)))
-    (then unreachable))
+    (then (call $fail (i32.const 12) (local.get $index))))
   (i32.add (i32.add (local.get $b) (i32.const 4)) (local.get $i)))
 
 ;; bytevector_ref(b, index) -> the byte as a fixnum
@@ -117,11 +117,11 @@
   (if (i32.eqz (local.get $n))
     (then (return (call $fix (i32.const 0)))))
   (if (i32.gt_s (local.get $k) (i32.const 30))
-    (then unreachable))
+    (then (call $fail (i32.const 3) (i32.const 34))))
   (local.set $wide
     (i64.shl (i64.extend_i32_s (local.get $n)) (i64.extend_i32_u (local.get $k))))
   (if (i64.ne (i64.extend_i32_s (i32.wrap_i64 (local.get $wide))) (local.get $wide))
-    (then unreachable))
+    (then (call $fail (i32.const 3) (i32.const 34))))
   (call $fix31 (i32.wrap_i64 (local.get $wide))))
 
 ;; prepend(l, tail) -> the elements of l, newest first, consed onto tail one at

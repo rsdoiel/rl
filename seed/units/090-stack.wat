@@ -12,7 +12,7 @@
 (func $stack_alloc (export "stack_alloc") (param $words i32)
   (if (i32.or (i32.eqz (local.get $words))
               (i32.gt_u (local.get $words) (i32.const 0x1000000)))
-    (then unreachable))
+    (then (call $fail (i32.const 15) (i32.const 34))))
   ;; words << 2 is the byte count; alloc returns an 8-aligned address
   (global.set $stack_base (call $alloc (i32.shl (local.get $words) (i32.const 2))))
   (global.set $sp (global.get $stack_base))
@@ -31,7 +31,7 @@
 ;; Before stack_alloc, $sp and $stack_limit are both 0, so every push traps.
 (func $push (export "push") (param $w i32)
   (if (i32.ge_u (global.get $sp) (global.get $stack_limit))
-    (then unreachable))
+    (then (call $fail (i32.const 15) (i32.const 34))))
   (i32.store (global.get $sp) (local.get $w))
   (global.set $sp (i32.add (global.get $sp) (i32.const 4))))
 
@@ -39,6 +39,6 @@
 ;; The check is on $sp > $stack_base, so a pop before stack_alloc also traps.
 (func $pop (export "pop") (result i32)
   (if (i32.le_u (global.get $sp) (global.get $stack_base))
-    (then unreachable))
+    (then (call $fail (i32.const 15) (i32.const 34))))
   (global.set $sp (i32.sub (global.get $sp) (i32.const 4)))
   (i32.load (global.get $sp)))

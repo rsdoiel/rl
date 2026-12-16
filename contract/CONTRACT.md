@@ -10,8 +10,8 @@ The seed is one WebAssembly module assembled from `seed/units/NNN-name.wat`.
 This file is the only place layouts, tags and signatures are decided. A unit
 that disagrees with this file is wrong, not this file. Every function is
 exported under the name shown. All values are `i32`. Any violation of a
-precondition below is a **trap** (`unreachable`); there is no other error path
-in the seed yet.
+precondition below is a **trap** (`unreachable`); there is no other error path.
+Before it traps the seed records an error code and value (see Errors).
 
 ## Value tags
 
@@ -29,6 +29,39 @@ Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26. The evaluator adds
 
 A pair value `p` therefore has `cdr` at address `p` (that is `address + 4`) and
 `car` at address `p - 4`.
+
+## Errors
+
+A trap cannot be caught inside the seed. Before it traps, the seed stores a code
+and the offending value in two globals, and the host reads them with
+`err_code` `() -> code` and `err_value` `() -> v` (unit 010). `eval_print` and
+`read_print` set the code back to 0 and the value to `unspecified` when they
+start, and `eval_print` also empties the evaluator stack, so a host can carry on
+after an error. Definitions made before the error stay.
+
+| code | meaning | value |
+|---|---|---|
+| 0 | no error from the seed (a host trap, such as Wasm call stack exhaustion, leaves 0) | unspecified |
+| 1 | not a pair | the value |
+| 2 | not a fixnum | the value |
+| 3 | number outside 31 bits | unspecified |
+| 4 | division by zero | the dividend |
+| 5 | unbound symbol | the symbol |
+| 6 | not a procedure (a macro given to `apply` included) | the value |
+| 7 | wrong number of arguments to a procedure or macro | the list of arguments |
+| 8 | a special form or primitive with the wrong number of parts | the list whose length is wrong |
+| 9 | not a name, in a parameter list, `define` or `set!` | the value |
+| 10 | not a proper list | the whole list |
+| 11 | wrong type of object (symbol, bytevector, closure, primitive) | the value |
+| 12 | index, byte or length out of range | the fixnum, or unspecified |
+| 13 | bad input text | unspecified |
+| 14 | `define` or `define-macro` below top level | the form |
+| 15 | evaluator stack full or empty | unspecified |
+| 16 | out of memory | unspecified |
+| 17 | output buffer full | unspecified |
+| 18 | value cannot be printed | the value |
+| 19 | no such primitive | the id, as a fixnum |
+| 20 | internal error: unknown stack frame | unspecified |
 
 ## Heap objects
 
@@ -364,7 +397,7 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` 
 ### Evaluator limits
 
 - Environment lookup is linear. Interning is already linear.
-- Errors are still traps; there are no condition values, so a program cannot
+- Errors are traps; there are no condition values, so a program cannot
   catch its own error.
 - GC (when it comes) must scan `$stack_base .. $sp`. Frames have raw kinds on top,
   so the scan walks them kind by kind rather than treating every word as a value.
@@ -377,7 +410,7 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` 
    `define-macro` as the defining form.
 2. Errors. **Answered 2026-12-16:** errors stay traps (no catch frame), but
    before trapping the seed stores an error code and the offending value in two
-   globals the host can read. Not yet built.
+   globals the host can read. **Built 2026-12-16** (see Errors).
 3. Overflow. **Answered 2026-12-16:** 31-bit overflow traps, as built.
 4. Stack. **Answered 2026-12-16:** it stays allocated from the heap.
 5. `define` in a procedure with no parameters. **Answered 2026-12-16:** refused,

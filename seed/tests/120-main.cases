@@ -451,3 +451,133 @@ text eval_print "(define-macro (m 1) 2)" => trap
 
 == define-macro is refused in a body
 text eval_print "((lambda () (define-macro (m) 1)))" => trap
+
+== no error yet: code 0, value unspecified
+text eval_print "1" => "1"
+call err_code => 0
+call err_value => 34
+
+== code 1: not a pair
+text eval_print "(car 5)" => trap
+call err_code => 1
+call err_value => fix(5)
+
+== code 2: not a fixnum
+text eval_print "(+ 1 #t)" => trap
+call err_code => 2
+call err_value => true
+
+== code 3: a number outside 31 bits
+text eval_print "(+ 1073741823 1)" => trap
+call err_code => 3
+call err_value => 34
+text eval_print "9999999999" => trap
+call err_code => 3
+text eval_print "(arithmetic-shift 1 40)" => trap
+call err_code => 3
+
+== code 4: division by zero reports the dividend
+text eval_print "(quotient 7 0)" => trap
+call err_code => 4
+call err_value => fix(7)
+text eval_print "(remainder 8 0)" => trap
+call err_value => fix(8)
+
+== code 5: unbound symbol
+text eval_print "nope" => trap
+call err_code => 5
+put 0x100 "nope"
+call intern 0x100 4 => $nope
+call err_value => $nope
+
+== code 6: not a procedure, a macro given to apply included
+text eval_print "(5 1)" => trap
+call err_code => 6
+call err_value => fix(5)
+text eval_print "(define-macro (m) 1) (apply m (list))" => trap
+call err_code => 6
+
+== code 7: wrong number of arguments to a procedure
+text eval_print "((lambda (a) a))" => trap
+call err_code => 7
+call err_value => nil
+text eval_print "((lambda () 1) 2)" => trap
+call err_code => 7
+
+== code 8: a form or primitive with the wrong number of parts
+text eval_print "(quote)" => trap
+call err_code => 8
+text eval_print "(car)" => trap
+call err_code => 8
+call err_value => nil
+
+== code 9: not a name
+text eval_print "(lambda (1) 2)" => trap
+call err_code => 9
+call err_value => fix(1)
+text eval_print "(set! 2 3)" => trap
+call err_code => 9
+call err_value => fix(2)
+
+== code 10: not a proper list, reported whole
+text eval_print "(define p (cons 1 2)) (length p)" => trap
+call err_code => 10
+text eval_print "(car (cdr (list p)))" => trap
+call cons fix(1) fix(2) => $q
+text eval_print "(length 5)" => trap
+call err_code => 10
+call err_value => fix(5)
+
+== code 11: the wrong type of object
+text eval_print "(bytevector-length 5)" => trap
+call err_code => 11
+call err_value => fix(5)
+
+== code 12: out of range
+text eval_print "(bytevector-u8-ref (make-bytevector 2) 5)" => trap
+call err_code => 12
+call err_value => fix(5)
+text eval_print "(make-bytevector 1 300)" => trap
+call err_code => 12
+call err_value => fix(300)
+
+== code 13: bad input text
+text eval_print ")" => trap
+call err_code => 13
+text eval_print "(1 2" => trap
+call err_code => 13
+text eval_print "(. 1)" => trap
+call err_code => 13
+
+== code 14: define in a body
+text eval_print "((lambda () (define y 1)))" => trap
+call err_code => 14
+text eval_print "((lambda () (define-macro (y) 1)))" => trap
+call err_code => 14
+
+== code 15: the stack is full
+text eval_print "(define (f n) (+ 1 (f n))) (f 0)" => trap
+call err_code => 15
+
+== code 17: the output buffer is full
+text eval_print "(make-bytevector 8100)" => trap
+call err_code => 17
+
+== an error is forgotten by the next eval_print, and the stack is emptied
+text eval_print "(+ 1 (+ 2 (car 5)))" => trap
+text eval_print "(+ 1 2)" => "3"
+call err_code => 0
+call err_value => 34
+call stack_depth => 0
+
+== direct calls report too: a primitive id that does not exist
+call eval_init =>
+call call_prim 99 nil => trap
+call err_code => 19
+call err_value => fix(99)
+
+== read_print reports and clears as well
+text read_print ")" => trap
+call err_code => 13
+text read_print "1" => "1"
+call err_code => 0

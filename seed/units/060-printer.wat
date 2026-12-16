@@ -12,7 +12,7 @@
 ;; out_byte(c): append one byte. Traps if the buffer is full.
 (func $out_byte (export "out_byte") (param $c i32)
   (if (i32.ge_u (global.get $op) (i32.const 0x8000))
-    (then unreachable))
+    (then (call $fail (i32.const 17) (i32.const 34))))
   (i32.store8 (global.get $op) (local.get $c))
   (global.set $op (i32.add (global.get $op) (i32.const 1))))
 
@@ -138,4 +138,4 @@
     (then (call $out_data (i32.const 0xBC) (i32.const 12)) (return)))
   (if (i32.eq (local.get $v) (i32.const 34))
     (then (call $out_data (i32.const 0xC8) (i32.const 14)) (return)))
-  unreachable)
+  (call $fail (i32.const 18) (local.get $v)) unreachable)

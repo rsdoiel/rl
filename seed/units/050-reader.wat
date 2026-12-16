@@ -4,7 +4,7 @@
 ;; read_init(len): point the reader at len bytes of INBUF. Traps if len > 0x4000.
 (func $read_init (export "read_init") (param $len i32)
   (if (i32.gt_u (local.get $len) (i32.const 0x4000))
-    (then unreachable))
+    (then (call $fail (i32.const 12) (i32.const 34))))
   (global.set $rp (i32.const 0x100))
   (global.set $re (i32.add (i32.const 0x100) (local.get $len))))
 
@@ -71,18 +71,18 @@
     (if (i32.lt_u (local.get $from) (local.get $to))
       (then
         (if (i32.gt_u (local.get $acc) (i32.const 107374182))
-          (then unreachable))
+          (then (call $fail (i32.const 3) (i32.const 34))))
         (local.set $acc
           (i32.add (i32.mul (local.get $acc) (i32.const 10))
                    (i32.sub (i32.load8_u (local.get $from)) (i32.const 48))))
         (if (i32.gt_u (local.get $acc) (i32.const 1073741824))
-          (then unreachable))
+          (then (call $fail (i32.const 3) (i32.const 34))))
         (local.set $from (i32.add (local.get $from) (i32.const 1)))
         (br $next))))
   (if (local.get $neg)
     (then (return (call $fix (i32.sub (i32.const 0) (local.get $acc))))))
   (if (i32.gt_u (local.get $acc) (i32.const 1073741823))
-    (then unreachable))
+    (then (call $fail (i32.const 3) (i32.const 34))))
   (call $fix (local.get $acc)))
 
 ;; read_atom() -> a fixnum if the token is [+-]digits, true or false if it is
@@ -129,7 +129,7 @@
   (loop $next
     (call $skip_ws)
     (if (i32.eq (call $peek) (i32.const -1))
-      (then unreachable))
+      (then (call $fail (i32.const 13) (i32.const 34))))
     (if (i32.eq (call $peek) (i32.const 41))
       (then
         (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
@@ -137,7 +137,7 @@
     (if (call $at_dot)
       (then
         (if (call $is_nil (local.get $head))                ;; nothing before the dot
-          (then unreachable))
+          (then (call $fail (i32.const 13) (i32.const 34))))
         (drop (call $set_cdr (local.get $tail) (call $read_tail)))
         (return (local.get $head))))
     (local.set $cell (call $cons (call $read) (i32.const 2)))
@@ -164,10 +164,10 @@
   (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
   (local.set $v (call $read))
   (if (i32.eq (local.get $v) (i32.const 26))              ;; "(a ." and no more
-    (then unreachable))
+    (then (call $fail (i32.const 13) (i32.const 34))))
   (call $skip_ws)
   (if (i32.ne (call $peek) (i32.const 41))
-    (then unreachable))
+    (then (call $fail (i32.const 13) (i32.const 34))))
   (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
   (local.get $v))
 
@@ -183,7 +183,7 @@
       (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
       (return (call $read_list))))
   (if (i32.eq (local.get $c) (i32.const 41))
-    (then unreachable))
+    (then (call $fail (i32.const 13) (i32.const 34))))
   (if (call $at_dot)                                        ;; a dot outside a list
-    (then unreachable))
+    (then (call $fail (i32.const 13) (i32.const 34))))
   (call $read_atom))

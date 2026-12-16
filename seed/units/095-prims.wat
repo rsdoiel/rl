@@ -35,7 +35,7 @@
 ;; prim_id(v) -> the id of a primitive. Traps unless v is a primitive.
 (func $prim_id (export "prim_id") (param $v i32) (result i32)
   (if (i32.eqz (call $is_primitive (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 11) (local.get $v))))
   (i32.shr_u (local.get $v) (i32.const 8)))
 
 ;; make_bool(x) -> true (18) if x is non-zero, else false (10)
@@ -60,7 +60,7 @@
     (i64.mul (i64.extend_i32_s (call $unfix (call $check_fix (local.get $a))))
              (i64.extend_i32_s (call $unfix (call $check_fix (local.get $b))))))
   (if (i64.ne (i64.extend_i32_s (i32.wrap_i64 (local.get $p))) (local.get $p))
-    (then unreachable))
+    (then (call $fail (i32.const 3) (i32.const 34))))
   (call $fix31 (i32.wrap_i64 (local.get $p))))
 
 ;; num_quotient(a, b): truncated division. Traps on b == 0. The one quotient
@@ -69,7 +69,7 @@
   (local $y i32)
   (local.set $y (call $unfix (call $check_fix (local.get $b))))
   (if (i32.eqz (local.get $y))
-    (then unreachable))
+    (then (call $fail (i32.const 4) (local.get $a))))
   (call $fix31 (i32.div_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
 
 ;; num_remainder(a, b): the remainder has the sign of a. Traps on b == 0.
@@ -77,7 +77,7 @@
   (local $y i32)
   (local.set $y (call $unfix (call $check_fix (local.get $b))))
   (if (i32.eqz (local.get $y))
-    (then unreachable))
+    (then (call $fail (i32.const 4) (local.get $a))))
   (call $fix31 (i32.rem_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
 
 ;; num_eq, num_lt, num_gt: compare two fixnums, giving true or false. Tagged
@@ -157,7 +157,7 @@
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
       (return (call $make_bool (call $is_bytevector (call $car (local.get $args)))))))
-  unreachable)
+  (call $fail (i32.const 19) (call $fix (local.get $id))) unreachable)
 
 ;; call_prim(id, args) -> the primitive's result. args is the list of already
 ;; evaluated arguments. Traps on an unknown id or the wrong number of arguments.

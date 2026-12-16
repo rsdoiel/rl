@@ -4,7 +4,7 @@
 ;; check_obj(v) -> v; traps unless v is a heap object
 (func $check_obj (param $v i32) (result i32)
   (if (i32.eqz (call $is_obj (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 11) (local.get $v))))
   (local.get $v))
 
 ;; obj_type(v) -> the type byte of the header; traps unless v is a heap object
@@ -26,7 +26,7 @@
 (func $make_symbol (export "make_symbol") (param $src i32) (param $len i32) (result i32)
   (local $sym i32)
   (if (i32.gt_u (local.get $len) (i32.const 0xFFFFFF))
-    (then unreachable))
+    (then (call $fail (i32.const 12) (i32.const 34))))
   (local.set $sym (call $alloc (i32.add (i32.const 4) (local.get $len))))
   (i32.store (local.get $sym)
     (i32.or (i32.shl (local.get $len) (i32.const 8)) (i32.const 1)))
@@ -37,7 +37,7 @@
 (func $symbol_copy (export "symbol_copy") (param $sym i32) (param $dst i32) (result i32)
   (local $len i32)
   (if (i32.eqz (call $is_symbol (local.get $sym)))
-    (then unreachable))
+    (then (call $fail (i32.const 11) (local.get $sym))))
   (local.set $len (call $obj_len (local.get $sym)))
   (memory.copy (local.get $dst) (i32.add (local.get $sym) (i32.const 4)) (local.get $len))
   (local.get $len))

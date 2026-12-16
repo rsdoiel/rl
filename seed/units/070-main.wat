@@ -5,6 +5,7 @@
 ;; that holds no form. Traps on malformed input.
 (func $read_print (export "read_print") (param $len i32) (result i32)
   (local $v i32)
+  (call $err_clear)
   (call $read_init (local.get $len))
   (call $out_reset)
   (local.set $v (call $read))

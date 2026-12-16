@@ -49,7 +49,7 @@
 ;; unless v is a closure
 (func $check_closure (param $v i32) (result i32)
   (if (i32.eqz (call $is_closure (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 11) (local.get $v))))
   (i32.sub (local.get $v) (i32.const 6)))
 
 ;; closure_params(c), closure_body(c), closure_env(c): the cell's fields
@@ -139,7 +139,7 @@
 ;; check_name(v) -> v; traps unless v is a symbol
 (func $check_name (param $v i32) (result i32)
   (if (i32.eqz (call $is_symbol (local.get $v)))
-    (then unreachable))
+    (then (call $fail (i32.const 9) (local.get $v))))
   (local.get $v))
 
 ;; eval_define(form) -> next mode. Top level only: $env must be nil.
@@ -150,7 +150,7 @@
   (local $target i32)
   (local $params i32)
   (if (i32.eqz (call $is_nil (global.get $env)))
-    (then unreachable))
+    (then (call $fail (i32.const 14) (local.get $form))))
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
   (local.set $target (call $car (call $cdr (local.get $form))))
   (if (call $is_pair (local.get $target))
@@ -177,7 +177,7 @@
   (local $params i32)
   (local $c i32)
   (if (i32.eqz (call $is_nil (global.get $env)))
-    (then unreachable))
+    (then (call $fail (i32.const 14) (local.get $form))))
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
   (local.set $target (call $car (call $cdr (local.get $form))))
   (local.set $params (call $cdr (local.get $target)))        ;; traps unless a pair
@@ -282,10 +282,10 @@
       (global.set $val (call $call_prim (call $prim_id (local.get $f)) (local.get $args)))
       (return (i32.const 1))))
   (if (call $is_macro (local.get $f))
-    (then unreachable))
+    (then (call $fail (i32.const 6) (local.get $f))))
   (if (call $is_closure (local.get $f))
     (then (return (call $enter (local.get $f) (local.get $args)))))
-  unreachable)
+  (call $fail (i32.const 6) (local.get $f)) unreachable)
 
 ;; step_eval() -> next mode: evaluate $ex in $env.
 ;;   symbol -> its value;   other non-pair -> itself;   pair -> special form
@@ -392,7 +392,7 @@
       (global.set $env (call $pop))
       (global.set $ex (global.get $val))
       (return (i32.const 0))))
-  unreachable)
+  (call $fail (i32.const 20) (i32.const 34)) unreachable)
 
 ;; eval(expr) -> the value of expr in the empty local environment. Requires
 ;; eval_init to have been called (push traps otherwise). Leaves the stack as it found it.

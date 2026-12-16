@@ -4,7 +4,7 @@
 ;; check_pair(p) -> p; traps unless p is a pair
 (func $check_pair (param $p i32) (result i32)
   (if (i32.eqz (call $is_pair (local.get $p)))
-    (then unreachable))
+    (then (call $fail (i32.const 1) (local.get $p))))
   (local.get $p))
 
 ;; cons(a, d) -> a new pair

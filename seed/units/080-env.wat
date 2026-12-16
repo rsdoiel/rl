@@ -35,7 +35,7 @@
   (if (i32.eqz (local.get $b))
     (then (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))))
   (if (i32.eqz (local.get $b))
-    (then unreachable))
+    (then (call $fail (i32.const 5) (local.get $sym))))
   (local.get $b))
 
 ;; env_extend(params, args, env) -> env with one new (param . arg) pair per
@@ -46,13 +46,15 @@
 ;; links it onto env.
 (func $env_extend (export "env_extend")
     (param $params i32) (param $args i32) (param $env i32) (result i32)
+  (local $all i32)
+  (local.set $all (local.get $args))
   (block $done
     (loop $next
       (br_if $done (i32.eqz (call $is_pair (local.get $params))))
       (if (call $is_nil (local.get $args))
-        (then unreachable))
+        (then (call $fail (i32.const 7) (local.get $all))))
       (if (i32.eqz (call $is_symbol (call $car (local.get $params))))
-        (then unreachable))
+        (then (call $fail (i32.const 9) (call $car (local.get $params)))))
       (local.set $env
         (call $cons
           (call $cons (call $car (local.get $params)) (call $car (local.get $args)))
@@ -66,7 +68,7 @@
         (call $cons (call $cons (local.get $params) (local.get $args)) (local.get $env)))))
   ;; params ran out: it must have ended in nil, and args must be used up
   (if (i32.eqz (i32.and (call $is_nil (local.get $params)) (call $is_nil (local.get $args))))
-    (then unreachable))
+    (then (call $fail (i32.const 7) (local.get $all))))
   (local.get $env))
 
 ;; check_params(params): trap unless params is nil, a symbol, or a list of
@@ -77,11 +79,11 @@
     (loop $next
       (br_if $done (i32.eqz (call $is_pair (local.get $params))))
       (if (i32.eqz (call $is_symbol (call $car (local.get $params))))
-        (then unreachable))
+        (then (call $fail (i32.const 9) (call $car (local.get $params)))))
       (local.set $params (call $cdr (local.get $params)))
       (br $next)))
   (if (i32.eqz (i32.or (call $is_nil (local.get $params)) (call $is_symbol (local.get $params))))
-    (then unreachable)))
+    (then (call $fail (i32.const 9) (local.get $params)))))
 
 ;; global_define(sym, v): update the binding in $genv, or put a new one in front.
 ;; Updating in place (set_cdr) keeps closures that already saw the binding correct.
@@ -98,6 +100,8 @@
 ;; Traps if l is not a proper list. Consing onto an accumulator reverses for free.
 (func $list_reverse (export "list_reverse") (param $l i32) (result i32)
   (local $acc i32)
+  (local $all i32)
+  (local.set $all (local.get $l))
   (local.set $acc (i32.const 2))
   (block $done
     (loop $next
@@ -106,12 +110,14 @@
       (local.set $l (call $cdr (local.get $l)))
       (br $next)))
   (if (i32.eqz (call $is_nil (local.get $l)))
-    (then unreachable))
+    (then (call $fail (i32.const 10) (local.get $all))))
   (local.get $acc))
 
 ;; list_length(l) -> the number of pairs in l. Traps if l is not a proper list.
 (func $list_length (export "list_length") (param $l i32) (result i32)
   (local $n i32)
+  (local $all i32)
+  (local.set $all (local.get $l))
   (block $done
     (loop $next
       (br_if $done (i32.eqz (call $is_pair (local.get $l))))
@@ -119,7 +125,7 @@
       (local.set $l (call $cdr (local.get $l)))
       (br $next)))
   (if (i32.eqz (call $is_nil (local.get $l)))
-    (then unreachable))
+    (then (call $fail (i32.const 10) (local.get $all))))
   (local.get $n))
 
 ;; check_len(form, min, max): trap unless form is a proper list whose length is
@@ -129,4 +135,4 @@
   (local.set $n (call $list_length (local.get $form)))
   (if (i32.or (i32.lt_u (local.get $n) (local.get $min))
               (i32.gt_u (local.get $n) (local.get $max)))
-    (then unreachable)))
+    (then (call $fail (i32.const 8) (local.get $form)))))

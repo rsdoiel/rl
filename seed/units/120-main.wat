@@ -9,6 +9,9 @@
   (local $r i32)
   (if (i32.eqz (global.get $stack_base))
     (then (call $eval_init)))
+  ;; a trap in an earlier call leaves its frames behind; drop them
+  (global.set $sp (global.get $stack_base))
+  (call $err_clear)
   (call $read_init (local.get $len))
   (call $out_reset)
   (local.set $r (i32.const 34))

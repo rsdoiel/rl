@@ -1,5 +1,7 @@
 ;; Unit 000: memory and globals. See contract/CONTRACT.md.
 (memory (export "memory") 2)
+(global $err_code  (mut i32) (i32.const 0))
+(global $err_value (mut i32) (i32.const 34))
 (global $hp     (mut i32) (i32.const 0x8100))
 (global $symtab (mut i32) (i32.const 2))
 (global $rp     (mut i32) (i32.const 0x100))

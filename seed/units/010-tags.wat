@@ -38,3 +38,24 @@
 ;; is_primitive(v) -> 1 if the low byte is 0x42 (an immediate whose id is v >> 8)
 (func $is_primitive (export "is_primitive") (param $v i32) (result i32)
   (i32.eq (i32.and (local.get $v) (i32.const 0xFF)) (i32.const 0x42)))
+
+;; Errors are traps. Before trapping, the seed records what went wrong so the
+;; host can ask. See contract/CONTRACT.md "Errors" for the codes.
+
+;; fail(code, value): store both, then trap. Never returns.
+(func $fail (param $code i32) (param $value i32)
+  (global.set $err_code (local.get $code))
+  (global.set $err_value (local.get $value))
+  unreachable)
+
+;; err_clear(): no error
+(func $err_clear
+  (global.set $err_code (i32.const 0))
+  (global.set $err_value (i32.const 34)))
+
+;; err_code() -> the code of the last error, or 0; err_value() -> its value
+(func $err_code (export "err_code") (result i32)
+  (global.get $err_code))
+
+(func $err_value (export "err_value") (result i32)
+  (global.get $err_value))
