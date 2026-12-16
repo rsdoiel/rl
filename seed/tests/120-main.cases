@@ -669,3 +669,39 @@ call _start =>
 text eval_print "(car 5)" => trap
 stderr => ""
 call err_code => 1
+
+== eval evaluates a form given as a value
+text eval_print "(eval 5)" => "5"
+text eval_print "(eval (quote (+ 1 2)))" => "3"
+text eval_print "(eval (list + 1 2))" => "3"
+text eval_print "(eval (quote (quote a)))" => "a"
+text eval_print "((eval (quote (lambda (a) (+ a 1)))) 2)" => "3"
+
+== eval uses the global environment, not the caller's
+text eval_print "(define x 1) ((lambda (x) (eval (quote x))) 2)" => "1"
+text eval_print "((lambda (y) (eval (quote y))) 2)" => trap
+call err_code => 5
+
+== eval gives the caller its local environment back
+text eval_print "((lambda (a) (begin (eval 0) a)) 7)" => "7"
+text eval_print "((lambda (a) (list (eval 1) a)) 7)" => "(1 7)"
+
+== define and define-macro through eval are top level, also inside a procedure
+text eval_print "((lambda () (eval (quote (define z 4))))) z" => "4"
+text eval_print "((lambda () (eval (quote (define-macro (two) 2))))) (two)" => "2"
+
+== the expander a compiler makes: eval of a lambda, applied to the operand forms
+text eval_print "(define f (eval (cons (quote lambda) (quote ((a b) (list (quote cons) a b)))))) (apply f (quote (1 2)))" => "(cons 1 2)"
+
+== eval in tail position adds no frame
+text eval_print "(define (loop n) (if (= n 0) 9 (eval (list (quote loop) (- n 1))))) (loop 30000)" => "9"
+
+== eval through apply
+text eval_print "(apply eval (list (quote (+ 2 3))))" => "5"
+
+== eval takes exactly one form
+text eval_print "(eval)" => trap
+call err_code => 8
+text eval_print "(eval 1 2)" => trap
+call err_code => 8
+

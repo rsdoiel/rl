@@ -278,6 +278,8 @@ Apply, with `done` reversed into `f a1 ... an`:
   followed by the elements of the list `an`; then apply again. It is a loop, so
   `(apply apply ...)` does not recurse, and a tail call through `apply` is still
   a tail call.
+- the primitive `eval`: `$ex` becomes `a1`, `$env` becomes empty, and `a1` is
+  evaluated. No frame is pushed.
 - any other primitive: dispatch on `id`, `$val` = the result.
 - closure: the arguments must fit the parameters (trap otherwise); `$env` = the closure's env extended
   with the parameters; evaluate the body as `K_SEQ`.
@@ -367,6 +369,7 @@ The tier 2 set:
 | | | | 30 | `symbol->bytevector` | 1 |
 | 31 | `read` | 0 | 33 | `write-bytevector` | 1 |
 | 32 | `eof-object?` | 1 | 34 | `write` | 1 |
+| | | | 35 | `eval` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
@@ -386,6 +389,9 @@ primitives are not variadic.
 - `(apply f a ... list)`: the last argument must be a proper list; the arguments
   `f` receives are newly made, so `(apply list l)` is not `l`. `call_prim` with id 28
   traps, because only the evaluator can call a procedure.
+- `(eval form)` evaluates `form` in the global environment, whatever the local
+  environment of the call, so a `define` or `define-macro` given to it is at top
+  level (DR-0011). In tail position it adds no frame. `call_prim` with id 35 traps.
 
 | function | signature | meaning |
 |---|---|---|

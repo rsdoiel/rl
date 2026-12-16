@@ -253,6 +253,9 @@
 ;;   the primitive apply (id 28): replace f and args by the ones it names, and
 ;;   carry on. A loop, so apply of apply does not recurse and a call made
 ;;   through apply in tail position is still a tail call.
+;;   the primitive eval (id 35): its one argument becomes $ex and the local
+;;   environment becomes empty, mode 0. No frame is pushed, so eval in tail
+;;   position is a tail call; the caller's frames restore its environment.
 ;; enter(f, args) -> next mode: $env becomes the closure's env plus one binding
 ;; per parameter (env_extend traps on a wrong argument count), and its body runs.
 (func $enter (param $f i32) (param $args i32) (result i32)
@@ -277,6 +280,12 @@
       (local.set $f (call $car (local.get $args)))
       (local.set $args (call $apply_spread (call $cdr (local.get $args))))
       (br $spread)))
+  (if (i32.eq (local.get $f) (call $prim_value (i32.const 35)))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (global.set $ex (call $car (local.get $args)))
+      (global.set $env (i32.const 2))
+      (return (i32.const 0))))
   (if (call $is_primitive (local.get $f))
     (then
       (global.set $val (call $call_prim (call $prim_id (local.get $f)) (local.get $args)))
