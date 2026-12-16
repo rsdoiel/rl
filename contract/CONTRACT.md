@@ -76,8 +76,8 @@ bytevector's bytes) follow the header at `address + 4`. The object's size is
 |---|---|
 | `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
-| `0x4100 - 0x7FFF` | output buffer, 16128 bytes (`OUTBUF` = 0x4100) |
-| `0x8000 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
+| `0x4100 - 0x7EFF` | output buffer, 15872 bytes (`OUTBUF` = 0x4100) |
+| `0x7F00 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
 | `0x8100 -` | heap; `HEAP_START` = 0x8100 |
 
 Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
@@ -312,12 +312,13 @@ Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
 | `make_bytevector` | `(length fill) -> bv` | arguments are fixnums |
 | `bytevector_length` `bytevector_ref` `bytevector_set` | `(bv)` `(bv i)` `(bv i byte)` | as the primitives |
 | `bit_and` `bit_or` `bit_xor` `arithmetic_shift` | `(a b) -> v` | the fixnum result |
+| `symbol_bytes` | `(sym) -> bv` | a new bytevector of the name; trap unless symbol |
 | `list_append` | `(args) -> v` | `args` is the list of lists |
 | `apply_spread` | `(args) -> l` | `(a b (c d))` to `(a b c d)`; trap unless non-empty and ending in a proper list |
 
 Unit 095, primitives (implemented, `seed/tests/095-prims.cases`). It sits before the
 evaluator so that `apply` can call it and every unit gate builds on its own. A primitive
-value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x8000:
+value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x7F00:
 
 | id | name | args | id | name | args |
 |---|---|---|---|---|---|
@@ -343,6 +344,7 @@ The tier 2 set:
 | 21 | `bitwise-and` | 2 | 27 | `append` | any |
 | 22 | `bitwise-or` | 2 | 28 | `apply` | 2 or more |
 | | | | 29 | `bytevector?` | 1 |
+| | | | 30 | `symbol->bytevector` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
@@ -356,6 +358,7 @@ primitives are not variadic.
 - `bitwise-and`, `-or`, `-xor` work on the two's complement form; they cannot overflow.
 - `(arithmetic-shift n count)`: left for a positive `count`, right (keeping the sign)
   for a negative one. A left shift that leaves 31 bits traps.
+- `(symbol->bytevector s)` is a new bytevector holding the bytes of the name of `s`.
 - `(list ...)` is a new list. `(append l ...)` copies every argument but the last,
   which is shared and may be any value; `(append)` is `()`.
 - `(apply f a ... list)`: the last argument must be a proper list; the arguments

@@ -360,7 +360,7 @@ text eval_print "(apply (lambda () (define y 1)) (list))" => trap
 text eval_print "(define (loop n) (if (= n 0) 99 (apply loop (list (- n 1))))) (loop 100000)" => "99"
 call stack_depth => 0
 
-== output that would run into the name table traps (the buffer is 16128 bytes)
+== output that would run into the name table traps (the buffer is 15872 bytes)
 text eval_print "(define b (make-bytevector 8100)) b" => trap
 text eval_print "(bytevector-length (make-bytevector 8100))" => "8100"
 text eval_print "(+ 1 2)" => "3"
@@ -581,3 +581,18 @@ text read_print ")" => trap
 call err_code => 13
 text read_print "1" => "1"
 call err_code => 0
+
+== symbol->bytevector gives the bytes of a name
+text eval_print "(symbol->bytevector (quote abc))" => "#u8(97 98 99)"
+text eval_print "(bytevector-length (symbol->bytevector (quote set!)))" => "4"
+call stack_depth => 0
+
+== each call gives a new copy, so changing it leaves the symbol alone
+text eval_print "(define b (symbol->bytevector (quote ab))) (bytevector-u8-set! b 0 122) (list (quote ab) (symbol->bytevector (quote ab)))" => "(ab #u8(97 98))"
+
+== symbol->bytevector refuses anything but a symbol
+text eval_print "(symbol->bytevector 5)" => trap
+call err_code => 11
+call err_value => fix(5)
+text eval_print "(symbol->bytevector (make-bytevector 2))" => trap
+call err_code => 11

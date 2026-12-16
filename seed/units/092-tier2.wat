@@ -58,6 +58,17 @@
     (then (call $fail (i32.const 11) (local.get $v))))
   (local.get $v))
 
+;; symbol_bytes(sym) -> a new bytevector holding the symbol's name. A copy, so
+;; changing it cannot rename the symbol. symbol_copy traps unless sym is one.
+(func $symbol_bytes (export "symbol_bytes") (param $sym i32) (result i32)
+  (local $bv i32)
+  (if (i32.eqz (call $is_symbol (local.get $sym)))
+    (then (call $fail (i32.const 11) (local.get $sym))))
+  (local.set $bv
+    (call $make_bytevector (call $fix (call $obj_len (local.get $sym))) (call $fix (i32.const 0))))
+  (drop (call $symbol_copy (local.get $sym) (i32.add (local.get $bv) (i32.const 4))))
+  (local.get $bv))
+
 ;; bytevector_length(b) -> the number of bytes, as a fixnum
 (func $bytevector_length (export "bytevector_length") (param $b i32) (result i32)
   (call $fix (call $obj_len (call $check_bytevector (local.get $b)))))

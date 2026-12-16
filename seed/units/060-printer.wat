@@ -1,5 +1,5 @@
 ;; Unit 060: the printer. See contract/CONTRACT.md "Unit 060". Writes to $op
-;; (OUTBUF = 0x4100 to 0x7FFF). print and print_list recurse on the call stack.
+;; (OUTBUF = 0x4100 to 0x7EFF). print and print_list recurse on the call stack.
 
 ;; out_reset(): start writing at the beginning of OUTBUF
 (func $out_reset (export "out_reset")
@@ -11,7 +11,7 @@
 
 ;; out_byte(c): append one byte. Traps if the buffer is full.
 (func $out_byte (export "out_byte") (param $c i32)
-  (if (i32.ge_u (global.get $op) (i32.const 0x8000))
+  (if (i32.ge_u (global.get $op) (i32.const 0x7F00))
     (then (call $fail (i32.const 17) (i32.const 34))))
   (i32.store8 (global.get $op) (local.get $c))
   (global.set $op (i32.add (global.get $op) (i32.const 1))))

@@ -184,7 +184,7 @@ call call_prim 0 nil => trap
 call call_prim 10 $two => trap
 call call_prim 10 nil => trap
 call call_prim 28 $one => trap      # apply is the evaluator's job
-call call_prim 30 $one => trap
+call call_prim 31 $one => trap
 call call_prim -1 $one => trap
 call call_prim 0 fix(3) => trap
 
@@ -242,4 +242,21 @@ call intern 0x100 5 => $bogus
 call env_lookup $bogus nil => trap
 
 == the name table sits just past the output buffer
-get 0x8000 4 => "+\x00-\x00"
+get 0x7F00 4 => "+\x00-\x00"
+
+== symbol->bytevector is primitive 30 and takes one symbol
+put 0x100 "ab"
+call intern 0x100 2 => $s
+call cons $s nil => $args
+call call_prim 30 $args => $b
+call bytevector_length $b => fix(2)
+call bytevector_ref $b fix(0) => fix(97)
+call bytevector_ref $b fix(1) => fix(98)
+call cons $s $args => $two
+call call_prim 30 $two => trap
+call call_prim 30 nil => trap
+call bind_primitives =>
+put 0x100 "symbol->bytevector"
+call intern 0x100 18 => $name
+call env_lookup $name nil => $bind
+call cdr $bind => 0x1E42
