@@ -1,0 +1,187 @@
+# Whole programs (DR-0027): each runs on the seed and as a compiled module, and
+# standard output, standard error and whether it trapped must be the same.
+# After a line holding -- comes input for (read), which only the last form of
+# the program may call, since on the seed the program is the input too.
+
+== nothing at all
+
+== immediates
+(write 0) (write -7) (write 1073741823) (write -1073741824) (write #t) (write #f) (write ())
+
+== arithmetic and comparison
+(write (list (+ 1 2) (- 1 2) (* 6 7) (quotient 17 -5) (remainder 17 -5)))
+(write (list (= 1 1) (< 2 1) (> 2 1)))
+
+== bits
+(write (list (bitwise-and 12 10) (bitwise-or 12 10) (bitwise-xor 12 10) (arithmetic-shift 1 8) (arithmetic-shift -256 -4)))
+
+== pairs and predicates
+(define p (cons 1 2))
+(write (list p (car p) (cdr p) (eq? p p) (null? ()) (pair? p) (number? p) (symbol? (quote a)) (not #f) (not 0)))
+
+== lists
+(write (list (list) (length (list 1 2 3)) (append) (append (list 1) (list 2 3) 4)))
+
+== bytevectors and symbols
+(define b (make-bytevector 3))
+(bytevector-u8-set! b 1 65)
+(write (list (bytevector-length b) (bytevector-u8-ref b 1) (bytevector? b) b (make-bytevector 2 7)))
+(write (symbol->bytevector (quote ab)))
+
+== standard output
+(write-bytevector (symbol->bytevector (quote hello))) (write (quote done))
+
+== read
+(define (again) (let ((x (read))) (if (eof-object? x) (write (quote end)) (begin (write x) (again)))))
+(again)
+--
+one (two 3) 4
+
+== constants
+(define (k) (quote (a (b c) ((d)) . e)))
+(write (k)) (write (eq? (k) (k))) (write (quote a)) (write (eq? (quote a) (quote a))) (write (eq? (quote (1)) (quote (1))))
+
+== globals
+(define x 1) (define (get) x) (set! x 2) (write (get)) (define x 3) (write (get))
+
+== a global defined after the procedure that uses it
+(define (f) later) (define later 5) (write (f))
+
+== if and begin
+(define (f x) (if x (begin (write x) 1) 2))
+(write (list (f #t) (f #f) (f 0) (f ())))
+(write (if #f #f)) (write (begin))
+
+== calls in order, operator first
+(define (show x) (write x) x)
+((begin (show 1) (lambda (a b) (write (list a b)))) (show 2) (show 3))
+
+== a call with many arguments, each allocating
+(define (f a b c d) (list d c b a))
+(write (f (list 1) (cons 2 (list 3)) (f 4 5 6 7) (quote x)))
+
+== a long tail loop
+(define (loop n acc) (if (= n 0) (write acc) (loop (- n 1) (+ acc 2))))
+(loop 100000 0)
+
+== mutual tail calls
+(define (ev n) (if (= n 0) #t (od (- n 1))))
+(define (od n) (if (= n 0) #f (ev (- n 1))))
+(write (ev 100001))
+
+== recursion that is not a tail call
+(define (sum n) (if (= n 0) 0 (+ n (sum (- n 1)))))
+(write (sum 2000))
+
+== recursion building a list
+(define (up n) (if (= n 0) () (cons n (up (- n 1)))))
+(define (map1 f l) (if (null? l) () (cons (f (car l)) (map1 f (cdr l)))))
+(write (map1 (lambda (x) (* x x)) (up 6)))
+
+== closures
+(define (adder n) (lambda (x) (+ x n)))
+(define a (adder 10)) (define b (adder 20))
+(write (list (a 1) (b 1)))
+
+== a counter
+(define (make-counter) (let ((n 0)) (lambda () (set! n (+ n 1)) n)))
+(define c (make-counter)) (c)
+(write (list (c) (c)))
+
+== two procedures sharing a box
+(define (make n) (cons (lambda () n) (lambda (v) (set! n v) n)))
+(define p (make 1)) ((cdr p) 9) (write ((car p)))
+
+== a capture through two procedures
+(define (f a b) (lambda () (lambda () (cons b a))))
+(write (((f 1 2))))
+
+== a captured procedure as the operator
+(define (twice f) (lambda (x) (f (f x))))
+(write ((twice (twice (lambda (n) (* n 3)))) 1))
+
+== let
+(define (f x) (let ((x (+ x 1)) (y x)) (let () (write (list x y))) (+ x y)))
+(write (f 1))
+
+== let not in tail position
+(define (f x) (+ (let ((a (cons x 1))) (car a)) (let ((b 2)) (set! b (+ b x)) b)))
+(write (f 10))
+
+== let and set! at top level
+(let ((x 1)) (set! x 2) (write x))
+(let ((f (lambda () 4))) (write (f)))
+
+== rest parameters
+(define (f a . b) (list a b)) (define (g . c) c)
+(write (list (f 1) (f 1 2 3) (g) (g 4 5)))
+
+== rest parameters that are set and captured
+(define (make n) (lambda xs (set! xs (cons n xs)) (lambda () xs)))
+(write (((make 1) 2 3)))
+
+== a repeated parameter name
+(define (f a a) a) (write (f 1 2)) (write (let ((b 1) (b 2)) b))
+
+== primitives as values and apply
+(define (f op) (op 3 4))
+(write (list (f +) (f cons) (apply + (list 1 2)) (apply list 1 (list 2 3))))
+
+== apply on a compiled procedure
+(define (f a b) (- a b)) (write (apply f (list 10 3)))
+
+== a redefined primitive
+(write (car (list 1 2)))
+(define (car x) (quote mine))
+(write (car (list 1 2)))
+
+== eval sees the compiled globals
+(define (f x) (* x 2)) (define y 5)
+(write (eval (quote (f y))))
+(eval (quote (define z 9)))
+(write z)
+
+== compiled calls a closure made by eval
+(define (call g) (+ 1 (g 2)))
+(write (call (eval (quote (lambda (n) (* n n))))))
+
+== an evaluated procedure calls a compiled one
+(define (f x) (+ x 1))
+(write (eval (quote ((lambda () (f 41))))))
+
+== macros
+(define-macro (my-or a b) (list (quote if) a #t b))
+(define-macro (swap a b) (list (quote let) (list (list (quote tmp) a)) (list (quote set!) a b) (list (quote set!) b (quote tmp))))
+(define (f x y) (swap x y) (list x y (my-or #f x)))
+(write (f 1 2))
+(write (eval (quote (my-or #f 3))))
+
+== an unbound global
+(write 1) (nope)
+
+== set! of an unbound global
+(set! nope (begin (write 1) 2))
+
+== calling what is not a procedure
+(define (f) 5) ((f) (write 1))
+
+== too few arguments
+(define (f a) a) (f)
+
+== too many arguments
+(define (f a) a) (f 1 2)
+
+== too few arguments with a rest parameter
+(define (f a b . c) a) (f 1)
+
+== the car of a number
+(write 1) (car 5)
+
+== adding what is not a number
+(+ 1 (quote a))
+
+== overflow
+(+ 1073741823 1)
+
+== division by zero
+(quotient 1 0)

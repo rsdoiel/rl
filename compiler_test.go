@@ -147,6 +147,11 @@ func TestCompilerAnalyze(t *testing.T) {
 		"(write (c:analyze-program (c:expand-program (c:read-all))))")
 }
 
+func TestCompilerGenerate(t *testing.T) {
+	runPassCases(t, "compiler/tests/300-generate.cases",
+		"(write (c:generate (c:analyze-program (c:expand-program (c:read-all)))))")
+}
+
 // runPassCases runs driver, which reads and writes what the case file
 // describes, on the whole compiler with its macro uses expanded.
 func runPassCases(t *testing.T, path, driver string) {
@@ -182,6 +187,7 @@ func TestCompilerCost(t *testing.T) {
 		{"read", "(define c:result (c:read-all))"},
 		{"expand", "(define c:result (c:expand-program (c:read-all)))"},
 		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
+		{"generate", "(define c:result (c:generate (c:analyze-program (c:expand-program (c:read-all)))))"},
 	} {
 		start := time.Now()
 		got, heap, err := runSeed(t, seed, expanded+stage.driver+"\n"+src)

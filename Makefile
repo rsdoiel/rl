@@ -1,6 +1,6 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed compiler test check-wasmtime corpus gate measure clean
+.PHONY: all seed compiler test check-wasmtime corpus gate measure self clean
 
 all: seed
 
@@ -34,6 +34,10 @@ gate:
 # Heap bytes and time of each compiler pass over the compiler's own source.
 measure:
 	RL_MEASURE=1 go test -count=1 -run TestCompilerCost -v .
+
+# The compiler, compiled by itself, gives what it gives on the seed (slow).
+self:
+	RL_SELF=1 go test -count=1 -run TestCompilerSelf -v .
 
 clean:
 	rm -rf build bin testout
