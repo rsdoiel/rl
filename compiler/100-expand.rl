@@ -6,6 +6,7 @@
 
 (define c:macros (quote ()))    ; (name . expander)
 (define c:seen (quote ()))      ; globals used, defined or set! so far
+(define c:assigned (quote ()))  ; globals the source defines or sets (DR-0015)
 
 (define c:primitive-names
   (quote (+ - * quotient remainder = < > cons eq? car cdr null? pair? number?
@@ -18,6 +19,10 @@
   (if (c:memq name c:seen)
       #f
       (set! c:seen (cons name c:seen))))
+
+(define (c:assign name)
+  (c:note name)
+  (set! c:assigned (cons name c:assigned)))
 
 ; the macro that name means where the names in scope are local, or #f
 (define (c:macro name scope)
@@ -94,7 +99,7 @@
   (let ((name (c:check-name (car (cdr form)) form)))
     (c:cond ((c:memq name scope) #f)
             ((c:assq name c:macros) (c:fail form (quote macro-name-reused)))
-            (else (c:note name)))
+            (else (c:assign name)))
     (list (quote set!) name (c:expand (car (cdr (cdr form))) scope))))
 
 (define (c:expand-let form scope)
@@ -154,7 +159,7 @@
   (c:check-name name form)
   (if (c:assq name c:macros)
       (c:fail form (quote macro-name-reused))
-      (c:note name))
+      (c:assign name))
   (list (list (quote define) name (c:expand value (quote ())))))
 
 ; The form is evaluated, so that eval finds the macro, and a procedure with the

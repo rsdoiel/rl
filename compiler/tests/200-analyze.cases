@@ -1,0 +1,108 @@
+# Pass 2, analyze (compiler/200-analyze.rl). Each case is a source program, a
+# line holding -- and what passes 1 and 2 give:
+#   (program globals constants procs (nlocals boxed form ...))
+# where a procedure is (params rest nlocals boxed ncaptures body).
+
+== an empty program
+--
+(program () () () (0 ()))
+
+== immediates
+1 #t #f () (quote 5) (quote ())
+--
+(program () () () (0 () (imm 1) (imm #t) (imm #f) (imm ()) (imm 5) (imm ())))
+
+== one constant for each distinct object
+(quote a) (quote a) (quote (a b)) (quote (a b))
+--
+(program () (a (a b) (a b)) () (0 () (constant 0) (constant 0) (constant 1) (constant 2)))
+
+== a macro that puts one quoted list in two places
+(define-macro (two x) (list (quote cons) x x)) (two (quote (1)))
+--
+(program () ((define-macro (two x) (list (quote cons) x x)) (1)) () (0 () (prim eval (constant 0)) (prim cons (constant 1) (constant 1))))
+
+== globals in the order they appear
+(define x y) (set! y x)
+--
+(program (x y) () () (0 () (define x (global y)) (set-global y (global x))))
+
+== if without else, begin and an empty begin
+(define (f a) (if a (begin a a)) (begin))
+--
+(program (f) () ((1 #f 1 () 0 (seq (if (local 0) (seq (local 0) (local 0)) (unspecified)) (unspecified)))) (0 () (define f (closure 0))))
+
+== primitives are called directly
+(car (list 1 2 3)) (list) (make-bytevector 2) (make-bytevector 2 0)
+--
+(program () () () (0 () (prim car (prim list (imm 1) (imm 2) (imm 3))) (prim list) (prim make-bytevector (imm 2)) (prim make-bytevector (imm 2) (imm 0))))
+
+== not with the wrong number of arguments, and not as a value
+(car 1 2) car (apply car x) (eval x)
+--
+(program (car apply x eval) () () (0 () (call (global car) (imm 1) (imm 2)) (global car) (call (global apply) (global car) (global x)) (call (global eval) (global x))))
+
+== not when the program defines or sets the name
+(define (car x) x) (set! cdr car) (car 1) (cdr 2)
+--
+(program (car cdr) () ((1 #f 1 () 0 (local 0))) (0 () (define car (closure 0)) (set-global cdr (global car)) (call (global car) (imm 1)) (call (global cdr) (imm 2))))
+
+== a local that hides a primitive, and setting it does not count
+(define (f car) (set! car 1) (car 2)) (car 3)
+--
+(program (f) () ((1 #f 1 (0) 0 (seq (set-box (local 0) (imm 1)) (call (unbox (local 0)) (imm 2))))) (0 () (define f (closure 0)) (prim car (imm 3))))
+
+== rest parameters
+(define (f a . b) b) (define (g . c) c)
+--
+(program (f g) () ((1 #t 2 () 0 (local 1)) (0 #t 1 () 0 (local 0))) (0 () (define f (closure 0)) (define g (closure 1))))
+
+== the last of a repeated name wins
+(lambda (a a) a) (let ((b 1) (b 2)) b)
+--
+(program () () ((2 #f 2 () 0 (local 1))) (2 () (closure 0) (let ((0 (imm 1)) (1 (imm 2))) (local 1))))
+
+== a capture through two procedures
+(define (f a b) (lambda () (lambda () (cons b a))))
+--
+(program (f) () ((2 #f 2 () 0 (closure 1 (local 1) (local 0))) (0 #f 0 () 2 (closure 2 (free 0) (free 1))) (0 #f 0 () 2 (prim cons (free 0) (free 1)))) (0 () (define f (closure 0))))
+
+== a counter, as in the worked example
+(define (make-counter) (let ((n 0)) (lambda () (set! n (+ n 1)) n)))
+--
+(program (make-counter) () ((0 #f 1 (0) 0 (let ((0 (imm 0))) (closure 1 (local 0)))) (0 #f 0 () 1 (seq (set-box (free 0) (prim + (unbox (free 0)) (imm 1))) (unbox (free 0))))) (0 () (define make-counter (closure 0))))
+
+== a parameter set in an inner procedure is boxed
+(define (f a) (lambda () (set! a 1)) a)
+--
+(program (f) () ((1 #f 1 (0) 0 (seq (closure 1 (local 0)) (unbox (local 0)))) (0 #f 0 () 1 (set-box (free 0) (imm 1)))) (0 () (define f (closure 0))))
+
+== setting an inner variable of the same name does not box the outer one
+(define (f a) (let ((a 2)) (set! a 3)) (lambda (a) (set! a 4)) a)
+--
+(program (f) () ((1 #f 2 (1) 0 (seq (let ((1 (imm 2))) (set-box (local 1) (imm 3))) (closure 1) (local 0))) (1 #f 1 (0) 0 (set-box (local 0) (imm 4)))) (0 () (define f (closure 0))))
+
+== a let at top level
+(let ((x 1)) (set! x 2) x)
+--
+(program () () () (1 (0) (let ((0 (imm 1))) (seq (set-box (local 0) (imm 2)) (unbox (local 0))))))
+
+== a let's values are outside its scope
+(define (f x) (let ((x x) (y x)) y))
+--
+(program (f) () ((1 #f 3 () 0 (let ((1 (local 0)) (2 (local 0))) (local 2)))) (0 () (define f (closure 0))))
+
+== a macro that expands to nothing in particular
+(define-macro (noop) (if #f #f)) (noop)
+--
+(program () ((define-macro (noop) (if #f #f))) () (0 () (prim eval (constant 0)) (unspecified)))
+
+== a primitive spliced into an expansion
+(define-macro (m) car) (m)
+--
+#<primitive>rl error 1: bad-constant
+
+== a bytevector spliced into quoted data
+(define-macro (m) (list (quote quote) (list (make-bytevector 1)))) (m)
+--
+(quote (#u8(0)))rl error 1: bad-constant

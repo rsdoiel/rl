@@ -92,12 +92,24 @@ func readPassCases(t *testing.T, path string) []passCase {
 }
 
 func TestCompilerExpand(t *testing.T) {
+	runPassCases(t, "compiler/tests/100-expand.cases",
+		"(write (c:expand-program (c:read-all)))")
+}
+
+func TestCompilerAnalyze(t *testing.T) {
+	runPassCases(t, "compiler/tests/200-analyze.cases",
+		"(write (c:analyze-program (c:expand-program (c:read-all))))")
+}
+
+// runPassCases runs driver, which reads and writes what the case file
+// describes, on the whole compiler.
+func runPassCases(t *testing.T, path, driver string) {
 	seed := seedModule(t)
 	src := compilerSource(t)
-	for _, c := range readPassCases(t, "compiler/tests/100-expand.cases") {
+	for _, c := range readPassCases(t, path) {
 		t.Run(c.name, func(t *testing.T) {
 			got, _, err := runSeed(t, seed,
-				src+"(write (c:expand-program (c:read-all)))\n"+c.source+"\n")
+				src+driver+"\n"+c.source+"\n")
 			rejected := strings.Contains(c.want, "rl error ")
 			if (err != nil) != rejected {
 				t.Fatalf("err %v, stderr %q, want %q", err, got, c.want)
@@ -120,6 +132,7 @@ func TestCompilerCost(t *testing.T) {
 	for _, stage := range []struct{ name, driver string }{
 		{"read", "(define c:result (c:read-all))"},
 		{"expand", "(define c:result (c:expand-program (c:read-all)))"},
+		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
 	} {
 		start := time.Now()
 		got, heap, err := runSeed(t, seed, src+stage.driver+"\n"+src)
