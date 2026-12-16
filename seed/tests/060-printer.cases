@@ -115,3 +115,10 @@ call alloc 8 => 0x8100
 put 0x8100 "\x02\x00\x00\x00"
 call print 0x8100 =>
 get 0x4100 5 => "#u8()"
+
+== a compiled procedure prints as a closure
+call out_reset =>
+call make_compiled 1 0 => $f
+call print $f =>
+call out_len => 10
+get 0x4100 10 => "#<closure>"

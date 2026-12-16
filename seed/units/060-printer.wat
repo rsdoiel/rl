@@ -131,6 +131,8 @@
     (then
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
         (then (call $print_bytevector (local.get $v)) (return)))))
+  (if (call $is_compiled (local.get $v))
+    (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (i32.eq (local.get $v) (i32.const 26))
     (then (call $out_data (i32.const 0xE0) (i32.const 6)) (return)))
   (if (call $is_macro (local.get $v))

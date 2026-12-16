@@ -73,9 +73,15 @@ stack exhaustion) writes nothing.
 ## Heap objects
 
 Every heap object starts with a 4-byte header: `(length << 8) | type`.
-`type` 1 is a symbol; `type` 2 is a bytevector. The name bytes (or the
-bytevector's bytes) follow the header at `address + 4`. The object's size is
+`type` 1 is a symbol; `type` 2 is a bytevector; `type` 3 is a compiled
+procedure (DR-0009). For a symbol or bytevector the name bytes (or the
+bytevector's bytes) follow the header at `address + 4`, and the object's size is
 `align8(4 + length)`.
+
+A compiled procedure's `length` is the number of values it captured. The index of
+its code in the function table is at `address + 4`, and the captured values
+follow from `address + 8`; its size is `align8(8 + 4 * length)`. A captured
+variable that is `set!` holds a pair used as a box.
 
 ## Memory map (bytes)
 
@@ -150,6 +156,16 @@ Unit 040, symbols:
 | `symbol_copy` | `(sym dst) -> len` | copy the name to `dst`; trap unless symbol |
 | `intern` | `(src len) -> sym` | the symbol with that name, creating and recording it in `$symtab` if absent |
 
+Unit 045, compiled procedures (`seed/tests/045-compiled.cases`). `code`, `n` and
+`i` are raw integers, not fixnums:
+
+| function | signature | meaning |
+|---|---|---|
+| `is_compiled` | `(v) -> 0/1` | heap object of type 3 |
+| `make_compiled` | `(code n) -> f` | a new one with `n` captured values, all `unspecified`; trap if `n` > 0xFFFFFF |
+| `compiled_code` | `(f) -> code` | the function table index; trap unless compiled |
+| `compiled_ref` `compiled_set` | `(f i)` `(f i v)` | captured value `i`; trap unless compiled and `i` < `n` |
+
 Unit 050, reader. The reader reads from `$rp` to `$re`:
 
 | function | signature | meaning |
@@ -171,7 +187,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
 | `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
