@@ -281,3 +281,16 @@ text eval_print "let" => trap
 
 == defining a procedure is unspecified even after a value
 text eval_print "5 (define (f) 1)" => ""
+
+== define inside a procedure with no parameters traps
+text eval_print "((lambda () (define y 1)))" => trap
+text eval_print "(define (f) (define y 1) y) (f)" => trap
+text eval_print "(let () (define y 1))" => trap
+text eval_print "((lambda () ((lambda () (define y 1)))))" => trap
+
+== a procedure with no parameters still reads and sets globals
+text eval_print "(define n 1) (define (f) (set! n (+ n 1)) n) (f)" => "2"
+text eval_print "n" => "2"
+text eval_print "((lambda () (let () n)))" => "2"
+text eval_print "(define (loop) (set! n (- n 1)) (if (< n 0) 99 (loop))) (set! n 100000) (loop)" => "99"
+call stack_depth => 0

@@ -164,7 +164,9 @@ front to back with `eq`. `nil` is the empty local environment. Globals live in
   binding in `$genv` if one exists, else conses a new one on the front. Because
   closures never copy `$genv`, a function can refer to a global defined later.
 - `lambda` captures the current local environment.
-- A call extends the closure's environment with one new pair per parameter.
+- A call extends the closure's environment with one new pair per parameter. If
+  that would leave it `nil` (no parameters, closure made at top level), it gets
+  the placeholder binding `(nil . nil)`, so a body is never mistaken for top level.
 - Lookup of an unbound symbol traps. `set!` of an unbound symbol traps.
 
 ### Special forms
@@ -261,7 +263,7 @@ value is `(id << 8) | 0x42`; the id is the position of the name in the table at 
 | 9 | `eq?` | 2 | | | |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
-31-bit range traps (open question 3, answered by default: trap, not wrap). Division by zero traps.
+31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
 `quotient` truncates toward zero and `remainder` has the sign of the dividend. Exactly
 two arguments for ids 0 to 9 and one for 10 to 16, else trap. No varargs yet.
 
@@ -313,17 +315,16 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` 
 
 ### Open questions for review
 
-1. Macros: a closure flagged as a macro, or a separate heap type? Needed before
-   stage 1, not before the evaluator passes its tests.
-2. Error values: keep traps until the stage-1 compiler needs to report a
-   source error, or add a `K_CATCH` frame now?
-3. Is 31-bit overflow a trap (above) or a silent wrap? Trapping is safer for a
-   model-written test suite; wrapping is what a byte-emitting compiler may expect.
-4. Is "the stack is allocated from the heap" acceptable, or do you want a fixed
-   region in the memory map?
-5. `define` is refused when the local environment is not `nil`. A procedure with
-   no parameters, made at top level, also has a `nil` environment, so
-   `((lambda () (define x 1)))` defines a global. Accept that, or refuse it?
+1. Macros. **Answered 2026-12-16:** a closure whose fourth cell word is 1 (it
+   is 0 for a procedure); no new tag or heap type. Not yet built; the defining
+   form is still to be decided.
+2. Errors. **Answered 2026-12-16:** errors stay traps (no catch frame), but
+   before trapping the seed stores an error code and the offending value in two
+   globals the host can read. Not yet built.
+3. Overflow. **Answered 2026-12-16:** 31-bit overflow traps, as built.
+4. Stack. **Answered 2026-12-16:** it stays allocated from the heap.
+5. `define` in a procedure with no parameters. **Answered 2026-12-16:** refused,
+   like any other body (built).
 
 ## Known limits of the spike
 

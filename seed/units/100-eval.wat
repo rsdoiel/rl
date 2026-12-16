@@ -238,6 +238,13 @@
         (call $env_extend (call $closure_params (local.get $f))
                           (local.get $args)
                           (call $closure_env (local.get $f))))
+      ;; nil means top level to eval_define. A body must never look like that,
+      ;; so a call that would leave $env empty gets one binding named nil, which
+      ;; no symbol can match.
+      (if (call $is_nil (global.get $env))
+        (then
+          (global.set $env
+            (call $cons (call $cons (i32.const 2) (i32.const 2)) (i32.const 2)))))
       (return (call $run_body (call $closure_body (local.get $f))))))
   unreachable)
 
