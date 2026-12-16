@@ -1,0 +1,133 @@
+# Pass 1, expand (compiler/100-expand.rl). Each case is a source program, a line
+# holding -- and what (write (c:expand-program (c:read-all))) puts on standard
+# error for it. A rejected program shows the offending form, then the error line.
+
+== an empty program
+--
+()
+
+== atoms and calls are unchanged
+1 #t () x (f x (g 2))
+--
+(1 #t () x (f x (g 2)))
+
+== a procedure definition becomes a lambda
+(define (add1 x) (+ x 1))
+--
+((define add1 (lambda (x) (+ x 1))))
+
+== rest parameters
+(define (f a . b) b) (define (g . c) c)
+--
+((define f (lambda (a . b) b)) (define g (lambda c c)))
+
+== a variable definition
+(define x (quote (1 2)))
+--
+((define x (quote (1 2))))
+
+== if, set!, let and begin keep their shape
+(define (f x) (if x (begin (set! x 1) x) (let ((y x)) y)))
+--
+((define f (lambda (x) (if x (begin (set! x 1) x) (let ((y x)) y)))))
+
+== a top-level begin is spliced
+(begin (define a 1) (begin (define b 2) (f))) (begin)
+--
+((define a 1) (define b 2) (f))
+
+== a macro is kept in place and expanded below it
+(define-macro (twice e) (list (quote begin) e e)) (twice (f))
+--
+((define-macro (twice e) (list (quote begin) e e)) (f) (f))
+
+== a macro in a body, and one that expands to another
+(define-macro (inc v) (list (quote set!) v (list (quote +) v 1)))
+(define-macro (inc2 v) (list (quote begin) (list (quote inc) v) (list (quote inc) v)))
+(define (f n) (inc2 n) n)
+--
+((define-macro (inc v) (list (quote set!) v (list (quote +) v 1))) (define-macro (inc2 v) (list (quote begin) (list (quote inc) v) (list (quote inc) v))) (define f (lambda (n) (begin (set! n (+ n 1)) (set! n (+ n 1))) n)))
+
+== a macro with rest parameters may call another macro in its body
+(define-macro (my-if c a b) (list (quote if) c a b))
+(define-macro (my-or . es) (my-if (null? es) #f (list (quote if) (car es) #t (cons (quote my-or) (cdr es)))))
+(my-or a b)
+--
+((define-macro (my-if c a b) (list (quote if) c a b)) (define-macro (my-or . es) (my-if (null? es) #f (list (quote if) (car es) #t (cons (quote my-or) (cdr es))))) (if a #t (if b #t #f)))
+
+== a macro may expand to definitions
+(define-macro (def2 a b) (list (quote begin) (list (quote define) a 1) (list (quote define) b 2)))
+(def2 p q)
+--
+((define-macro (def2 a b) (list (quote begin) (list (quote define) a 1) (list (quote define) b 2))) (define p 1) (define q 2))
+
+== a local binding shadows a macro
+(define-macro (m) 1)
+(lambda (m) (m)) (let ((m car)) (m x))
+--
+((define-macro (m) 1) (lambda (m) (m)) (let ((m car)) (m x)))
+
+== quoted data is not expanded and is not a use
+(quote (m)) (define-macro (m) 1) (quote (m))
+--
+((quote (m)) (define-macro (m) 1) (quote (m)))
+
+== define below top level
+(define (f) (define x 1) x)
+--
+(define x 1)rl error 1: define-below-top-level
+
+== define inside a top-level if
+(if #t (define x 1))
+--
+(define x 1)rl error 1: define-below-top-level
+
+== define-macro below top level
+(lambda () (define-macro (m) 1))
+--
+(define-macro (m) 1)rl error 1: define-below-top-level
+
+== a macro used above its definition
+(define (f) (m)) (define-macro (m) 1)
+--
+(define-macro (m) 1)rl error 1: macro-used-above-its-definition
+
+== a macro defined twice
+(define-macro (m) 1) (define-macro (m) 2)
+--
+(define-macro (m) 2)rl error 1: macro-defined-twice
+
+== define of a macro's name
+(define-macro (m) 1) (define m 2)
+--
+(define m 2)rl error 1: macro-name-reused
+
+== set! of a macro's name
+(define-macro (m) 1) (set! m 2)
+--
+(set! m 2)rl error 1: macro-name-reused
+
+== a macro named like a primitive
+(define-macro (list) 1)
+--
+(define-macro (list) 1)rl error 1: macro-named-like-a-primitive
+
+== a special form with the wrong number of parts
+(if 1)
+--
+(if 1)rl error 1: bad-form
+
+== an improper call
+(f . x)
+--
+(f . x)rl error 1: bad-form
+
+== a parameter that is not a name
+(lambda (1) 2)
+--
+(lambda (1) 2)rl error 1: bad-form
+
+== a let binding that is not a pair of name and value
+(let ((a)) a)
+--
+(a)rl error 1: bad-form
