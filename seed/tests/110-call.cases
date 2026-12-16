@@ -30,5 +30,21 @@ call cdr $b => $macro
 call code_of $macro => trap
 call err_code => 6
 
+== arity_error reports the arguments as a list, first one first
+call eval_init =>
+call push fix(1) =>
+call push fix(2) =>
+call arity_error 2 => trap
+call err_code => 7
+call err_value => $args
+call list_length $args => 2
+call car $args => fix(1)
+
+== arity_error with no arguments reports the empty list
+call eval_init =>
+call arity_error 0 => trap
+call err_code => 7
+call err_value => nil
+
 == the seed says where compiled code starts
 call stack_depth => 0

@@ -42,3 +42,9 @@
   (call $call_prim (local.get $id) (local.get $args)))
 
 (elem (i32.const 1) $call_closure $call_primitive)
+
+;; arity_error(argc): a compiled prologue was given the wrong number of
+;; arguments (DR-0018). They are still on the stack; the error's value is the
+;; list of them, as it is for an evaluated procedure. Never returns.
+(func $arity_error (export "arity_error") (param $argc i32)
+  (call $fail (i32.const 7) (call $pop_args (local.get $argc))))

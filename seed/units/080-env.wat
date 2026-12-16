@@ -26,8 +26,18 @@
       (br $next)))
   (i32.const 0))
 
+;; check_bound(cell) -> the value in cell. A global cell that global_cell made
+;; and nothing has defined holds unbound (42): error 5, with the cell's symbol.
+(func $check_bound (param $cell i32) (result i32)
+  (local $v i32)
+  (local.set $v (call $cdr (local.get $cell)))
+  (if (i32.eq (local.get $v) (i32.const 42))
+    (then (call $fail (i32.const 5) (call $car (local.get $cell)))))
+  (local.get $v))
+
 ;; env_lookup(sym, env) -> the binding pair; searches env, then $genv.
-;; Traps if sym is not bound anywhere. The caller gets the pair, not the value,
+;; Traps if sym is not bound anywhere, or if its binding holds unbound. Symbol
+;; lookup and set! both come through here. The caller gets the pair, not the value,
 ;; so set! can store through it with set_cdr.
 (func $env_lookup (export "env_lookup") (param $sym i32) (param $env i32) (result i32)
   (local $b i32)
@@ -36,6 +46,7 @@
     (then (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))))
   (if (i32.eqz (local.get $b))
     (then (call $fail (i32.const 5) (local.get $sym))))
+  (drop (call $check_bound (local.get $b)))
   (local.get $b))
 
 ;; env_extend(params, args, env) -> env with one new (param . arg) pair per
@@ -95,6 +106,34 @@
     (else
       (global.set $genv
         (call $cons (call $cons (local.get $sym) (local.get $v)) (global.get $genv))))))
+
+;; Compiled code holds on to global bindings (DR-0014): it asks for each cell
+;; once, at start-up, and reads and writes it through the functions below.
+
+;; global_cell(sym) -> the (sym . value) pair of the global sym. When there is
+;; none it makes one holding unbound, so a procedure can name a global that is
+;; defined later.
+(func $global_cell (export "global_cell") (param $sym i32) (result i32)
+  (local $b i32)
+  (if (i32.eqz (call $is_symbol (local.get $sym)))
+    (then (call $fail (i32.const 9) (local.get $sym))))
+  (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))
+  (if (i32.eqz (local.get $b))
+    (then
+      (local.set $b (call $cons (local.get $sym) (i32.const 42)))
+      (global.set $genv (call $cons (local.get $b) (global.get $genv)))))
+  (local.get $b))
+
+;; global_ref(cell) -> the value of the global; error 5 if it is unbound.
+(func $global_ref (export "global_ref") (param $cell i32) (result i32)
+  (call $check_bound (local.get $cell)))
+
+;; global_set(cell, v) -> unspecified: set! on a global, which must be bound.
+;; define does not come here: it writes the cell with set_cdr.
+(func $global_set (export "global_set") (param $cell i32) (param $v i32) (result i32)
+  (drop (call $check_bound (local.get $cell)))
+  (drop (call $set_cdr (local.get $cell) (local.get $v)))
+  (i32.const 34))
 
 ;; list_reverse(l) -> a new list with the elements in the opposite order.
 ;; Traps if l is not a proper list. Consing onto an accumulator reverses for free.

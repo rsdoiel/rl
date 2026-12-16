@@ -208,3 +208,51 @@ call check_params fix(1) => trap
 call check_params true => trap
 call check_params $l => trap
 call check_params $d => trap
+
+== global_cell makes an unbound cell once, then returns the same one
+put 0x100 "later"
+call intern 0x100 5 => $s
+call global_cell $s => $c
+call car $c => $s
+call cdr $c => 42
+call global_cell $s => $c
+
+== global_cell returns the cell of a global that is already defined
+put 0x100 "now"
+call intern 0x100 3 => $s
+call global_define $s fix(1) =>
+call global_cell $s => $c
+call cdr $c => fix(1)
+
+== global_cell takes a symbol only
+call global_cell fix(1) => trap
+call err_code => 9
+
+== a define fills the cell that global_cell made
+put 0x100 "filled"
+call intern 0x100 6 => $s
+call global_cell $s => $c
+call global_define $s fix(2) =>
+call cdr $c => fix(2)
+call global_ref $c => fix(2)
+
+== global_ref and env_lookup treat an unbound cell as unbound
+put 0x100 "gap"
+call intern 0x100 3 => $s
+call global_cell $s => $c
+call global_ref $c => trap
+call err_code => 5
+call err_value => $s
+call env_lookup $s nil => trap
+call err_code => 5
+
+== global_set writes a bound cell only
+put 0x100 "v"
+call intern 0x100 1 => $s
+call global_cell $s => $c
+call global_set $c fix(3) => trap
+call err_code => 5
+call cdr $c => 42
+call set_cdr $c fix(4) => $c
+call global_set $c fix(5) => 34
+call cdr $c => fix(5)
