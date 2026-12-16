@@ -464,6 +464,39 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 5. `define` in a procedure with no parameters. **Answered 2026-12-16:** refused,
    like any other body (built).
 
+## Calling procedures (DR-0008, DR-0010, DR-0012)
+
+The seed exports its function table as `table`, 8192 slots. Slot 0 is the error
+reporter, slot 1 runs a closure and slot 2 a primitive. A compiled module puts its
+procedures from slot `code_base`, an exported constant global (3), with an element
+segment at that imported global. Only one compiled module can be loaded at a time.
+
+Every procedure in slots 1 and up has the Wasm type `(self argc) -> value`. The
+caller pushes `argc` arguments with `push`, first one deepest, and calls. The
+callee removes them before it returns or before it replaces them for a tail call.
+
+A compiled call site calls slot `code_of(f)` with `self` = `f`:
+
+| function | signature | meaning |
+|---|---|---|
+| `code_of` | `(f) -> slot` | the slot that runs `f`; error 6 unless `f` is a procedure |
+| `rt_init` | `() -> ` | what `_start` does before it evaluates: `eval_init`, errors to standard error, read all of standard input |
+
+The evaluator's `apply` calls a compiled procedure the same way. A closure or
+primitive reached from compiled code runs the evaluator on top of the frames
+already on the stack. Compiled and evaluated procedures that keep tail calling
+each other, and compiled code that loops through `apply`, grow the Wasm stack.
+
+The build writes two files from the same units (DR-0013). `seed.wasm` has `_start`
+and runs a program by itself. `runtime.wasm` is the same without that export, and
+is what a compiled module imports, under the name `rl`:
+
+    wasmtime run --preload rl=build/runtime.wasm module.wasm
+
+`compiled_calls_test.go` checks all this with a hand-written module,
+`testdata/calls.wat`. A compiled frame's `count K_NATIVE` words (DR-0008) are
+pushed by compiled prologues and are not yet used by the seed.
+
 ## Known limits of the spike
 
 - `read` and `print` recurse on the Wasm call stack, so nesting depth is

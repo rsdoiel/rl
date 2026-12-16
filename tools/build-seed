@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# build-seed [MAX]  assemble build/seed.wasm from seed/units/NNN-*.wat, taking
+# build-seed [MAX]  assemble build/seed.wasm, and build/runtime.wasm (the same
+# without the _start export, for compiled code to import; DR-0013), from seed/units/NNN-*.wat, taking
 # only units numbered <= MAX (default: all). Prints "error: ..." and exits 1
 # when wat2wasm rejects the source.
 set -uo pipefail
@@ -19,5 +20,12 @@ mkdir -p build
 } > build/seed.wat
 if ! out="$(wat2wasm build/seed.wat -o build/seed.wasm 2>&1)"; then
     printf 'error: wat2wasm rejected build/seed.wat\n%s\n' "$out" | sed '2,$s/^/       /'
+    exit 1
+fi
+# The export is the only difference. wasmtime will not let a module with _start
+# be imported by another, so compiled code is loaded on top of this one.
+sed 's/ (export "_start")//' build/seed.wat > build/runtime.wat
+if ! out="$(wat2wasm build/runtime.wat -o build/runtime.wasm 2>&1)"; then
+    printf 'error: wat2wasm rejected build/runtime.wat\n%s\n' "$out" | sed '2,$s/^/       /'
     exit 1
 fi

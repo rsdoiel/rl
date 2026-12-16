@@ -245,8 +245,34 @@
   (global.set $ex (call $car (local.get $form)))
   (i32.const 0))
 
+;; push_args(args) -> argc: push the list's values, first one deepest
+(func $push_args (param $args i32) (result i32)
+  (local $n i32)
+  (block $done
+    (loop $next
+      (br_if $done (call $is_nil (local.get $args)))
+      (call $push (call $car (local.get $args)))
+      (local.set $n (i32.add (local.get $n) (i32.const 1)))
+      (local.set $args (call $cdr (local.get $args)))
+      (br $next)))
+  (local.get $n))
+
+;; pop_args(argc) -> the list of the top argc words, the deepest one first
+(func $pop_args (param $n i32) (result i32)
+  (local $args i32)
+  (local.set $args (i32.const 2))
+  (block $done
+    (loop $next
+      (br_if $done (i32.eqz (local.get $n)))
+      (local.set $args (call $cons (call $pop) (local.get $args)))
+      (local.set $n (i32.sub (local.get $n) (i32.const 1)))
+      (br $next)))
+  (local.get $args))
+
 ;; apply(f, args) -> next mode: apply f to the list args.
 ;;   primitive: the result is $val, mode 1.
+;;   compiled:  push the arguments and call its code, which removes them;
+;;              the result is $val, mode 1.
 ;;   closure:   enter it.
 ;;   anything else, a macro included, is not a procedure and traps.
 ;; The ARGS frame is already popped, so a call in tail position adds no frame.
@@ -289,6 +315,14 @@
   (if (call $is_primitive (local.get $f))
     (then
       (global.set $val (call $call_prim (call $prim_id (local.get $f)) (local.get $args)))
+      (return (i32.const 1))))
+  (if (call $is_compiled (local.get $f))
+    (then
+      (global.set $val
+        (call_indirect (type $proc)
+          (local.get $f)
+          (call $push_args (local.get $args))
+          (call $compiled_code (local.get $f))))
       (return (i32.const 1))))
   (if (call $is_macro (local.get $f))
     (then (call $fail (i32.const 6) (local.get $f))))
@@ -403,16 +437,19 @@
       (return (i32.const 0))))
   (call $fail (i32.const 20) (i32.const 34)) unreachable)
 
-;; eval(expr) -> the value of expr in the empty local environment. Requires
-;; eval_init to have been called (push traps otherwise). Leaves the stack as it found it.
-(func $eval (export "eval") (param $expr i32) (result i32)
-  (local $mode i32)
-  (global.set $ex (local.get $expr))
-  (global.set $env (i32.const 2))
-  (call $push (i32.const 0))                        ;; HALT
+;; run(mode) -> $val: step the machine from that mode until a HALT frame
+(func $run (param $mode i32) (result i32)
   (loop $step
     (if (i32.eqz (local.get $mode))
       (then (local.set $mode (call $step_eval)))
       (else (local.set $mode (call $step_return))))
     (br_if $step (i32.ne (local.get $mode) (i32.const 2))))
   (global.get $val))
+
+;; eval(expr) -> the value of expr in the empty local environment. Requires
+;; eval_init to have been called (push traps otherwise). Leaves the stack as it found it.
+(func $eval (export "eval") (param $expr i32) (result i32)
+  (global.set $ex (local.get $expr))
+  (global.set $env (i32.const 2))
+  (call $push (i32.const 0))                        ;; HALT
+  (call $run (i32.const 0)))

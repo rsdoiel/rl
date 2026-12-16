@@ -24,7 +24,8 @@ is the one place that fixes value tags, memory layout and every function signatu
     seed/tests/            test cases as data, one file per unit
     harness/               Go package: runs a case file against a module with wazero
     cmd/rlharness/         command line for the harness
-    tools/build-seed       assemble build/seed.wasm
+    tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
+    testdata/              a hand-written stand-in for a compiled module
     tools/rlgate N         build units <= N and run every case file up to N
     tools/calibrate.py     throwaway driver: can a small local model write one function?
     internal/wat/          Go helper around wat2wasm

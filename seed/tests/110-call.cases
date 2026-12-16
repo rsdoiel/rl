@@ -1,0 +1,34 @@
+# Unit 110: code_of, which gives the function table slot that runs a procedure
+# (DR-0010). Calling through those slots needs a compiled module: see
+# compiled_calls_test.go.
+
+== a compiled procedure runs in its own slot
+call make_compiled 42 0 => $f
+call code_of $f => 42
+
+== a closure runs in slot 1, the evaluator
+call make_closure nil nil nil => $c
+call code_of $c => 1
+
+== a primitive runs in slot 2
+call code_of 0x42 => 2
+call code_of 0x1C42 => 2
+
+== anything else, a macro included, is not a procedure
+call code_of fix(5) => trap
+call err_code => 6
+call code_of nil => trap
+put 0x100 "s"
+call intern 0x100 1 => $s
+call code_of $s => trap
+call eval_init =>
+text eval_print "(define-macro (m) 1)" => ""
+put 0x100 "m"
+call intern 0x100 1 => $m
+call env_lookup $m nil => $b
+call cdr $b => $macro
+call code_of $macro => trap
+call err_code => 6
+
+== the seed says where compiled code starts
+call stack_depth => 0

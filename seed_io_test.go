@@ -15,6 +15,16 @@ import (
 // seedModule assembles every unit, as tools/build-seed does.
 func seedModule(t *testing.T) []byte {
 	t.Helper()
+	bin, err := wat.Assemble(seedSource(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+// seedSource is the text of the whole seed module; it skips without wat2wasm.
+func seedSource(t *testing.T) string {
+	t.Helper()
 	if _, err := exec.LookPath("wat2wasm"); err != nil {
 		t.Skip("wat2wasm not on PATH")
 	}
@@ -33,11 +43,7 @@ func seedModule(t *testing.T) []byte {
 		src.WriteString("\n")
 	}
 	src.WriteString(")")
-	bin, err := wat.Assemble(src.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	return bin
+	return src.String()
 }
 
 // Standard input larger than several 64 KiB reads arrives whole, in order.

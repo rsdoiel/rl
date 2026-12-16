@@ -10,10 +10,15 @@
 ;; already being reported, so a second one must not replace it.
 (global $report  (mut i32) (i32.const 0))
 (global $failing (mut i32) (i32.const 0))
-;; slot 0 holds the reporter, which unit 093 puts there; unit 010's fail calls it
-;; through the table because it cannot name a later unit's function
-(table 1 funcref)
+;; The function table. Slot 0 holds the reporter, which unit 093 puts there; unit
+;; 010's fail calls it through the table because it cannot name a later unit's
+;; function. Slots 1 and 2 are unit 110's trampolines. A compiled module puts
+;; its procedures from slot code_base (DR-0012).
+(table (export "table") 8192 funcref)
+(global (export "code_base") i32 (i32.const 3))
 (type $reporter (func))
+;; the type of every procedure in the table: (self argc) -> value (DR-0008)
+(type $proc (func (param i32 i32) (result i32)))
 (global $err_value (mut i32) (i32.const 34))
 (global $hp     (mut i32) (i32.const 0x8100))
 (global $symtab (mut i32) (i32.const 2))

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# check-wasmtime  run the built seed under wasmtime, a WASI host that shares no
-# code with the Go harness. Skips, with a message, when wasmtime is not found.
+# check-wasmtime  run the built seed, and compiled code on the runtime, under
+# wasmtime, a WASI host that shares no code with the Go harness. Skips, with a message, when wasmtime is not found.
 # Prints "error: ..." and exits 1 on the first difference.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -14,11 +14,16 @@ tools/build-seed || exit 1
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
 n=0
+wat2wasm --enable-tail-call testdata/calls.wat -o build/calls.wasm ||
+    { echo "error: wat2wasm rejected testdata/calls.wat"; exit 1; }
+seed=(build/seed.wasm)
+calls=(--preload rl=build/runtime.wasm build/calls.wasm)
+module=("${seed[@]}")
 
 # check NAME PROGRAM STDOUT FIRST_STDERR_LINE ok|trap
 check() {
     local out status line ended=ok
-    out="$(printf '%s' "$2" | "$wt" run build/seed.wasm 2>"$err")"
+    out="$(printf '%s' "$2" | "$wt" run "${module[@]}" 2>"$err")"
     status=$?
     [ "$status" -eq 0 ] || ended=trap
     line="$(head -n 1 "$err")"
@@ -32,4 +37,10 @@ check() {
 check "read and write" '(write-bytevector (symbol->bytevector (read))) hello (write 42)' hello 42 ok
 check "an error line" 'nope' '' 'rl error 5: nope' trap
 check "a long tail loop" '(define (loop n) (if (= n 0) (write 99) (loop (- n 1)))) (loop 1000000)' '' 99 ok
+# compiled code, with the runtime (the seed without _start) preloaded
+module=("${calls[@]}")
+check "compiled calls compiled" '(write (call1 add1 1))' '' 2 ok
+check "compiled, evaluated, compiled" '(write (call1 (lambda (f) (f 1)) add1))' '' 2 ok
+check "a long compiled tail loop" '(write (count 1000000))' '' 99 ok
+check "a compiled error line" '(call1 5 1)' '' 'rl error 6: 5' trap
 echo "check-wasmtime: $n passed"
