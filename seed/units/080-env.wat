@@ -39,14 +39,16 @@
   (local.get $b))
 
 ;; env_extend(params, args, env) -> env with one new (param . arg) pair per
-;; parameter in front. Traps if the lists differ in length or a parameter is
-;; not a symbol. Allocation order: the inner cons builds the binding, the
-;; outer cons links it onto env.
+;; parameter in front. params is a list of symbols; a symbol in place of the
+;; list, or of its final nil, is bound to the list of the arguments left over.
+;; Traps if there are too few or too many arguments or a parameter is not a
+;; symbol. Allocation order: the inner cons builds the binding, the outer cons
+;; links it onto env.
 (func $env_extend (export "env_extend")
     (param $params i32) (param $args i32) (param $env i32) (result i32)
   (block $done
     (loop $next
-      (br_if $done (call $is_nil (local.get $params)))
+      (br_if $done (i32.eqz (call $is_pair (local.get $params))))
       (if (call $is_nil (local.get $args))
         (then unreachable))
       (if (i32.eqz (call $is_symbol (call $car (local.get $params))))
@@ -58,10 +60,28 @@
       (local.set $params (call $cdr (local.get $params)))
       (local.set $args (call $cdr (local.get $args)))
       (br $next)))
-  ;; params ran out: args must have too
-  (if (i32.eqz (call $is_nil (local.get $args)))
+  (if (call $is_symbol (local.get $params))                 ;; the rest parameter
+    (then
+      (return
+        (call $cons (call $cons (local.get $params) (local.get $args)) (local.get $env)))))
+  ;; params ran out: it must have ended in nil, and args must be used up
+  (if (i32.eqz (i32.and (call $is_nil (local.get $params)) (call $is_nil (local.get $args))))
     (then unreachable))
   (local.get $env))
+
+;; check_params(params): trap unless params is nil, a symbol, or a list of
+;; symbols ending in nil or a symbol. lambda and define check when the procedure
+;; is made, not when it is first called.
+(func $check_params (export "check_params") (param $params i32)
+  (block $done
+    (loop $next
+      (br_if $done (i32.eqz (call $is_pair (local.get $params))))
+      (if (i32.eqz (call $is_symbol (call $car (local.get $params))))
+        (then unreachable))
+      (local.set $params (call $cdr (local.get $params)))
+      (br $next)))
+  (if (i32.eqz (i32.or (call $is_nil (local.get $params)) (call $is_symbol (local.get $params))))
+    (then unreachable)))
 
 ;; global_define(sym, v): update the binding in $genv, or put a new one in front.
 ;; Updating in place (set_cdr) keeps closures that already saw the binding correct.

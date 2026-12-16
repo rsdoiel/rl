@@ -134,6 +134,12 @@
       (then
         (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
         (return (local.get $head))))
+    (if (call $at_dot)
+      (then
+        (if (call $is_nil (local.get $head))                ;; nothing before the dot
+          (then unreachable))
+        (drop (call $set_cdr (local.get $tail) (call $read_tail)))
+        (return (local.get $head))))
     (local.set $cell (call $cons (call $read) (i32.const 2)))
     (if (call $is_nil (local.get $head))
       (then (local.set $head (local.get $cell)))
@@ -141,6 +147,29 @@
     (local.set $tail (local.get $cell))
     (br $next))
   unreachable)
+
+;; at_dot() -> 1 if the next thing to read is a dot on its own: a "." followed
+;; by a delimiter or the end. "..." and ".a" are ordinary symbols.
+(func $at_dot (result i32)
+  (if (i32.ne (call $peek) (i32.const 46))
+    (then (return (i32.const 0))))
+  (if (i32.ge_u (i32.add (global.get $rp) (i32.const 1)) (global.get $re))
+    (then (return (i32.const 1))))
+  (call $is_delim (i32.load8_u offset=1 (global.get $rp))))
+
+;; read_tail() -> the form after the dot in "(a . b)", having consumed the ")"
+;; that must follow it. Called with the dot still unread.
+(func $read_tail (result i32)
+  (local $v i32)
+  (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+  (local.set $v (call $read))
+  (if (i32.eq (local.get $v) (i32.const 26))              ;; "(a ." and no more
+    (then unreachable))
+  (call $skip_ws)
+  (if (i32.ne (call $peek) (i32.const 41))
+    (then unreachable))
+  (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+  (local.get $v))
 
 ;; read() -> one form; eof (26) at the end of input. Traps on a stray ')'.
 (func $read (export "read") (result i32)
@@ -154,5 +183,7 @@
       (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
       (return (call $read_list))))
   (if (i32.eq (local.get $c) (i32.const 41))
+    (then unreachable))
+  (if (call $at_dot)                                        ;; a dot outside a list
     (then unreachable))
   (call $read_atom))

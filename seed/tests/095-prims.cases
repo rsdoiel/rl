@@ -120,6 +120,58 @@ call call_prim 14 $args => false
 call cons $s $args => $same
 call call_prim 9 $same => true
 
+== call_prim reaches the tier 2 primitives by id
+call cons fix(9) nil => $t9
+call cons fix(2) $t9 => $mk
+call call_prim 17 $mk => $b
+call cons $b nil => $argb
+call call_prim 18 $argb => fix(2)
+call cons fix(0) nil => $i
+call cons $b $i => $ref
+call call_prim 19 $ref => fix(9)
+call cons fix(4) nil => $v
+call cons fix(1) $v => $iv
+call cons $b $iv => $set
+call call_prim 20 $set => 34
+call cons fix(1) nil => $i1
+call cons $b $i1 => $ref1
+call call_prim 19 $ref1 => fix(4)
+call cons fix(10) nil => $ten
+call cons fix(12) $ten => $two
+call call_prim 21 $two => fix(8)
+call call_prim 22 $two => fix(14)
+call call_prim 23 $two => fix(6)
+call call_prim 24 $two => fix(12288)
+call call_prim 25 $two => $two
+call call_prim 26 $argb => trap
+call cons $two nil => $argl
+call call_prim 26 $argl => fix(2)
+call call_prim 27 $argl => $two
+call call_prim 25 nil => nil
+call call_prim 27 nil => nil
+
+== make-bytevector takes one or two arguments, fill 0 by default
+call cons fix(3) nil => $n
+call call_prim 17 $n => $b
+call bytevector_ref $b fix(2) => fix(0)
+call call_prim 17 nil => trap
+call cons fix(1) $n => $a2
+call cons fix(1) $a2 => $a3
+call call_prim 17 $a3 => trap
+
+== tier 2 argument counts
+call cons fix(1) nil => $one
+call cons fix(1) $one => $two
+call cons fix(1) $two => $three
+call call_prim 18 $two => trap
+call call_prim 19 $one => trap
+call call_prim 20 $two => trap
+call call_prim 21 $one => trap
+call call_prim 21 $three => trap
+call call_prim 24 $one => trap
+call call_prim 26 nil => trap
+call call_prim 26 $two => trap
+
 == call_prim traps on the wrong argument count or an unknown id
 call cons fix(1) nil => $one
 call cons fix(1) $one => $two
@@ -127,7 +179,8 @@ call call_prim 0 $one => trap
 call call_prim 0 nil => trap
 call call_prim 10 $two => trap
 call call_prim 10 nil => trap
-call call_prim 17 $one => trap
+call call_prim 28 $one => trap      # apply is the evaluator's job
+call call_prim 29 $one => trap
 call call_prim -1 $one => trap
 call call_prim 0 fix(3) => trap
 
@@ -159,8 +212,26 @@ call intern 0x100 7 => $sy
 call env_lookup $sy nil => $b5
 call cdr $b5 => 0xF42
 
-== bind_primitives defines exactly seventeen names
+== bind_primitives defines the tier 2 names with their ids
+call bind_primitives =>
+put 0x100 "make-bytevector"
+call intern 0x100 15 => $mb
+call env_lookup $mb nil => $b1
+call cdr $b1 => 0x1142
+put 0x100 "arithmetic-shift"
+call intern 0x100 16 => $as
+call env_lookup $as nil => $b2
+call cdr $b2 => 0x1842
+put 0x100 "apply"
+call intern 0x100 5 => $ap
+call env_lookup $ap nil => $b3
+call cdr $b3 => 0x1C42
+
+== bind_primitives defines only the names in its table
 call bind_primitives =>
 put 0x100 "bogus"
 call intern 0x100 5 => $bogus
 call env_lookup $bogus nil => trap
+
+== the name table sits just past the output buffer
+get 0x8000 4 => "+\x00-\x00"

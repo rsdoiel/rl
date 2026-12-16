@@ -33,16 +33,18 @@ A pair value `p` therefore has `cdr` at address `p` (that is `address + 4`) and
 ## Heap objects
 
 Every heap object starts with a 4-byte header: `(length << 8) | type`.
-`type` 1 is a symbol. The name bytes follow the header at `address + 4`. The
-object's size is `align8(4 + length)`.
+`type` 1 is a symbol; `type` 2 is a bytevector. The name bytes (or the
+bytevector's bytes) follow the header at `address + 4`. The object's size is
+`align8(4 + length)`.
 
 ## Memory map (bytes)
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40), the primitive name table at 0x50 (NUL-separated, ended by an empty name), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
-| `0x4100 - 0x80FF` | output buffer, 16 KiB (`OUTBUF` = 0x4100) |
+| `0x4100 - 0x7FFF` | output buffer, 16128 bytes (`OUTBUF` = 0x4100) |
+| `0x8000 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
 | `0x8100 -` | heap; `HEAP_START` = 0x8100 |
 
 Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
@@ -118,8 +120,8 @@ Unit 050, reader. The reader reads from `$rp` to `$re`:
 | `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)` or `;` |
 | `is_digit` | `(c) -> 0/1` | `0`-`9` |
 | `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 31-bit range traps |
-| `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; trap at end of input |
-| `read` | `() -> v` | one form; `eof` (26) at end of input; trap on `)` with no `(` |
+| `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; a lone `.` makes the next form the tail, as in `(a . b)`; trap at end of input, or unless the dot has a form before it and exactly one after it |
+| `read` | `() -> v` | one form; `eof` (26) at end of input; trap on `)` with no `(`, or a lone `.` outside a list. `...` and `.a` are symbols |
 
 Unit 060, printer. The printer writes to `$op`:
 
@@ -129,7 +131,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#<closure>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
 
 Unit 070, entry:
 
@@ -137,10 +139,10 @@ Unit 070, entry:
 |---|---|---|
 | `read_print` | `(len) -> outlen` | read the first form from `len` bytes at INBUF and print it; returns the number of bytes in OUTBUF (0 for empty input) |
 
-## Evaluator (DRAFT for review: steps 1 to 3 are implemented; tier 2 primitives are not)
+## Evaluator (DRAFT for review: steps 1 to 3 and the tier 2 primitives are implemented)
 
 Everything in this section is proposed and may change until the author accepts
-it; apart from tier 2 primitives it is implemented and tested. The tags above are
+it; it is implemented and tested. The tags above are
 unchanged; the evaluator only fills the slots they reserved.
 
 ### New values
@@ -150,7 +152,7 @@ unchanged; the evaluator only fills the slots they reserved.
 | `unspecified` | immediate 34 (`0x22`); result of `define`, `set!`, a body-less `begin` |
 | primitive | immediate `(id << 8) \| 0x42`; `id` indexes the primitive table; no allocation |
 | closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
-| bytevector | heap object type 2; header length is the byte count; bytes follow the header (tier 2, see Primitives) |
+| bytevector | heap object type 2; header length is the byte count; bytes follow the header (see Primitives) |
 
 ### Environments
 
@@ -175,12 +177,13 @@ front to back with `eq`. `nil` is the empty local environment. Globals live in
 `eq` against pre-interned symbols, so a local binding does not shadow them.
 `(define (f a b) body...)` is rewritten to `(define f (lambda (a b) body...))`.
 `(let ((a x) (b y)) body...)` is rewritten to `((lambda (a b) body...) x y)`, which
-allocates. The reader has no dotted-pair syntax (`.` reads as a symbol), so
-procedures cannot be written with a rest parameter. `if` without an else gives `unspecified`. Anything that is not
+allocates. A parameter list is `(a b)`, `(a b . rest)` or a lone symbol; the
+rest parameter is bound to a new list of the arguments left over. `lambda` and
+`define` trap on anything else. `if` without an else gives `unspecified`. Anything that is not
 `#f` is true, including `nil` and `0`.
 
 Not in this tier: macros, `and`, `or`, `cond`, `letrec`, internal `define`,
-`call/cc`, varargs. Macros come next because the stage-1 compiler will want them;
+`call/cc`. Macros come next because the stage-1 compiler will want them;
 they are an open question (below).
 
 ### Machine
@@ -214,8 +217,12 @@ and `done` = `()`, then evaluates the operator; operator and operands go left to
 
 Apply, with `done` reversed into `f a1 ... an`:
 
-- primitive: dispatch on `id`, `$val` = the result.
-- closure: arity must match (trap otherwise); `$env` = the closure's env extended
+- the primitive `apply`: `f` becomes `a1` and the arguments become `a2 ... an-1`
+  followed by the elements of the list `an`; then apply again. It is a loop, so
+  `(apply apply ...)` does not recurse, and a tail call through `apply` is still
+  a tail call.
+- any other primitive: dispatch on `id`, `$val` = the result.
+- closure: the arguments must fit the parameters (trap otherwise); `$env` = the closure's env extended
   with the parameters; evaluate the body as `K_SEQ`.
 - anything else: trap.
 
@@ -229,7 +236,8 @@ Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases
 | function | signature | meaning |
 |---|---|---|
 | `env_lookup` | `(sym env) -> binding` | the `(sym . value)` pair, searching `env` then `$genv`; trap if unbound |
-| `env_extend` | `(params args env) -> env` | one pair per parameter; trap on length mismatch |
+| `env_extend` | `(params args env) -> env` | one pair per parameter, the rest parameter included; trap on too few or too many arguments |
+| `check_params` | `(params) -> ` | trap unless `params` is a symbol or a list of symbols ending in nil or a symbol |
 | `global_define` | `(sym v) -> ` | update or add the binding in `$genv` |
 | `list_reverse` | `(l) -> l` | new list, order reversed; trap on a non-list |
 | `list_length` | `(l) -> n` | trap on an improper list |
@@ -245,9 +253,21 @@ Unit 090, stack (implemented, 51 assertions in `seed/tests/090-stack.cases`):
 | `push` | `(w) -> ` | store at `$sp`, advance; trap at the limit (and before any `stack_alloc`) |
 | `pop` | `() -> w` | retreat and load; trap when empty (and before any `stack_alloc`) |
 
+Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
+`check_fix` and `fix31` too, which unit 095 uses:
+
+| function | signature | meaning |
+|---|---|---|
+| `is_bytevector` | `(v) -> 0/1` | heap object of type 2 |
+| `make_bytevector` | `(length fill) -> bv` | arguments are fixnums |
+| `bytevector_length` `bytevector_ref` `bytevector_set` | `(bv)` `(bv i)` `(bv i byte)` | as the primitives |
+| `bit_and` `bit_or` `bit_xor` `arithmetic_shift` | `(a b) -> v` | the fixnum result |
+| `list_append` | `(args) -> v` | `args` is the list of lists |
+| `apply_spread` | `(args) -> l` | `(a b (c d))` to `(a b c d)`; trap unless non-empty and ending in a proper list |
+
 Unit 095, primitives (implemented, `seed/tests/095-prims.cases`). It sits before the
 evaluator so that `apply` can call it and every unit gate builds on its own. A primitive
-value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x50:
+value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x8000:
 
 | id | name | args | id | name | args |
 |---|---|---|---|---|---|
@@ -262,10 +282,34 @@ value is `(id << 8) | 0x42`; the id is the position of the name in the table at 
 | 8 | `cons` | 2 | | | |
 | 9 | `eq?` | 2 | | | |
 
+The tier 2 set:
+
+| id | name | args | id | name | args |
+|---|---|---|---|---|---|
+| 17 | `make-bytevector` | 1 or 2 | 23 | `bitwise-xor` | 2 |
+| 18 | `bytevector-length` | 1 | 24 | `arithmetic-shift` | 2 |
+| 19 | `bytevector-u8-ref` | 2 | 25 | `list` | any |
+| 20 | `bytevector-u8-set!` | 3 | 26 | `length` | 1 |
+| 21 | `bitwise-and` | 2 | 27 | `append` | any |
+| 22 | `bitwise-or` | 2 | 28 | `apply` | 2 or more |
+
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
-`quotient` truncates toward zero and `remainder` has the sign of the dividend. Exactly
-two arguments for ids 0 to 9 and one for 10 to 16, else trap. No varargs yet.
+`quotient` truncates toward zero and `remainder` has the sign of the dividend. The
+number of arguments must be as in the table, else trap. The arithmetic and comparison
+primitives are not variadic.
+
+- `(make-bytevector n fill)`: `n` from 0 to 0xFFFFFF, `fill` a byte (0 to 255),
+  0 when omitted. Bytes and indexes are fixnums; an index must be below the length.
+  `bytevector-u8-set!` gives `unspecified`. A bytevector evaluates to itself.
+- `bitwise-and`, `-or`, `-xor` work on the two's complement form; they cannot overflow.
+- `(arithmetic-shift n count)`: left for a positive `count`, right (keeping the sign)
+  for a negative one. A left shift that leaves 31 bits traps.
+- `(list ...)` is a new list. `(append l ...)` copies every argument but the last,
+  which is shared and may be any value; `(append)` is `()`.
+- `(apply f a ... list)`: the last argument must be a proper list; the arguments
+  `f` receives are newly made, so `(apply list l)` is not `l`. `call_prim` with id 28
+  traps, because only the evaluator can call a procedure.
 
 | function | signature | meaning |
 |---|---|---|
@@ -274,13 +318,8 @@ two arguments for ids 0 to 9 and one for 10 to 16, else trap. No varargs yet.
 | `make_bool` | `(x) -> v` | `true` if `x` is non-zero, else `false` |
 | `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` | `(a b) -> v` | the fixnum result |
 | `num_eq` `num_lt` `num_gt` | `(a b) -> v` | `true` or `false` |
-| `call_prim` | `(id args) -> v` | apply primitive `id` to the evaluated argument list |
+| `call_prim` | `(id args) -> v` | apply primitive `id` to the evaluated argument list; ids 17 and up go to the internal `call_prim2` |
 | `bind_primitives` | `() -> ` | `global_define` every name in the table |
-
-Tier 2 primitives, needed by the stage-1 compiler to emit Wasm and not yet written:
-`make-bytevector bytevector-length bytevector-u8-ref bytevector-u8-set! bitwise-and
-bitwise-or bitwise-xor arithmetic-shift`, and `list`/`length`/`append`/`apply` once
-varargs exist.
 
 Unit 100, evaluator (steps 1 to 3 implemented, `seed/tests/100-eval.cases`
 plus the language-level cases in `120-main.cases`, which cover `define`, `set!` and `let`):

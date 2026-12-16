@@ -28,3 +28,29 @@ text read_print "2000000000" => trap
 
 == a deep list
 text read_print "((((((((((((((((((((x))))))))))))))))))))" => "((((((((((((((((((((x))))))))))))))))))))"
+
+== a lone dot gives the tail of the list
+text read_print "(a . b)" => "(a . b)"
+
+== a dotted list may have several items before the dot, and the tail may be a list
+text read_print "(1 2 . 3)" => "(1 2 . 3)"
+text read_print "(a . (b c))" => "(a b c)"
+text read_print "(a . ())" => "(a)"
+text read_print "(a .(b))" => "(a b)"
+text read_print "((a . b) . c)" => "((a . b) . c)"
+text read_print "(a . b ; comment\n )" => "(a . b)"
+
+== a dot that is part of a longer atom is still a symbol
+text read_print "(a ... b)" => "(a ... b)"
+text read_print "(.a a. 1.5)" => "(.a a. 1.5)"
+
+== a dot in the wrong place traps
+text read_print "." => trap
+text read_print "(.)" => trap
+text read_print "(. a)" => trap
+text read_print "(a .)" => trap
+text read_print "(a . b c)" => trap
+text read_print "(a . . b)" => trap
+text read_print "(a . b" => trap
+text read_print "(a . " => trap
+text read_print "(a ." => trap

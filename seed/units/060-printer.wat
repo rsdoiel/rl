@@ -1,5 +1,5 @@
 ;; Unit 060: the printer. See contract/CONTRACT.md "Unit 060". Writes to $op
-;; (OUTBUF = 0x4100, 16 KiB). print and print_list recurse on the call stack.
+;; (OUTBUF = 0x4100 to 0x7FFF). print and print_list recurse on the call stack.
 
 ;; out_reset(): start writing at the beginning of OUTBUF
 (func $out_reset (export "out_reset")
@@ -11,7 +11,7 @@
 
 ;; out_byte(c): append one byte. Traps if the buffer is full.
 (func $out_byte (export "out_byte") (param $c i32)
-  (if (i32.ge_u (global.get $op) (i32.const 0x8100))
+  (if (i32.ge_u (global.get $op) (i32.const 0x8000))
     (then unreachable))
   (i32.store8 (global.get $op) (local.get $c))
   (global.set $op (i32.add (global.get $op) (i32.const 1))))
@@ -83,7 +83,27 @@
     (call $print (local.get $tail))
     (call $out_byte (i32.const 41))))
 
-;; print(v): fixnum, symbol, list, (), #t, #f, #<closure>, #<primitive> or
+;; print_bytevector(b): "#u8(1 2 3)". The reader cannot read this form back.
+(func $print_bytevector (param $b i32)
+  (local $i i32)
+  (local $len i32)
+  (local.set $len (call $obj_len (local.get $b)))
+  (call $out_byte (i32.const 35))                   ;; #
+  (call $out_byte (i32.const 117))                  ;; u
+  (call $out_byte (i32.const 56))                   ;; 8
+  (call $out_byte (i32.const 40))
+  (block $done
+    (loop $next
+      (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+      (if (local.get $i)
+        (then (call $out_byte (i32.const 32))))
+      (call $print_uint
+        (i32.load8_u (i32.add (i32.add (local.get $b) (i32.const 4)) (local.get $i))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $next)))
+  (call $out_byte (i32.const 41)))
+
+;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<primitive> or
 ;; #<unspecified>. Traps on anything else.
 (func $print (export "print") (param $v i32)
   (if (call $is_fix (local.get $v))
@@ -98,6 +118,10 @@
     (then (call $print_list (local.get $v)) (return)))
   (if (call $is_symbol (local.get $v))
     (then (call $print_symbol (local.get $v)) (return)))
+  (if (call $is_obj (local.get $v))
+    (then
+      (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
+        (then (call $print_bytevector (local.get $v)) (return)))))
   (if (call $is_closure (local.get $v))
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (call $is_primitive (local.get $v))

@@ -122,11 +122,11 @@
   (call $run_body (local.get $body)))
 
 ;; eval_lambda(form) -> mode 1: (lambda (param ...) body ...) makes a closure over
-;; the current $env. The parameter list must be a proper list; env_extend checks
-;; that each parameter is a symbol when the closure is called.
+;; the current $env. check_params says what the parameter list may be:
+;; (a b), (a . rest) or a lone symbol.
 (func $eval_lambda (param $form i32) (result i32)
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
-  (drop (call $list_length (call $car (call $cdr (local.get $form)))))
+  (call $check_params (call $car (call $cdr (local.get $form))))
   (global.set $val
     (call $make_closure
       (call $car (call $cdr (local.get $form)))
@@ -154,7 +154,7 @@
   (if (call $is_pair (local.get $target))
     (then
       (local.set $params (call $cdr (local.get $target)))
-      (drop (call $list_length (local.get $params)))          ;; traps on (f . a)
+      (call $check_params (local.get $params))
       (call $global_define
         (call $check_name (call $car (local.get $target)))
         (call $make_closure (local.get $params)
@@ -227,7 +227,17 @@
 ;;              (env_extend traps on a wrong argument count), and its body runs.
 ;;   anything else is not a procedure and traps.
 ;; The ARGS frame is already popped, so a call in tail position adds no frame.
+;;   the primitive apply (id 28): replace f and args by the ones it names, and
+;;   carry on. A loop, so apply of apply does not recurse and a call made
+;;   through apply in tail position is still a tail call.
 (func $apply (param $f i32) (param $args i32) (result i32)
+  (block $direct
+    (loop $spread
+      (br_if $direct (i32.ne (local.get $f) (call $prim_value (i32.const 28))))
+      (call $check_len (local.get $args) (i32.const 2) (i32.const 0x7FFFFFFF))
+      (local.set $f (call $car (local.get $args)))
+      (local.set $args (call $apply_spread (call $cdr (local.get $args))))
+      (br $spread)))
   (if (call $is_primitive (local.get $f))
     (then
       (global.set $val (call $call_prim (call $prim_id (local.get $f)) (local.get $args)))

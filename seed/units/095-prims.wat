@@ -7,15 +7,25 @@
 ;;   0 +   1 -   2 *   3 quotient   4 remainder   5 =   6 <   7 >   8 cons   9 eq?
 ;;   10 car   11 cdr   12 null?   13 pair?   14 number?   15 symbol?   16 not
 ;;
-;; ids 0 to 9 take two arguments, ids 10 to 16 take one.
+;; ids 0 to 9 take two arguments, ids 10 to 16 take one. The tier 2 set:
+;;
+;;   17 make-bytevector   18 bytevector-length   19 bytevector-u8-ref
+;;   20 bytevector-u8-set!   21 bitwise-and   22 bitwise-or   23 bitwise-xor
+;;   24 arithmetic-shift   25 list   26 length   27 append   28 apply
+;;
+;; call_prim2 gives each of those its own argument count. apply is not here: it
+;; calls a procedure, so unit 100 handles it.
 ;;
 ;; Fixnums are tagged (n << 1 | 1), so these functions untag with unfix, compute
 ;; on plain i32 or i64, check that the answer still fits 31 bits, and tag again
 ;; with fix. Overflow is a trap, never a silent wrap (contract open question 3).
 
-;; The names, NUL-separated, ended by an empty name (a second NUL).
-(data (i32.const 0x50)
-  "+\00-\00*\00quotient\00remainder\00=\00<\00>\00cons\00eq?\00car\00cdr\00null?\00pair?\00number?\00symbol?\00not\00\00")
+;; The names, NUL-separated, ended by an empty name (a second NUL). The table
+;; takes the last 256 bytes below the heap, after the output buffer.
+(data (i32.const 0x8000)
+  "+\00-\00*\00quotient\00remainder\00=\00<\00>\00cons\00eq?\00car\00cdr\00null?\00pair?\00number?\00symbol?\00not\00"
+  "make-bytevector\00bytevector-length\00bytevector-u8-ref\00bytevector-u8-set!\00"
+  "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00\00")
 
 ;; prim_value(id) -> the primitive value with that id
 (func $prim_value (export "prim_value") (param $id i32) (result i32)
@@ -30,20 +40,6 @@
 ;; make_bool(x) -> true (18) if x is non-zero, else false (10)
 (func $make_bool (export "make_bool") (param $x i32) (result i32)
   (select (i32.const 18) (i32.const 10) (local.get $x)))
-
-;; check_fix(v) -> v; traps unless v is a fixnum
-(func $check_fix (param $v i32) (result i32)
-  (if (i32.eqz (call $is_fix (local.get $v)))
-    (then unreachable))
-  (local.get $v))
-
-;; fix31(n) -> the fixnum for n; traps if n does not fit 31 bits. Shifting left
-;; one then arithmetic right one gives n back exactly when n fits.
-(func $fix31 (param $n i32) (result i32)
-  (if (i32.ne (i32.shr_s (i32.shl (local.get $n) (i32.const 1)) (i32.const 1))
-              (local.get $n))
-    (then unreachable))
-  (call $fix (local.get $n)))
 
 ;; num_add(a, b), num_sub(a, b): fixnum results. Both operands are 31-bit, so
 ;; the i32 sum or difference cannot itself overflow; only the 31-bit check can fail.
@@ -97,6 +93,67 @@
   (call $make_bool (i32.gt_s (call $unfix (call $check_fix (local.get $a)))
                              (call $unfix (call $check_fix (local.get $b))))))
 
+;; arg(args, n) -> element n (from 0) of the argument list
+(func $arg (param $args i32) (param $n i32) (result i32)
+  (block $done
+    (loop $next
+      (br_if $done (i32.eqz (local.get $n)))
+      (local.set $args (call $cdr (local.get $args)))
+      (local.set $n (i32.sub (local.get $n) (i32.const 1)))
+      (br $next)))
+  (call $car (local.get $args)))
+
+;; call_prim2(id, args) -> the result of a tier 2 primitive, id 17 or higher.
+;; Traps on apply (28), an unknown id or the wrong number of arguments.
+(func $call_prim2 (param $id i32) (param $args i32) (result i32)
+  (local $fill i32)
+  (if (i32.eq (local.get $id) (i32.const 17))             ;; (n) or (n fill)
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 2))
+      (local.set $fill (call $fix (i32.const 0)))
+      (if (call $is_pair (call $cdr (local.get $args)))
+        (then (local.set $fill (call $arg (local.get $args) (i32.const 1)))))
+      (return (call $make_bytevector (call $car (local.get $args)) (local.get $fill)))))
+  (if (i32.eq (local.get $id) (i32.const 18))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $bytevector_length (call $car (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 19))
+    (then
+      (call $check_len (local.get $args) (i32.const 2) (i32.const 2))
+      (return (call $bytevector_ref (call $car (local.get $args))
+                                    (call $arg (local.get $args) (i32.const 1))))))
+  (if (i32.eq (local.get $id) (i32.const 20))
+    (then
+      (call $check_len (local.get $args) (i32.const 3) (i32.const 3))
+      (return (call $bytevector_set (call $car (local.get $args))
+                                    (call $arg (local.get $args) (i32.const 1))
+                                    (call $arg (local.get $args) (i32.const 2))))))
+  (if (i32.le_u (local.get $id) (i32.const 24))           ;; 21 to 24: two numbers
+    (then
+      (call $check_len (local.get $args) (i32.const 2) (i32.const 2))
+      (if (i32.eq (local.get $id) (i32.const 21))
+        (then (return (call $bit_and (call $car (local.get $args))
+                                     (call $arg (local.get $args) (i32.const 1))))))
+      (if (i32.eq (local.get $id) (i32.const 22))
+        (then (return (call $bit_or (call $car (local.get $args))
+                                    (call $arg (local.get $args) (i32.const 1))))))
+      (if (i32.eq (local.get $id) (i32.const 23))
+        (then (return (call $bit_xor (call $car (local.get $args))
+                                     (call $arg (local.get $args) (i32.const 1))))))
+      (return (call $arithmetic_shift (call $car (local.get $args))
+                                      (call $arg (local.get $args) (i32.const 1))))))
+  ;; list: the argument list is already a newly made list
+  (if (i32.eq (local.get $id) (i32.const 25))
+    (then (return (local.get $args))))
+  (if (i32.eq (local.get $id) (i32.const 26))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $fix31 (call $list_length (call $car (local.get $args)))))))
+  (if (i32.eq (local.get $id) (i32.const 27))
+    (then (return (call $list_append (local.get $args)))))
+  unreachable)
+
 ;; call_prim(id, args) -> the primitive's result. args is the list of already
 ;; evaluated arguments. Traps on an unknown id or the wrong number of arguments.
 ;; The if-chain is the switch: the first id that matches returns.
@@ -104,7 +161,7 @@
   (local $a i32)
   (local $b i32)
   (if (i32.gt_u (local.get $id) (i32.const 16))
-    (then unreachable))
+    (then (return (call $call_prim2 (local.get $id) (local.get $args)))))
   (if (i32.ge_u (local.get $id) (i32.const 10))
     (then                                                 ;; one argument
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
@@ -149,13 +206,13 @@
   (call $make_bool (i32.eq (local.get $a) (i32.const 10))))
 
 ;; bind_primitives(): define every primitive in $genv, under the names in the
-;; table at 0x50, numbered by position. Walks the table with one pointer: find
+;; table at 0x8000, numbered by position. Walks the table with one pointer: find
 ;; the NUL that ends a name, intern the bytes before it, step past the NUL.
 (func $bind_primitives (export "bind_primitives")
   (local $p i32)
   (local $start i32)
   (local $id i32)
-  (local.set $p (i32.const 0x50))
+  (local.set $p (i32.const 0x8000))
   (block $done
     (loop $next
       (br_if $done (i32.eqz (i32.load8_u (local.get $p))))      ;; empty name: end

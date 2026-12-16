@@ -1,0 +1,151 @@
+# Unit 092: tier 2 primitives as functions: bytevectors, bit operations and the
+# list operations. Arguments are tagged values; the heap starts at 0x8100.
+
+== make_bytevector: header is (length << 8) | 2, bytes follow, rounded to 8
+call make_bytevector fix(3) fix(7) => 0x8100
+get 0x8100 7 => "\x02\x03\x00\x00\x07\x07\x07"
+call heap_used => 8
+call obj_type 0x8100 => 2
+call obj_len 0x8100 => 3
+call is_bytevector 0x8100 => 1
+
+== make_bytevector of length 0
+call make_bytevector fix(0) fix(0) => $b
+call obj_len $b => 0
+call bytevector_length $b => fix(0)
+call bytevector_ref $b fix(0) => trap
+
+== is_bytevector is false for everything else
+call is_bytevector fix(2) => 0
+call is_bytevector nil => 0
+call cons nil nil => $p
+call is_bytevector $p => 0
+put 0x100 "s"
+call intern 0x100 1 => $s
+call is_bytevector $s => 0
+
+== make_bytevector traps on a bad length or fill
+call make_bytevector fix(-1) fix(0) => trap
+call make_bytevector fix(16777216) fix(0) => trap
+call make_bytevector nil fix(0) => trap
+call make_bytevector fix(1) fix(256) => trap
+call make_bytevector fix(1) fix(-1) => trap
+call make_bytevector fix(1) nil => trap
+
+== bytevector_ref and bytevector_set
+call make_bytevector fix(4) fix(0) => $b
+call bytevector_length $b => fix(4)
+call bytevector_set $b fix(0) fix(255) => 34
+call bytevector_set $b fix(3) fix(1) =>  34
+call bytevector_ref $b fix(0) => fix(255)
+call bytevector_ref $b fix(1) => fix(0)
+call bytevector_ref $b fix(3) => fix(1)
+
+== bytevector access traps out of range or on the wrong type
+call make_bytevector fix(4) fix(0) => $b
+call bytevector_ref $b fix(4) => trap
+call bytevector_ref $b fix(-1) => trap
+call bytevector_ref $b nil => trap
+call bytevector_set $b fix(4) fix(0) => trap
+call bytevector_set $b fix(-1) fix(0) => trap
+call bytevector_set $b fix(0) fix(256) => trap
+call bytevector_set $b fix(0) fix(-1) => trap
+call bytevector_set $b fix(0) true => trap
+call bytevector_ref nil fix(0) => trap
+call bytevector_length fix(1) => trap
+put 0x100 "s"
+call intern 0x100 1 => $s
+call bytevector_length $s => trap
+call bytevector_ref $s fix(0) => trap
+call bytevector_set $s fix(0) fix(0) => trap
+
+== bit_and, bit_or, bit_xor on two's complement fixnums
+call bit_and fix(12) fix(10) => fix(8)
+call bit_or fix(12) fix(10) => fix(14)
+call bit_xor fix(12) fix(10) => fix(6)
+call bit_and fix(-1) fix(255) => fix(255)
+call bit_or fix(-256) fix(15) => fix(-241)
+call bit_xor fix(-1) fix(5) => fix(-6)
+call bit_and fix(-1073741824) fix(1073741823) => fix(0)
+call bit_xor fix(-1073741824) fix(1073741823) => fix(-1)
+call bit_and nil fix(1) => trap
+call bit_or fix(1) true => trap
+call bit_xor nil nil => trap
+
+== arithmetic_shift left is positive, right is negative
+call arithmetic_shift fix(1) fix(0) => fix(1)
+call arithmetic_shift fix(1) fix(4) => fix(16)
+call arithmetic_shift fix(-3) fix(2) => fix(-12)
+call arithmetic_shift fix(256) fix(-4) => fix(16)
+call arithmetic_shift fix(-5) fix(-1) => fix(-3)
+
+== arithmetic_shift right past the width keeps only the sign
+call arithmetic_shift fix(1073741823) fix(-31) => fix(0)
+call arithmetic_shift fix(1073741823) fix(-32) => fix(0)
+call arithmetic_shift fix(-1) fix(-33) => fix(-1)
+call arithmetic_shift fix(-7) fix(-1073741824) => fix(-1)
+
+== arithmetic_shift left traps past 31 bits
+call arithmetic_shift fix(1) fix(29) => fix(536870912)
+call arithmetic_shift fix(1) fix(30) => trap
+call arithmetic_shift fix(-1) fix(30) => fix(-1073741824)
+call arithmetic_shift fix(-1) fix(31) => trap
+call arithmetic_shift fix(3) fix(30) => trap
+call arithmetic_shift fix(1) fix(32) => trap
+call arithmetic_shift fix(1) fix(64) => trap
+call arithmetic_shift fix(0) fix(1000) => fix(0)
+call arithmetic_shift nil fix(1) => trap
+call arithmetic_shift fix(1) nil => trap
+
+== list_append shares the last argument and copies the others
+call cons fix(2) nil => $b
+call cons fix(1) nil => $a
+call cons $b nil => $t
+call cons $a $t => $args
+call list_append $args => $r
+call car $r => fix(1)
+call cdr $r => $rest
+call eq $rest $b => 1
+call eq $r $a => 0
+call car $a => fix(1)
+call cdr $a => nil
+
+== list_append with no arguments, one argument, or a non-list last
+call list_append nil => nil
+call cons fix(5) nil => $one
+call list_append $one => fix(5)
+call cons nil nil => $a
+call cons fix(5) nil => $t
+call cons nil $t => $args
+call list_append $args => fix(5)
+
+== list_append traps when an earlier argument is not a proper list
+call cons nil nil => $t
+call cons fix(1) $t => $args
+call list_append $args => trap
+
+== apply_spread splices the last list onto the leading arguments
+call cons fix(3) nil => $l3
+call cons $l3 nil => $t
+call cons fix(2) $t => $u
+call cons fix(1) $u => $args
+call apply_spread $args => $r
+call list_length $r => 3
+call car $r => fix(1)
+call cdr $r => $r2
+call car $r2 => fix(2)
+call cdr $r2 => $r3
+call car $r3 => fix(3)
+call eq $r3 $l3 => 0
+
+== apply_spread copies a list given alone
+call cons fix(3) nil => $l
+call cons $l nil => $args
+call apply_spread $args => $r
+call eq $r $l => 0
+call car $r => fix(3)
+
+== apply_spread traps unless the last argument is a proper list
+call cons fix(1) nil => $args
+call apply_spread $args => trap
+call apply_spread nil => trap

@@ -156,3 +156,10 @@ call is_symbol $a => 1
 call read => $b
 call is_symbol $b => 1
 call read => 26
+
+== a lone dot gives the tail of the list
+put 0x100 "(a . b)"
+call read_init 7 =>
+call read => $p
+call cdr $p => $d
+call is_symbol $d => 1

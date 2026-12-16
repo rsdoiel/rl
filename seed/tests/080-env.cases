@@ -153,3 +153,58 @@ call check_len nil 1 1 => trap
 call cons fix(1) fix(2) => $p
 call check_len $p 0 9 => trap
 call check_len fix(1) 0 9 => trap
+
+== env_extend binds a symbol in place of the list to all the arguments
+put 0x100 "r"
+call intern 0x100 1 => $r
+call cons fix(2) nil => $t
+call cons fix(1) $t => $args
+call env_extend $r $args nil => $e
+call env_lookup $r $e => $b
+call cdr $b => $args
+
+== env_extend binds a dotted tail to the arguments left over
+put 0x100 "a"
+call intern 0x100 1 => $a
+put 0x100 "r"
+call intern 0x100 1 => $r
+call cons $a $r => $params
+call cons fix(2) nil => $t
+call cons fix(1) $t => $args
+call env_extend $params $args nil => $e
+call env_lookup $a $e => $ba
+call cdr $ba => fix(1)
+call env_lookup $r $e => $br
+call cdr $br => $t
+call cons fix(1) nil => $one
+call env_extend $params $one nil => $e2
+call env_lookup $r $e2 => $br2
+call cdr $br2 => nil
+
+== env_extend with a dotted tail still needs the fixed arguments
+put 0x100 "a"
+call intern 0x100 1 => $a
+put 0x100 "r"
+call intern 0x100 1 => $r
+call cons $a $r => $params
+call env_extend $params nil nil => trap
+
+== check_params accepts a list, a dotted list or a symbol of names
+put 0x100 "a"
+call intern 0x100 1 => $a
+call cons $a nil => $l
+call cons $a $a => $d
+call check_params nil =>
+call check_params $a =>
+call check_params $l =>
+call check_params $d =>
+
+== check_params traps on anything that is not a name
+put 0x100 "a"
+call intern 0x100 1 => $a
+call cons fix(1) nil => $l
+call cons $a fix(1) => $d
+call check_params fix(1) => trap
+call check_params true => trap
+call check_params $l => trap
+call check_params $d => trap
