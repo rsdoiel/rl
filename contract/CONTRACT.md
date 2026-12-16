@@ -25,7 +25,8 @@ A Lisp value is an `i32`. The low three bits say what it is.
 | `010` | immediate | see below |
 | `110` | closure | `address \| 6`; a 16-byte headerless cell holds params, body, env, 0 (evaluator, draft below) |
 
-Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26. The evaluator adds `unspecified` = 34 and primitives (below).
+Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26. The evaluator adds `unspecified` = 34, `unbound` = 42
+and primitives (below).
 
 A pair value `p` therefore has `cdr` at address `p` (that is `address + 4`) and
 `car` at address `p - 4`.
@@ -207,6 +208,7 @@ unchanged; the evaluator only fills the slots they reserved.
 | value | encoding |
 |---|---|
 | `unspecified` | immediate 34 (`0x22`); result of `define`, `set!`, a body-less `begin` |
+| `unbound` | immediate 42 (`0x2A`); what a global cell holds before the global is defined (DR-0014). No Lisp expression gives it |
 | primitive | immediate `(id << 8) \| 0x42`; `id` indexes the primitive table; no allocation |
 | closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
 | macro | a closure cell whose fourth word is `1` |
@@ -227,7 +229,8 @@ front to back with `eq`. `nil` is the empty local environment. Globals live in
 - A call extends the closure's environment with one new pair per parameter. If
   that would leave it `nil` (no parameters, closure made at top level), it gets
   the placeholder binding `(nil . nil)`, so a body is never mistaken for top level.
-- Lookup of an unbound symbol traps. `set!` of an unbound symbol traps.
+- Lookup of an unbound symbol traps. `set!` of an unbound symbol traps. A
+  global whose binding holds `unbound` is unbound; `define` fills it.
 
 ### Special forms
 
@@ -311,6 +314,9 @@ Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases
 | function | signature | meaning |
 |---|---|---|
 | `env_lookup` | `(sym env) -> binding` | the `(sym . value)` pair, searching `env` then `$genv`; trap if unbound |
+| `global_cell` | `(sym) -> cell` | the `(sym . value)` pair of the global `sym`, made holding `unbound` if there is none; trap unless symbol |
+| `global_ref` | `(cell) -> v` | the cell's value; error 5 if `unbound` |
+| `global_set` | `(cell v) -> unspecified` | `set!` of a global: error 5 if `unbound` |
 | `env_extend` | `(params args env) -> env` | one pair per parameter, the rest parameter included; trap on too few or too many arguments |
 | `check_params` | `(params) -> ` | trap unless `params` is a symbol or a list of symbols ending in nil or a symbol |
 | `global_define` | `(sym v) -> ` | update or add the binding in `$genv` |
@@ -447,8 +453,11 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 - Environment lookup is linear. Interning is already linear.
 - Errors are traps; there are no condition values, so a program cannot
   catch its own error.
-- GC (when it comes) must scan `$stack_base .. $sp`. Frames have raw kinds on top,
-  so the scan walks them kind by kind rather than treating every word as a value.
+- GC (when it comes) does not move objects (DR-0006). It scans every word of
+  `$stack_base .. $sp` and ignores any that does not point into the heap. The
+  raw words there, frame kinds and counts, are below `HEAP_START`, so no frame
+  has to be recognised (DR-0016). A count that reaches `HEAP_START` would break
+  this.
 - `let` allocates a closure cell and an argument list for every evaluation.
 
 ### Open questions for review
@@ -494,8 +503,64 @@ is what a compiled module imports, under the name `rl`:
     wasmtime run --preload rl=build/runtime.wasm module.wasm
 
 `compiled_calls_test.go` checks all this with a hand-written module,
-`testdata/calls.wat`. A compiled frame's `count K_NATIVE` words (DR-0008) are
-pushed by compiled prologues and are not yet used by the seed.
+`testdata/calls.wat`.
+
+| function | signature | meaning |
+|---|---|---|
+| `arity_error` | `(argc) ->` | error 7; the value is the list of the `argc` arguments, which are still on the stack. Never returns |
+
+## Compiled modules (DR-0014 to DR-0021)
+
+A module starts with `rt_init`, then runs the source's top-level forms in order.
+
+**Globals.** At start-up the module gets one `global_cell` for each global it
+names and keeps it in a Wasm global. It reads with `global_ref` and does `set!`
+with `global_set`. A `define` writes the cell with `set_cdr`.
+
+**Primitives.** A call whose operator is the name of a primitive is a direct
+runtime call when the name is not bound locally, the source never gives it a
+top-level `define` or `set!`, and the number of arguments is one the primitive
+takes. `apply` and `eval` are always ordinary calls. Every other use of the name
+goes through the global cell.
+
+**The stack.** Compiled code pushes each live value and pops the same number
+before it returns; it keeps the working copy in a Wasm local. There is no frame
+marker. A local that is `set!`, captured or not, is held in a box (a pair), so
+the stack copy never goes stale. A tail call pops the new arguments into locals,
+drops the frame and pushes them again.
+
+**Constants.** Each symbol and quoted list is built once, at start-up, and kept
+in a Wasm global; each quoted list is also pushed and never popped. The bytes of
+symbol names are an active data segment at `0x100`, so together they are at most
+16 KiB.
+
+**Errors.** `global_ref` and `global_set` report an unbound global, and a
+prologue that sees the wrong `argc` calls `arity_error`.
+
+**Macros.** In the place of each `define-macro` the module calls `eval` on the
+quoted form.
+
+### What a module may import
+
+A compiled module imports from `rl` only the names below (DR-0019). Signatures
+are in the tables above.
+
+| use | names |
+|---|---|
+| shared objects | `memory` `table` `code_base` |
+| start-up and `eval` | `rt_init` `eval` |
+| procedures and calls | `code_of` `make_compiled` `compiled_code` `compiled_ref` `compiled_set` `arity_error` |
+| stack | `push` `pop` |
+| globals | `global_cell` `global_ref` `global_set` |
+| constants and boxes | `intern` `cons` `car` `cdr` `set_cdr` |
+| numbers | `fix` `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` `num_eq` `num_lt` `num_gt` `bit_and` `bit_or` `bit_xor` `arithmetic_shift` |
+| predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
+| lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
+| bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
+| input and output | `read_datum` `write_bytes` `write_value` |
+
+`not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
+an import.
 
 ## Known limits of the spike
 
