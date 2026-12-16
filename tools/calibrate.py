@@ -3,13 +3,14 @@
 # ///
 """Calibration driver (throwaway): can a small local model write one seed function?
 
-usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...] [--url URL] [--prompt full|compact] [--fresh]
+usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim,...] [--url URL] [--prompt full|compact] [--example none|nearest] [--fresh]
 
 For each task the function is removed from a scratch copy of the repository,
 the model is given the contract, reference functions and the function header,
 and its answer is put back and run through tools/rlgate. A failure is sent back
 for another attempt. With --fresh nothing is sent back: every attempt is a new
-conversation with its own seed and all of them run, which gives a pass rate. One JSON line per attempt goes to testout/calibrate-*.jsonl.
+conversation with its own seed and all of them run, which gives a pass rate.
+--example nearest adds the most similar other function from tools/corpus.py. One JSON line per attempt goes to testout/calibrate-*.jsonl.
 Talks to Ollama at $OLLAMA_URL (default http://localhost:11434) with the standard library only.
 """
 import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
@@ -196,7 +197,15 @@ def run_gate(gate_n, work):
         return None, f"error: the gate did not finish in {GATE_TIMEOUT}s (probably an endless loop)"
 
 
-def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=False):
+def example_block(task, unit_text):
+    """(name, text) of the nearest corpus function, to append to a prompt."""
+    import corpus
+    e = next(x for x in corpus.entries(TASKS[task][0], unit_text) if x["name"] == task)
+    ref = corpus.nearest(e, corpus.seed_entries())
+    return ref["name"], "\nA tested function like the one wanted:\n```wat\n" + ref["spec"] + "\n" + ref["func"] + "\n```\n"
+
+
+def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=False, example="none"):
     unit, gate_n = TASKS[task]
     scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
     work = scratch / "repo"
@@ -207,6 +216,10 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=Fals
     upath.write_text(original[:c] + original[e:])  # function and its comment removed
     hdr = header_of(original[s:e])
     prompt = build_compact_prompt(task, original) if prompt_kind == "compact" else build_prompt(task, original, scratch)
+    example_name = None
+    if example == "nearest":
+        example_name, block = example_block(task, original)
+        prompt += block
     messages = [{"role": "user", "content": prompt}]
     passed = False
     for n in range(1, attempts + 1):
@@ -220,7 +233,7 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=Fals
         func = extract_func(reply)
         ev = resp.get("eval_count", 0)
         evd = resp.get("eval_duration", 1) / 1e9
-        rec = {"model": model, "backend": URL, "prompt_kind": prompt_kind, "prompt_chars": len(prompt), "task": task, "attempt": n, "fresh": fresh, "seconds": round(time.time() - t0, 1),
+        rec = {"model": model, "backend": URL, "prompt_kind": prompt_kind, "prompt_chars": len(prompt), "example": example_name, "task": task, "attempt": n, "fresh": fresh, "seconds": round(time.time() - t0, 1),
                "load_seconds": round(resp.get("load_duration", 0) / 1e9, 1),
                "prompt_tokens": resp.get("prompt_eval_count"),
                "tokens": ev, "tok_per_s": round(ev / evd, 2) if evd else None, "reply": reply}
@@ -255,13 +268,14 @@ def main():
     ap.add_argument("--tasks", default=",".join(TASKS))
     ap.add_argument("--url", default=URL, help="Ollama-shaped server, e.g. http://localhost:8000 for hailo-ollama")
     ap.add_argument("--prompt", choices=["full", "compact"], default="full")
+    ap.add_argument("--example", choices=["none", "nearest"], default="none")
     ap.add_argument("--timeout", type=int, default=900, help="seconds allowed per model call")
     ap.add_argument("--fresh", action="store_true", help="new conversation for every attempt, and run all of them")
     a = ap.parse_args()
     URL = a.url
     out = REPO / "testout"
     out.mkdir(exist_ok=True)
-    path = out / f"calibrate-{a.prompt}-{URL.rsplit(':', 1)[-1]}-{a.model.replace(':', '_').replace('/', '_')}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    path = out / f"calibrate-{a.prompt}{'-nearest' if a.example == 'nearest' else ''}-{URL.rsplit(':', 1)[-1]}-{a.model.replace(':', '_').replace('/', '_')}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     f = path.open("a")
 
     def log(rec):
@@ -270,9 +284,11 @@ def main():
         print(f"{rec.get('task')} attempt {rec.get('attempt')}: {rec.get('result', rec.get('error'))}"
               f" ({rec.get('seconds')}s, load {rec.get('load_seconds')}s, {rec.get('tokens')} tok, {rec.get('tok_per_s')} tok/s)", flush=True)
 
-    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log, a.prompt, a.fresh) for t in a.tasks.split(",")}
+    ok = {t: run_task(a.model, t, a.attempts, a.timeout, log, a.prompt, a.fresh, a.example) for t in a.tasks.split(",")}
     print(json.dumps({"model": a.model, "passed": ok, "log": str(path)}), flush=True)
     sys.exit(0 if all(ok.values()) else 1)
 
 
-main()
+
+if __name__ == "__main__":
+    main()

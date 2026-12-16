@@ -1,6 +1,6 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed test gate clean
+.PHONY: all seed test corpus gate clean
 
 all: seed
 
@@ -11,7 +11,12 @@ seed:
 # Go tests (harness, assembler helper, wazero probes), then the gate over every seed unit.
 test:
 	go test ./...
+	python3 -m unittest discover -s tools
 	tools/rlgate 999
+
+# The reference corpus, from the units once the gate passes: build/corpus.jsonl
+corpus:
+	python3 tools/corpus.py
 
 # One unit's gate: make gate N=30
 gate:
