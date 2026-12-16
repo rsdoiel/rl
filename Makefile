@@ -1,12 +1,16 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed test check-wasmtime corpus gate measure clean
+.PHONY: all seed compiler test check-wasmtime corpus gate measure clean
 
 all: seed
 
 # Assemble build/seed.wasm from seed/units/*.wat (needs wat2wasm: apt install wabt).
 seed:
 	tools/build-seed
+
+# The compiler's source with its macros expanded: build/compiler-expanded.rl
+compiler:
+	tools/build-compiler
 
 # Go tests (harness, assembler helper, wazero probes), then the gate over every seed unit.
 test:

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# build-compiler  write build/compiler-expanded.rl: the compiler's source, all
+# but 900-main.rl and then that file, with macro uses expanded by its own pass 1
+# (DR-0028). The seed expands a macro each time it runs, so compiling with the
+# source as written is several times slower. Needs wasmtime.
+# Prints "error: ..." and exits 1 when it cannot.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+wt="$(command -v wasmtime || true)"
+[ -n "$wt" ] || { [ -x "$HOME/.wasmtime/bin/wasmtime" ] && wt="$HOME/.wasmtime/bin/wasmtime"; }
+[ -n "$wt" ] || { echo "error: wasmtime is not installed"; exit 1; }
+tools/build-seed || exit 1
+files=()
+for f in compiler/*.rl; do
+    [ "$f" = compiler/900-main.rl ] || files+=("$f")
+done
+input=("${files[@]}")
+[ ! -f compiler/900-main.rl ] || input+=(compiler/900-main.rl)
+out=build/compiler-expanded.rl
+# the seed's write goes to standard error, and so does its error line
+if ! cat "${files[@]}" tools/expand-driver.rl "${input[@]}" |
+    "$wt" run build/seed.wasm 2>"$out.tmp"; then
+    printf 'error: could not expand the compiler: %s\n' "$(tail -c 200 "$out.tmp")"
+    rm -f "$out.tmp"
+    exit 1
+fi
+# a line for each definition; white space between forms changes nothing
+sed 's/)(define/)\n(define/g' "$out.tmp" > "$out"
+echo >> "$out"
+rm -f "$out.tmp"

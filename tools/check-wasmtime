@@ -10,7 +10,7 @@ if [ -z "$wt" ]; then
     echo "check-wasmtime: skipped, wasmtime is not installed"
     exit 0
 fi
-tools/build-seed || exit 1
+tools/build-compiler || exit 1
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
 n=0

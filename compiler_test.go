@@ -40,6 +40,52 @@ func compilerSource(t *testing.T) string {
 	return src.String()
 }
 
+// expandCompiler gives the compiler's source with its macro uses expanded, as
+// tools/build-compiler does (DR-0028). It is what compiles.
+func expandCompiler(t *testing.T, seed []byte) string {
+	t.Helper()
+	if expandedCompiler == "" {
+		expandedCompiler = buildExpanded(t, seed)
+	}
+	return expandedCompiler
+}
+
+// expandedCompiler keeps what buildExpanded gave, which takes several seconds.
+var expandedCompiler string
+
+// buildExpanded runs the compiler's pass 1 over its own source.
+func buildExpanded(t *testing.T, seed []byte) string {
+	t.Helper()
+	src := compilerSource(t)
+	driver, err := os.ReadFile("tools/expand-driver.rl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := runSeed(t, seed, src+string(driver)+src)
+	if err != nil {
+		t.Fatalf("%v (stderr ends %q)", err, got[max(0, len(got)-200):])
+	}
+	return got + "\n"
+}
+
+// The expanded compiler expands the compiler's source to the same text as the
+// compiler as written.
+func TestCompilerExpandedAgrees(t *testing.T) {
+	seed := seedModule(t)
+	expanded := expandCompiler(t, seed)
+	driver, err := os.ReadFile("tools/expand-driver.rl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := runSeed(t, seed, expanded+string(driver)+compilerSource(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got+"\n" != expanded {
+		t.Errorf("%d bytes, want %d", len(got)+1, len(expanded))
+	}
+}
+
 // runSeed runs program on the seed and returns standard error, the heap bytes
 // used and the error of the run.
 func runSeed(t *testing.T, seed []byte, program string) (string, uint64, error) {
@@ -102,10 +148,10 @@ func TestCompilerAnalyze(t *testing.T) {
 }
 
 // runPassCases runs driver, which reads and writes what the case file
-// describes, on the whole compiler.
+// describes, on the whole compiler with its macro uses expanded.
 func runPassCases(t *testing.T, path, driver string) {
 	seed := seedModule(t)
-	src := compilerSource(t)
+	src := expandCompiler(t, seed)
 	for _, c := range readPassCases(t, path) {
 		t.Run(c.name, func(t *testing.T) {
 			got, _, err := runSeed(t, seed,
@@ -129,13 +175,16 @@ func TestCompilerCost(t *testing.T) {
 	}
 	seed := seedModule(t)
 	src := compilerSource(t)
+	start := time.Now()
+	expanded := buildExpanded(t, seed)
+	t.Logf("%-8s %22v", "build", time.Since(start))
 	for _, stage := range []struct{ name, driver string }{
 		{"read", "(define c:result (c:read-all))"},
 		{"expand", "(define c:result (c:expand-program (c:read-all)))"},
 		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
 	} {
 		start := time.Now()
-		got, heap, err := runSeed(t, seed, src+stage.driver+"\n"+src)
+		got, heap, err := runSeed(t, seed, expanded+stage.driver+"\n"+src)
 		if err != nil {
 			t.Fatalf("%s: %v (stderr %q)", stage.name, err, got)
 		}
