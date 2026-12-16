@@ -596,3 +596,76 @@ call err_code => 11
 call err_value => fix(5)
 text eval_print "(symbol->bytevector (make-bytevector 2))" => trap
 call err_code => 11
+
+== read takes the next form of the input, unevaluated
+text eval_print "(read) (a b)" => "(a b)"
+text eval_print "(define x (read)) hello (list x)" => "(hello)"
+text eval_print "(read)" => "#<eof>"
+text eval_print "(eof-object? (read))" => "#t"
+text eval_print "(eof-object? (read)) 1" => "#f"
+call stack_depth => 0
+
+== write goes to standard error and gives nothing
+text eval_print "(write (quote (a 1)))" => ""
+stderr => "(a 1)"
+text eval_print "(write 1) (write 2) (+ 1 2)" => "3"
+stderr => "12"
+stdout => ""
+
+== write-bytevector goes to standard output
+text eval_print "(write-bytevector (make-bytevector 2 65))" => ""
+stdout => "AA"
+stderr => ""
+
+== _start evaluates standard input and prints nothing of its own
+stdin "(define (f x) (* x x)) (f 3)"
+call _start =>
+stdout => ""
+stderr => ""
+
+== _start with no input does nothing
+call _start =>
+stdout => ""
+
+== under _start, read takes what follows in the same input
+stdin "(write-bytevector (symbol->bytevector (read))) "
+stdin "hel"
+stdin "lo (write 9)"
+call _start =>
+stdout => "hello"
+stderr => "9"
+
+== a trap under _start leaves its error code for the host
+stdin "(write 1) (car 5) (write 2)"
+call _start => trap
+stderr => "1rl error 1: 5\n"
+call err_code => 1
+call err_value => fix(5)
+
+== under _start an error is one line on standard error: the code and the value
+stdin "nope"
+call _start => trap
+stderr => "rl error 5: nope\n"
+stdout => ""
+
+== the line shows the value as print does
+stdin "(length (cons 1 2))"
+call _start => trap
+stderr => "rl error 10: (1 . 2)\n"
+
+== an error with no value gives the code alone
+stdin ")"
+call _start => trap
+stderr => "rl error 13\n"
+
+== a value too big to print does not change the error
+stdin "(car (make-bytevector 8100))"
+call _start => trap
+stderr => "rl error 1: "
+call err_code => 1
+
+== eval_print leaves standard error alone, also after _start
+call _start =>
+text eval_print "(car 5)" => trap
+stderr => ""
+call err_code => 1

@@ -1,6 +1,6 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed test corpus gate clean
+.PHONY: all seed test check-wasmtime corpus gate clean
 
 all: seed
 
@@ -13,6 +13,11 @@ test:
 	go test ./...
 	python3 -m unittest discover -s tools
 	tools/rlgate 999
+	tools/check-wasmtime
+
+# The seed under a second WASI host, if wasmtime is installed.
+check-wasmtime:
+	tools/check-wasmtime
 
 # The reference corpus, from the units once the gate passes: build/corpus.jsonl
 corpus:

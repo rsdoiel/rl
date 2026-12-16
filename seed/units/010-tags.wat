@@ -42,14 +42,23 @@
 ;; Errors are traps. Before trapping, the seed records what went wrong so the
 ;; host can ask. See contract/CONTRACT.md "Errors" for the codes.
 
-;; fail(code, value): store both, then trap. Never returns.
+;; fail(code, value): store both, report them if _start asked for that, then
+;; trap. Never returns. An error met while reporting (the value may be too big
+;; to print) just traps, keeping the first one.
 (func $fail (param $code i32) (param $value i32)
+  (if (global.get $failing)
+    (then unreachable))
   (global.set $err_code (local.get $code))
   (global.set $err_value (local.get $value))
+  (if (global.get $report)
+    (then
+      (global.set $failing (i32.const 1))
+      (call_indirect (type $reporter) (i32.const 0))))
   unreachable)
 
 ;; err_clear(): no error
 (func $err_clear
+  (global.set $failing (i32.const 0))
   (global.set $err_code (i32.const 0))
   (global.set $err_value (i32.const 34)))
 

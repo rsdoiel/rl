@@ -39,6 +39,12 @@ and the offending value in two globals, and the host reads them with
 start, and `eval_print` also empties the evaluator stack, so a host can carry on
 after an error. Definitions made before the error stay.
 
+Under `_start` there is no host that can ask, so the seed also writes one line to
+standard error before it traps: `rl error CODE: VALUE`, or `rl error CODE` when
+there is no value. If the value is too big to print, the line stops after the
+colon; the code still stands. A failure that is not the seed's (such as Wasm call
+stack exhaustion) writes nothing.
+
 | code | meaning | value |
 |---|---|---|
 | 0 | no error from the seed (a host trap, such as Wasm call stack exhaustion, leaves 0) | unspecified |
@@ -62,6 +68,7 @@ after an error. Definitions made before the error stay.
 | 18 | value cannot be printed | the value |
 | 19 | no such primitive | the id, as a fixnum |
 | 20 | internal error: unknown stack frame | unspecified |
+| 21 | input or output failed | the errno as a fixnum, or unspecified |
 
 ## Heap objects
 
@@ -74,7 +81,7 @@ bytevector's bytes) follow the header at `address + 4`. The object's size is
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8) |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8, `#<eof>` at 0xE0, `rl error ` at 0x70; the iovec and byte count used by unit 093 are at 0x60 to 0x6B) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x7EFF` | output buffer, 15872 bytes (`OUTBUF` = 0x4100) |
 | `0x7F00 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
@@ -164,7 +171,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<macro>`, `#<primitive>`, `#<unspecified>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>`, `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
 | `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
@@ -316,6 +323,19 @@ Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
 | `list_append` | `(args) -> v` | `args` is the list of lists |
 | `apply_spread` | `(args) -> l` | `(a b (c d))` to `(a b c d)`; trap unless non-empty and ending in a proper list |
 
+Unit 093, input and output (implemented, `seed/tests/093-io.cases`; DR-0007). The module
+imports only `fd_read` and `fd_write` from `wasi_snapshot_preview1`.
+
+| function | signature | meaning |
+|---|---|---|
+| `read_datum` | `() -> v` | the next form of the input being read, or the end-of-file object |
+| `is_eof` | `(v) -> 0/1` | `v` is the end-of-file object |
+| `write_bytes` | `(bv) -> v` | the bytes to standard output (fd 1) |
+| `write_value` | `(v) -> v` | `v` as `print` shows it, to standard error (fd 2), with no newline |
+
+The program and its data share one input: `(read)` takes the form that follows the
+one being evaluated.
+
 Unit 095, primitives (implemented, `seed/tests/095-prims.cases`). It sits before the
 evaluator so that `apply` can call it and every unit gate builds on its own. A primitive
 value is `(id << 8) | 0x42`; the id is the position of the name in the table at 0x7F00:
@@ -345,6 +365,8 @@ The tier 2 set:
 | 22 | `bitwise-or` | 2 | 28 | `apply` | 2 or more |
 | | | | 29 | `bytevector?` | 1 |
 | | | | 30 | `symbol->bytevector` | 1 |
+| 31 | `read` | 0 | 33 | `write-bytevector` | 1 |
+| 32 | `eof-object?` | 1 | 34 | `write` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
@@ -389,10 +411,11 @@ plus the language-level cases in `120-main.cases`, which cover `define`, `set!` 
 `eval_call`, `eval_lambda`, ...) are internal. `apply` returns the next machine mode
 rather than a value. A call to anything that is not a primitive or a closure traps.
 
-Unit 120, entry (implemented, `seed/tests/120-main.cases`; it calls `eval_init` itself when no stack exists):
+Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `eval_init` itself when no stack exists):
 
 | function | signature | meaning |
 |---|---|---|
+| `_start` | `() -> ` | the WASI entry: `eval_init`, read all of standard input into the heap, then evaluate each form in turn; prints nothing of its own |
 | `eval_print` | `(len) -> outlen` | read every form in `len` bytes at INBUF, evaluate each in turn, print the last value into OUTBUF (nothing for `unspecified`); returns the byte count |
 
 `print` is extended: closures print as `#<closure>`, primitives as `#<primitive>`.

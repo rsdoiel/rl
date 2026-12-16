@@ -184,7 +184,7 @@ call call_prim 0 nil => trap
 call call_prim 10 $two => trap
 call call_prim 10 nil => trap
 call call_prim 28 $one => trap      # apply is the evaluator's job
-call call_prim 31 $one => trap
+call call_prim 35 $one => trap
 call call_prim -1 $one => trap
 call call_prim 0 fix(3) => trap
 
@@ -260,3 +260,26 @@ put 0x100 "symbol->bytevector"
 call intern 0x100 18 => $name
 call env_lookup $name nil => $bind
 call cdr $bind => 0x1E42
+
+== the input and output primitives are 31 to 34 and check their argument count
+call read_init 0 =>
+call call_prim 31 nil => 26
+call cons 26 nil => $e
+call call_prim 32 $e => true
+call cons nil nil => $n
+call call_prim 32 $n => false
+call make_bytevector fix(1) fix(66) => $b
+call cons $b nil => $argb
+call call_prim 33 $argb => 34
+stdout => "B"
+call call_prim 34 $n => 34
+stderr => "()"
+call call_prim 31 $n => trap
+call call_prim 32 nil => trap
+call call_prim 33 nil => trap
+call call_prim 34 nil => trap
+call bind_primitives =>
+put 0x100 "write-bytevector"
+call intern 0x100 16 => $name
+call env_lookup $name nil => $bind
+call cdr $bind => 0x2142

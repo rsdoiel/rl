@@ -22,6 +22,7 @@
 (data (i32.const 0xBC) "#<primitive>")
 (data (i32.const 0xC8) "#<unspecified>")
 (data (i32.const 0xD8) "#<macro>")
+(data (i32.const 0xE0) "#<eof>")
 
 ;; is_macro(v) -> 1 if v is a closure whose fourth cell word is 1, else 0
 (func $is_macro (export "is_macro") (param $v i32) (result i32)
@@ -112,7 +113,7 @@
   (call $out_byte (i32.const 41)))
 
 ;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<macro>,
-;; #<primitive> or #<unspecified>. Traps on anything else.
+;; #<primitive>, #<unspecified> or #<eof>. Traps on anything else.
 (func $print (export "print") (param $v i32)
   (if (call $is_fix (local.get $v))
     (then (call $print_int (call $unfix (local.get $v))) (return)))
@@ -130,6 +131,8 @@
     (then
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
         (then (call $print_bytevector (local.get $v)) (return)))))
+  (if (i32.eq (local.get $v) (i32.const 26))
+    (then (call $out_data (i32.const 0xE0) (i32.const 6)) (return)))
   (if (call $is_macro (local.get $v))
     (then (call $out_data (i32.const 0xD8) (i32.const 8)) (return)))
   (if (call $is_closure (local.get $v))

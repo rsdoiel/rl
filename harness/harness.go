@@ -11,6 +11,14 @@
 //	                               from the output buffer
 //	put ADDR "bytes"               write bytes into linear memory at ADDR
 //	get ADDR LEN => "bytes"        read LEN bytes at ADDR and compare
+//	stdin "bytes"                  add to standard input; each line is returned
+//	                               by its own read
+//	stdout => "bytes"              compare what was written to standard output
+//	                               since the last such line
+//	stderr => "bytes"              the same for standard error
+//
+// A module may import WASI (wasi_snapshot_preview1). _start is not run when the
+// case's instance is made; a case calls it.
 //
 // A call with nothing after => expects a function that returns no values.
 //
@@ -21,6 +29,7 @@ package harness
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -30,6 +39,7 @@ import (
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 /** ErrCases is wrapped by every error that says a case file is malformed.
@@ -92,7 +102,7 @@ type Result struct {
 
 type directive struct {
 	line int
-	kind string   // "call", "text", "put" or "get"
+	kind string   // "call", "text", "put", "get", "stdin", "stdout" or "stderr"
 	fn   string   //
 	args []string // call: argument tokens; text: one quoted string
 	want []string // result tokens
@@ -128,6 +138,9 @@ func Run(ctx context.Context, wasm []byte, src io.Reader, opts Options) (Result,
 	}
 	rt := wazero.NewRuntime(ctx)
 	defer rt.Close(ctx)
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+		return Result{}, fmt.Errorf("instantiate WASI: %w", err)
+	}
 	compiled, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
 		return Result{}, fmt.Errorf("compile module: %w", err)
@@ -144,7 +157,11 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 	fail := func(line int, format string, a ...any) {
 		res.Failures = append(res.Failures, Failure{Case: c.name, Line: line, Message: fmt.Sprintf(format, a...)})
 	}
-	mod, err := rt.InstantiateModule(ctx, compiled, wazero.NewModuleConfig().WithName(""))
+	var stdin chunks
+	var stdout, stderr bytes.Buffer
+	config := wazero.NewModuleConfig().WithName("").WithStartFunctions().
+		WithStdin(&stdin).WithStdout(&stdout).WithStderr(&stderr)
+	mod, err := rt.InstantiateModule(ctx, compiled, config)
 	if err != nil {
 		fail(c.line, "instantiate: %v", err)
 		return
@@ -152,6 +169,26 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 	defer mod.Close(ctx)
 	vars := map[string]uint32{}
 	for _, d := range c.ops {
+		switch d.kind {
+		case "stdin":
+			text, _ := unquote(d.args[0])
+			stdin = append(stdin, []byte(text))
+			res.Passed++
+			continue
+		case "stdout", "stderr":
+			out := &stdout
+			if d.kind == "stderr" {
+				out = &stderr
+			}
+			want, _ := unquote(d.want[0])
+			if got := out.String(); got != want {
+				fail(d.line, "%s: want %q, got %q", d.kind, want, got)
+			} else {
+				res.Passed++
+			}
+			out.Reset()
+			continue
+		}
 		if d.kind == "put" || d.kind == "get" {
 			memoryDirective(mod, d, opts, vars, fail, res)
 			continue
@@ -239,6 +276,22 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 			res.Passed++
 		}
 	}
+}
+
+// chunks is standard input in pieces: a Read returns bytes from one piece only,
+// so a module sees the short reads it must cope with.
+type chunks [][]byte
+
+func (c *chunks) Read(p []byte) (int, error) {
+	if len(*c) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, (*c)[0])
+	(*c)[0] = (*c)[0][n:]
+	if len((*c)[0]) == 0 {
+		*c = (*c)[1:]
+	}
+	return n, nil
 }
 
 func memoryDirective(mod api.Module, d directive, opts Options, vars map[string]uint32, fail func(int, string, ...any), res *Result) {
@@ -358,6 +411,28 @@ func parse(src io.Reader) ([]testCase, error) {
 		}
 		if len(cases) == 0 {
 			return nil, bad("directive before the first == line")
+		}
+		if toks[0] == "stdin" {
+			if len(toks) != 2 {
+				return nil, bad(`stdin wants: stdin "bytes"`)
+			}
+			if _, ok := unquote(toks[1]); !ok {
+				return nil, bad("stdin bytes must be a double-quoted string")
+			}
+			c := &cases[len(cases)-1]
+			c.ops = append(c.ops, directive{line: ln, kind: "stdin", args: toks[1:]})
+			continue
+		}
+		if toks[0] == "stdout" || toks[0] == "stderr" {
+			if len(toks) != 3 || toks[1] != "=>" {
+				return nil, bad(`%s wants: %s => "bytes"`, toks[0], toks[0])
+			}
+			if _, ok := unquote(toks[2]); !ok {
+				return nil, bad("%s bytes must be a double-quoted string", toks[0])
+			}
+			c := &cases[len(cases)-1]
+			c.ops = append(c.ops, directive{line: ln, kind: toks[0], want: toks[2:]})
+			continue
 		}
 		if toks[0] == "put" {
 			if len(toks) != 3 {

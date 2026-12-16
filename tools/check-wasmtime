@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# check-wasmtime  run the built seed under wasmtime, a WASI host that shares no
+# code with the Go harness. Skips, with a message, when wasmtime is not found.
+# Prints "error: ..." and exits 1 on the first difference.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+wt="$(command -v wasmtime || true)"
+[ -n "$wt" ] || { [ -x "$HOME/.wasmtime/bin/wasmtime" ] && wt="$HOME/.wasmtime/bin/wasmtime"; }
+if [ -z "$wt" ]; then
+    echo "check-wasmtime: skipped, wasmtime is not installed"
+    exit 0
+fi
+tools/build-seed || exit 1
+err="$(mktemp)"
+trap 'rm -f "$err"' EXIT
+n=0
+
+# check NAME PROGRAM STDOUT FIRST_STDERR_LINE ok|trap
+check() {
+    local out status line ended=ok
+    out="$(printf '%s' "$2" | "$wt" run build/seed.wasm 2>"$err")"
+    status=$?
+    [ "$status" -eq 0 ] || ended=trap
+    line="$(head -n 1 "$err")"
+    if [ "$out" != "$3" ] || [ "$line" != "$4" ] || [ "$ended" != "$5" ]; then
+        printf 'error: %s: stdout %q, stderr %q, exit %d\n' "$1" "$out" "$line" "$status"
+        exit 1
+    fi
+    n=$((n + 1))
+}
+
+check "read and write" '(write-bytevector (symbol->bytevector (read))) hello (write 42)' hello 42 ok
+check "an error line" 'nope' '' 'rl error 5: nope' trap
+check "a long tail loop" '(define (loop n) (if (= n 0) (write 99) (loop (- n 1)))) (loop 1000000)' '' 99 ok
+echo "check-wasmtime: $n passed"

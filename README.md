@@ -13,7 +13,7 @@ reads an s-expression (integers, symbols, lists, comments) and prints it back:
     (define (f x) (+ x 1))  ->  (define (f x) (+ x 1))
 
 The seed is WebAssembly text (`seed/units/NNN-name.wat`), assembled with `wat2wasm`
-from wabt. It imports nothing and does not depend on Go: the same `build/seed.wasm`
+from wabt. It imports only WASI's `fd_read` and `fd_write` and does not depend on Go: the same `build/seed.wasm`
 passes its checks under wazero and under wabt's own interpreter. `contract/CONTRACT.md`
 is the one place that fixes value tags, memory layout and every function signature.
 
@@ -33,7 +33,7 @@ is the one place that fixes value tags, memory layout and every function signatu
 
 Needs Go, and `wat2wasm` (`apt install wabt`).
 
-    make test          # Go tests, then the gate over every unit
+    make test          # Go tests, the gate over every unit, and wasmtime if installed
     make gate N=30     # the gate for one unit (and the ones below it)
 
 A case file looks like this (the grammar is in `harness/harness.go`):

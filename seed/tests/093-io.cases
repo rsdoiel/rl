@@ -1,0 +1,38 @@
+# Unit 093: input and output. read_datum takes the next form from the reader;
+# write_bytes goes to standard output and write_value to standard error.
+
+== read_datum gives each form and then the end-of-file object
+put 0x100 "7 8"
+call read_init 3 =>
+call read_datum => fix(7)
+call read_datum => fix(8)
+call read_datum => 26
+call read_datum => 26
+call is_eof 26 => 1
+call is_eof nil => 0
+
+== write_bytes sends a bytevector's bytes to standard output
+call make_bytevector fix(3) fix(65) => $b
+call write_bytes $b => 34
+stdout => "AAA"
+stderr => ""
+call make_bytevector fix(0) fix(0) => $none
+call write_bytes $none => 34
+stdout => ""
+
+== write_bytes passes any byte through
+call make_bytevector fix(2) fix(0) => $b
+call bytevector_set $b fix(1) fix(255) => 34
+call write_bytes $b => 34
+stdout => "\x00\xff"
+
+== write_bytes traps unless given a bytevector
+call write_bytes fix(5) => trap
+call err_code => 11
+call err_value => fix(5)
+
+== write_value prints to standard error
+call write_value fix(-5) => 34
+call write_value true => 34
+stderr => "-5#t"
+stdout => ""

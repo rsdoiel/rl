@@ -11,6 +11,7 @@
     (then (call $eval_init)))
   ;; a trap in an earlier call leaves its frames behind; drop them
   (global.set $sp (global.get $stack_base))
+  (global.set $report (i32.const 0))
   (call $err_clear)
   (call $read_init (local.get $len))
   (call $out_reset)
@@ -24,3 +25,19 @@
   (if (i32.ne (local.get $r) (i32.const 34))
     (then (call $print (local.get $r))))
   (call $out_len))
+
+;; _start(): the WASI entry. Evaluate the forms on standard input in turn and
+;; print nothing: output is what the program writes. A form that calls read
+;; takes the form after it from the same input.
+(func $start (export "_start")
+  (local $v i32)
+  (call $eval_init)
+  (call $err_clear)
+  (global.set $report (i32.const 1))
+  (call $slurp_stdin)
+  (block $done
+    (loop $next
+      (local.set $v (call $read))
+      (br_if $done (call $is_eof (local.get $v)))
+      (drop (call $eval (local.get $v)))
+      (br $next))))

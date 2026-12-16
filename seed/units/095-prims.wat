@@ -12,7 +12,8 @@
 ;;   17 make-bytevector   18 bytevector-length   19 bytevector-u8-ref
 ;;   20 bytevector-u8-set!   21 bitwise-and   22 bitwise-or   23 bitwise-xor
 ;;   24 arithmetic-shift   25 list   26 length   27 append   28 apply
-;;   29 bytevector?   30 symbol->bytevector
+;;   29 bytevector?   30 symbol->bytevector   31 read   32 eof-object?
+;;   33 write-bytevector   34 write
 ;;
 ;; call_prim2 gives each of those its own argument count. apply is not here: it
 ;; calls a procedure, so unit 100 handles it.
@@ -26,7 +27,7 @@
 (data (i32.const 0x7F00)
   "+\00-\00*\00quotient\00remainder\00=\00<\00>\00cons\00eq?\00car\00cdr\00null?\00pair?\00number?\00symbol?\00not\00"
   "make-bytevector\00bytevector-length\00bytevector-u8-ref\00bytevector-u8-set!\00"
-  "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00bytevector?\00symbol->bytevector\00\00")
+  "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00bytevector?\00symbol->bytevector\00read\00eof-object?\00write-bytevector\00write\00\00")
 
 ;; prim_value(id) -> the primitive value with that id
 (func $prim_value (export "prim_value") (param $id i32) (result i32)
@@ -161,6 +162,18 @@
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
       (return (call $symbol_bytes (call $car (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 31))
+    (then
+      (call $check_len (local.get $args) (i32.const 0) (i32.const 0))
+      (return (call $read_datum))))
+  (if (i32.le_u (i32.sub (local.get $id) (i32.const 32)) (i32.const 2))  ;; 32 to 34: one value
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (if (i32.eq (local.get $id) (i32.const 32))
+        (then (return (call $make_bool (call $is_eof (call $car (local.get $args)))))))
+      (if (i32.eq (local.get $id) (i32.const 33))
+        (then (return (call $write_bytes (call $car (local.get $args))))))
+      (return (call $write_value (call $car (local.get $args))))))
   (call $fail (i32.const 19) (call $fix (local.get $id))) unreachable)
 
 ;; call_prim(id, args) -> the primitive's result. args is the list of already
