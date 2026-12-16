@@ -526,7 +526,9 @@ goes through the global cell.
 **The stack.** Compiled code pushes each live value and pops the same number
 before it returns; it keeps the working copy in a Wasm local. There is no frame
 marker. A local that is `set!`, captured or not, is held in a box (a pair), so
-the stack copy never goes stale. A tail call pops the new arguments into locals,
+the stack copy never goes stale. `self` is a live value: a procedure that reads
+a capture after it may have allocated or called keeps `self` on the stack, since
+a tail caller has dropped its frame. A tail call pops the new arguments into locals,
 drops the frame and pushes them again.
 
 **Constants.** Each symbol and quoted list is built once, at start-up, and kept

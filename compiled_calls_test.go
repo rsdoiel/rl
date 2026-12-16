@@ -30,20 +30,31 @@ func runtimeModule(t *testing.T) []byte {
 	return bin
 }
 
+// callsModule assembles testdata/calls.wat.
+func callsModule(t *testing.T) []byte {
+	t.Helper()
+	src, err := os.ReadFile("testdata/calls.wat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, err := wat.Assemble(string(src), "--enable-tail-call")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bin
+}
+
+// quotedLists is the number of quoted lists in testdata/calls.wat. Each stays
+// on the stack for good (DR-0017).
+const quotedLists = 2
+
 // runCalls loads the runtime as "rl", runs testdata/calls.wat against it with
 // program on standard input, and returns what went to standard error, the
 // evaluator stack depth afterwards and the error of the run.
 func runCalls(t *testing.T, program string) (string, uint64, error) {
 	t.Helper()
 	seed := runtimeModule(t) // skips without wat2wasm
-	src, err := os.ReadFile("testdata/calls.wat")
-	if err != nil {
-		t.Fatal(err)
-	}
-	calls, err := wat.Assemble(string(src), "--enable-tail-call")
-	if err != nil {
-		t.Fatal(err)
-	}
+	calls := callsModule(t)
 	ctx := context.Background()
 	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
 		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
@@ -85,6 +96,12 @@ func TestCompiledCalls(t *testing.T) {
 		{"tail call to a closure", "(write (tail1 (lambda (a) a) 6))", "6"},
 		{"the caller keeps its variables", "(write ((lambda (a) (list (add1 a) a)) 3))", "(4 3)"},
 		{"printed", "(write add1)", "#<closure>"},
+		{"a quoted constant", "(write (konst))", "(1 2 3)"},
+		{"the same constant each time", "(write (eq? (konst) (konst)))", "#t"},
+		{"a global defined later", "(define later 5) (write (peek))", "5"},
+		{"set! on a global", "(define counter 1) (bump) (bump) (write counter)", "3"},
+		{"a boxed variable", "(define c (make-counter)) (c) (write (list (c) (c)))", "(2 3)"},
+		{"a macro the module installed", "(write (seven))", "7"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			got, depth, err := runCalls(t, c.program)
@@ -94,16 +111,26 @@ func TestCompiledCalls(t *testing.T) {
 			if got != c.want {
 				t.Errorf("stderr %q, want %q", got, c.want)
 			}
-			if depth != 0 {
-				t.Errorf("%d words left on the stack", depth)
+			if depth != quotedLists {
+				t.Errorf("%d words on the stack, want %d", depth, quotedLists)
 			}
 		})
 	}
 }
 
-func TestCompiledCallingANonProcedure(t *testing.T) {
-	got, _, err := runCalls(t, "(call1 5 1)")
-	if err == nil || got != "rl error 6: 5\n" {
-		t.Fatalf("stderr %q, err %v", got, err)
+func TestCompiledErrors(t *testing.T) {
+	for _, c := range []struct{ name, program, want string }{
+		{"calling a non-procedure", "(call1 5 1)", "rl error 6: 5\n"},
+		{"reading an unbound global", "(peek)", "rl error 5: later\n"},
+		{"set! of an unbound global", "(bump)", "rl error 5: counter\n"},
+		{"too few arguments", "(add1)", "rl error 7: ()\n"},
+		{"too many arguments", "(add1 1 2)", "rl error 7: (1 2)\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, _, err := runCalls(t, c.program)
+			if err == nil || got != c.want {
+				t.Errorf("stderr %q, err %v, want %q", got, err, c.want)
+			}
+		})
 	}
 }
