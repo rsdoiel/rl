@@ -13,7 +13,7 @@
 - [x] calibrate.py: splice the given header onto the model's body (6 of 37 replies dropped `(result i32)`)
 - [x] calibrate-queue: match model names with or without `:latest`
 - [x] Rerun the four tasks on qwen2.5-coder:3b, qwen-coder-3b-wat, granite4:latest, granite4-wat with the splice and compare with the round before
-- [ ] Sampling: 5 to 10 attempts on is_digit and is_delim, each in a fresh conversation and a different seed (seed = attempt number makes reruns identical; fed-back retries also overflow hailo's ~3,000-character prompt limit)
+- [x] Sampling: 5 to 10 attempts on is_digit and is_delim, each in a fresh conversation and a different seed (seed = attempt number makes reruns identical; fed-back retries also overflow hailo's ~3,000-character prompt limit) Done 2026-12-15: 1 pass in 120 on the HAT (agents/projects/rl/notes/hailo-sampling-20261215.md).
 - [x] (hailo/compact mode done in calibrate.py --prompt compact) Shorter prompt: header plus only the contract lines the function needs
 - [ ] A hosted model on the same four tasks as a ceiling
 - [ ] A forgiving intermediate form (Lisp-like pseudo-code translated to WAT by a script)

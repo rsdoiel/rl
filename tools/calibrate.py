@@ -12,7 +12,7 @@ for another attempt. With --fresh nothing is sent back: every attempt is a new
 conversation with its own seed and all of them run, which gives a pass rate. One JSON line per attempt goes to testout/calibrate-*.jsonl.
 Talks to Ollama at $OLLAMA_URL (default http://localhost:11434) with the standard library only.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -178,6 +178,24 @@ def build_compact_prompt(task, unit_text):
     return out
 
 
+# A passing gate takes about a second; a generated loop that never ends takes forever.
+GATE_TIMEOUT = 60
+
+
+def run_gate(gate_n, work):
+    """(exit code, output) of tools/rlgate; exit None on timeout. The gate runs in its own
+    process group so that a looping harness is killed with it and not left spinning."""
+    p = subprocess.Popen(["tools/rlgate", str(gate_n)], cwd=work, text=True, start_new_session=True,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        out, _ = p.communicate(timeout=GATE_TIMEOUT)
+        return p.returncode, out.strip()
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        return None, f"error: the gate did not finish in {GATE_TIMEOUT}s (probably an endless loop)"
+
+
 def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=False):
     unit, gate_n = TASKS[task]
     scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
@@ -213,11 +231,10 @@ def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=Fals
             spliced = splice_header(func, hdr)
             rec["spliced"] = spliced != func
             upath.write_text(original[:c] + original[e:] + "\n" + spliced + "\n")
-            g = subprocess.run(["tools/rlgate", str(gate_n)], cwd=work, capture_output=True, text=True, timeout=600)
-            out = (g.stdout + g.stderr).strip()
-            rec["gate_exit"] = g.returncode
+            code, out = run_gate(gate_n, work)
+            rec["gate_exit"] = code
             rec["gate_tail"] = "\n".join(out.splitlines()[-12:])
-            rec["result"] = "pass" if g.returncode == 0 else "fail"
+            rec["result"] = "pass" if code == 0 else "timeout" if code is None else "fail"
             feedback = "The gate failed:\n\n" + rec["gate_tail"] + "\n\nFix the function. Reply with one complete (func ...) in a ```wat block."
         log(rec)
         passed = passed or rec["result"] == "pass"
