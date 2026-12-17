@@ -38,9 +38,8 @@
     (c:sized (c:bytes-of bv 0))))
 
 (define (c:bytes-of bv i)
-  (if (= i (bytevector-length bv))
-      (quote ())
-      (cons (bytevector-u8-ref bv i) (c:bytes-of bv (+ i 1)))))
+  (c:map (lambda (j) (bytevector-u8-ref bv j))
+         (c:range i (- (bytevector-length bv) i))))
 
 ; The imports (DR-0019, DR-0025), in order: (name parameters results)
 
@@ -84,28 +83,26 @@
 (define c:types (c:add-types c:imports (quote ((2 1)))))
 
 (define (c:i32s n)
-  (if (= n 0)
-      (quote ())
-      (cons 127 (c:i32s (- n 1)))))
+  (c:map (lambda (i) 127) (c:range 0 n)))
 
 (define (c:type-entries types)
-  (if (null? types)
-      (quote ())
-      (let ((params (car (car types)))
-            (results (car (cdr (car types)))))
+  (c:append-map
+    (lambda (type)
+      (let ((params (car type))
+            (results (car (cdr type))))
         (append (list 96)
                 (c:vector params (c:i32s params))
-                (c:vector results (c:i32s results))
-                (c:type-entries (cdr types))))))
+                (c:vector results (c:i32s results)))))
+    types))
 
 (define (c:import-entries imports)
-  (if (null? imports)
-      (quote ())
+  (c:append-map
+    (lambda (import)
       (append (c:name (quote rl))
-              (c:name (car (car imports)))
+              (c:name (car import))
               (list 0)
-              (c:uleb (c:type-index (cdr (car imports)) c:types 0))
-              (c:import-entries (cdr imports)))))
+              (c:uleb (c:type-index (cdr import) c:types 0))))
+    imports))
 
 ; memory of 2 pages, table of 8192 funcref, and the global code_base
 (define (c:import-section)
@@ -157,10 +154,7 @@
                 (cons 5 (c:instructions other)))
             (list 11))))
 
-(define (c:instructions code)
-  (if (null? code)
-      (quote ())
-      (append (c:instruction (car code)) (c:instructions (cdr code)))))
+(define (c:instructions code) (c:append-map c:instruction code))
 
 ; A function, (nlocals instruction ...): its size, its locals as one run of
 ; i32, the instructions and end.
@@ -173,34 +167,22 @@
               (c:instructions (cdr func))
               (list 11)))))
 
-(define (c:code-entries funcs)
-  (if (null? funcs)
-      (quote ())
-      (append (c:code-entry (car funcs)) (c:code-entries (cdr funcs)))))
+(define (c:code-entries funcs) (c:append-map c:code-entry funcs))
 
 ; Sections
 
 ; n functions of type 0, then _start
 (define (c:function-types n start-type)
-  (if (= n 0)
-      (list start-type)
-      (cons 0 (c:function-types (- n 1) start-type))))
+  (c:revappend (c:map (lambda (i) 0) (c:range 0 n)) (list start-type)))
 
 (define (c:global-entries n)
-  (if (= n 0)
-      (quote ())
-      (append (list 127 1 65 0 11) (c:global-entries (- n 1)))))
+  (c:append-map (lambda (i) (list 127 1 65 0 11)) (c:range 0 n)))
 
-(define (c:indices from n)
-  (if (= n 0)
-      (quote ())
-      (append (c:uleb from) (c:indices (+ from 1) (- n 1)))))
+(define (c:indices from n) (c:append-map c:uleb (c:range from n)))
 
 (define (c:name-bytes names)
-  (if (null? names)
-      (quote ())
-      (append (c:bytes-of (symbol->bytevector (car names)) 0)
-              (c:name-bytes (cdr names)))))
+  (c:append-map (lambda (name) (c:bytes-of (symbol->bytevector name) 0))
+                names))
 
 (define (c:encode module)
   (let ((nglobals (car (cdr module)))

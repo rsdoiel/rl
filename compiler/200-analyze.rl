@@ -71,20 +71,18 @@
 
 ; Names in a form that pass 1 has expanded
 
-(define (c:param-names params)
-  (c:cond ((null? params) (quote ()))
-          ((pair? params) (cons (car params) (c:param-names (cdr params))))
-          (else (list params))))
+(define (c:param-names params) (c:names-loop params (quote ())))
+
+(define (c:names-loop params done)
+  (c:cond ((null? params) (c:reverse done))
+          ((pair? params) (c:names-loop (cdr params) (cons (car params) done)))
+          (else (c:reverse (cons params done)))))
 
 (define (c:binding-names bindings)
-  (if (null? bindings)
-      (quote ())
-      (cons (car (car bindings)) (c:binding-names (cdr bindings)))))
+  (c:map (lambda (b) (car b)) bindings))
 
 (define (c:binding-values bindings)
-  (if (null? bindings)
-      (quote ())
-      (cons (car (cdr (car bindings))) (c:binding-values (cdr bindings)))))
+  (c:map (lambda (b) (car (cdr b))) bindings))
 
 ; found, followed by the names form uses that are not in bound
 (define (c:free form bound found)
@@ -156,10 +154,7 @@
     (list name (list (quote local) n) boxed)))
 
 (define (c:bind-all names body)
-  (if (null? names)
-      (quote ())
-      (let ((first (c:bind (car names) body)))
-        (cons first (c:bind-all (cdr names) body)))))
+  (c:map (lambda (name) (c:bind name body)) names))
 
 ; later entries go in front, so the last of a repeated name wins
 (define (c:extend entries env)
@@ -195,10 +190,7 @@
     (else (c:application form head env))))
 
 (define (c:analyze-list forms env)
-  (if (null? forms)
-      (quote ())
-      (let ((first (c:analyze (car forms) env)))
-        (cons first (c:analyze-list (cdr forms) env)))))
+  (c:map (lambda (form) (c:analyze form env)) forms))
 
 (define (c:analyze-if parts env)
   (let ((nodes (c:analyze-list parts env)))
@@ -226,11 +218,13 @@
             (c:let-pairs entries values)
             (c:body body (c:extend entries env))))))
 
-(define (c:let-pairs entries values)
+(define (c:let-pairs entries values) (c:pair-loop entries values (quote ())))
+
+(define (c:pair-loop entries values done)
   (if (null? entries)
-      (quote ())
-      (cons (list (car (cdr (c:entry-ref (car entries)))) (car values))
-            (c:let-pairs (cdr entries) (cdr values)))))
+      (c:reverse done)
+      (let ((pair (list (car (cdr (c:entry-ref (car entries)))) (car values))))
+        (c:pair-loop (cdr entries) (cdr values) (cons pair done)))))
 
 (define (c:application form head env)
   (if (c:direct? head (length (cdr form)) env)
@@ -253,30 +247,32 @@
 ; Procedures
 
 ; the entries of env that names refer to, in that order
-(define (c:captured names env)
+(define (c:captured names env) (c:captured-loop names env (quote ())))
+
+(define (c:captured-loop names env done)
   (if (null? names)
-      (quote ())
+      (c:reverse done)
       (let ((entry (c:assq (car names) env)))
-        (if entry
-            (cons entry (c:captured (cdr names) env))
-            (c:captured (cdr names) env)))))
+        (c:captured-loop (cdr names) env
+                         (if entry (cons entry done) done)))))
 
 ; the same variables as seen from inside: (free i)
-(define (c:inside entries i)
-  (if (null? entries)
-      (quote ())
-      (cons (list (car (car entries))
-                  (list (quote free) i)
-                  (c:entry-boxed (car entries)))
-            (c:inside (cdr entries) (+ i 1)))))
+(define (c:inside entries i) (c:inside-loop entries i (quote ())))
 
-(define (c:refs entries)
+(define (c:inside-loop entries i done)
   (if (null? entries)
-      (quote ())
-      (cons (c:entry-ref (car entries)) (c:refs (cdr entries)))))
+      (c:reverse done)
+      (let ((entry (list (car (car entries))
+                         (list (quote free) i)
+                         (c:entry-boxed (car entries)))))
+        (c:inside-loop (cdr entries) (+ i 1) (cons entry done)))))
 
-(define (c:required params)
-  (if (pair? params) (+ 1 (c:required (cdr params))) 0))
+(define (c:refs entries) (c:map c:entry-ref entries))
+
+(define (c:required params) (c:count-params params 0))
+
+(define (c:count-params params n)
+  (if (pair? params) (c:count-params (cdr params) (+ n 1)) n))
 
 (define (c:rest? params)
   (c:cond ((pair? params) (c:rest? (cdr params)))
@@ -302,10 +298,8 @@
     (set! c:boxed boxed)
     (cons (quote closure) (cons number (c:refs captured)))))
 
-(define (c:proc-list i)
-  (if (= i c:nprocs)
-      (quote ())
-      (cons (cdr (c:assq i c:procs)) (c:proc-list (+ i 1)))))
+(define (c:proc-list)
+  (c:map (lambda (i) (cdr (c:assq i c:procs))) (c:range 0 c:nprocs)))
 
 ; The top level
 
@@ -321,16 +315,12 @@
      (list (quote prim) (quote eval) (c:literal form form)))
     (else (c:analyze form (quote ())))))
 
-(define (c:analyze-tops forms)
-  (if (null? forms)
-      (quote ())
-      (let ((first (c:analyze-top (car forms))))
-        (cons first (c:analyze-tops (cdr forms))))))
+(define (c:analyze-tops forms) (c:map c:analyze-top forms))
 
 (define (c:analyze-program forms)
   (let ((nodes (c:analyze-tops forms)))
     (list (quote program)
           c:globals
           c:constants
-          (c:proc-list 0)
+          (c:proc-list)
           (cons c:nlocals (cons c:boxed nodes)))))

@@ -159,16 +159,22 @@ func TestCompilerGenerate(t *testing.T) {
 		"(write (c:generate (c:analyze-program (c:expand-program (c:read-all)))))")
 }
 
-// encodeDriver compiles what follows it and writes the module.
-const encodeDriver = `
-(c:emit (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all))))))
-`
+// encodeDriver is the compiler's entry, which compiles what follows it and
+// writes the module.
+func encodeDriver(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("compiler/" + mainFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
 
 // checkEncoded compiles source with all four passes and compares the module
 // byte for byte with want, which wat2wasm made from pass 3's result.
 func checkEncoded(t *testing.T, seed []byte, compiler, source string, want []byte) {
 	t.Helper()
-	got, stderr, _, err := runSeedBytes(t, seed, compiler+encodeDriver+source+"\n")
+	got, stderr, _, err := runSeedBytes(t, seed, compiler+encodeDriver(t)+source+"\n")
 	if err != nil {
 		t.Fatalf("encoding: %v (stderr ends %q)", err, stderr[max(0, len(stderr)-300):])
 	}
@@ -244,7 +250,7 @@ func TestCompilerCost(t *testing.T) {
 		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
 		{"generate", "(define c:result (c:generate (c:analyze-program (c:expand-program (c:read-all)))))"},
 		{"encode", "(define c:result (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all))))))"},
-		{"emit", encodeDriver},
+		{"emit", encodeDriver(t)},
 	} {
 		start := time.Now()
 		got, heap, err := runSeed(t, seed, expanded+stage.driver+"\n"+src)

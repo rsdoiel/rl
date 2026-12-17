@@ -30,9 +30,7 @@
 (define c:pop-one (quote ((call pop) (drop))))
 
 (define (c:pops n)
-  (if (= n 0)
-      (quote ())
-      (append c:pop-one (c:pops (- n 1)))))
+  (c:append-map (lambda (i) c:pop-one) (c:range 0 n)))
 
 ; in tail position the frame goes, and the value is left to be returned
 (define (c:finish code tail)
@@ -64,10 +62,12 @@
       at
       (c:name-offset s (cdr names) (+ at (c:name-length (car names))))))
 
-(define (c:names-size names)
+(define (c:names-size names) (c:size-loop names 0))
+
+(define (c:size-loop names size)
   (if (null? names)
-      0
-      (+ (c:name-length (car names)) (c:names-size (cdr names)))))
+      size
+      (c:size-loop (cdr names) (+ size (c:name-length (car names))))))
 
 (define (c:intern s)
   (append (c:const (c:name-offset s c:names 256))
@@ -142,11 +142,16 @@
         (append test (c:const 10) (c:op (quote i32.ne))
                 (list (list (quote if) (quote (result i32)) then else-code)))))))
 
-(define (c:gen-seq nodes tail)
+(define (c:gen-seq nodes tail) (c:seq-loop nodes tail (quote ())))
+
+(define (c:seq-loop nodes tail done)
   (if (null? (cdr nodes))
-      (c:gen (car nodes) tail)
-      (let ((first (c:gen (car nodes) #f)))
-        (append first (c:op (quote drop)) (c:gen-seq (cdr nodes) tail)))))
+      (let ((last (c:gen (car nodes) tail)))
+        (c:reverse (c:revappend last done)))
+      (let ((code (c:gen (car nodes) #f)))
+        (c:seq-loop (cdr nodes) tail
+                    (c:revappend (c:op (quote drop))
+                                 (c:revappend code done))))))
 
 ; keep the value in Wasm local w
 (define (c:keep w)
@@ -157,19 +162,19 @@
 (define (c:box w)
   (append (c:const 2) (c:get w) (c:call (quote cons)) (c:set w) (c:keep w)))
 
-(define (c:gen-bindings pairs)
-  (if (null? pairs)
-      (quote ())
-      (let ((n (car (car pairs))))
-        (let ((w (+ c:base n))
-              (value (c:gen (car (cdr (car pairs))) #f)))
-          (let ((code (append value (c:set w)
-                              (if (c:memq n c:boxed)
-                                  (append (c:const 2) (c:get w)
-                                          (c:call (quote cons)) (c:set w))
-                                  (quote ())))))
-            (let ((kept (c:keep w)))
-              (append code kept (c:gen-bindings (cdr pairs)))))))))
+(define (c:gen-bindings pairs) (c:append-map c:gen-binding pairs))
+
+(define (c:gen-binding pair)
+  (let ((n (car pair)))
+    (let ((w (+ c:base n))
+          (value (c:gen (car (cdr pair)) #f)))
+      (let ((code (append value (c:set w)
+                          (if (c:memq n c:boxed)
+                              (append (c:const 2) (c:get w)
+                                      (c:call (quote cons)) (c:set w))
+                              (quote ())))))
+        (let ((kept (c:keep w)))
+          (append code kept))))))
 
 (define (c:gen-let pairs body tail)
   (let ((before c:depth))
@@ -189,35 +194,46 @@
     (if (null? refs)
         make
         (let ((f (c:temp)))
-          (append make (c:set f) (c:gen-captures f refs 0) (c:get f))))))
+          (append make (c:set f) (c:gen-captures f refs) (c:get f))))))
 
-(define (c:gen-captures f refs i)
-  (if (null? refs)
-      (quote ())
-      (let ((ref (c:gen (car refs) #f)))
-        (append (c:get f) (c:const i) ref (c:call (quote compiled_set))
-                (c:gen-captures f (cdr refs) (+ i 1))))))
+(define (c:gen-captures f refs)
+  (c:append-map
+    (lambda (i-ref)
+      (let ((ref (c:gen (cdr i-ref) #f)))
+        (append (c:get f) (c:const (car i-ref)) ref
+                (c:call (quote compiled_set)))))
+    (c:numbered refs)))
+
+; ((0 . x) (1 . y) ...) for (x y ...)
+(define (c:numbered l) (c:number-loop l 0 (quote ())))
+
+(define (c:number-loop l i done)
+  (if (null? l)
+      (c:reverse done)
+      (c:number-loop (cdr l) (+ i 1) (cons (cons i (car l)) done))))
 
 ; The operands of a primitive: (before gets pushed). before evaluates those
 ; that are not trivial into locals and pushes them; gets puts all on the Wasm
 ; stack; pushed is how many to pop afterwards.
 (define (c:operands nodes)
+  (c:operand-loop nodes (quote ()) (quote ()) 0))
+
+(define (c:operand-loop nodes before gets pushed)
   (if (null? nodes)
-      (list (quote ()) (quote ()) 0)
+      (list (c:reverse before) (c:reverse gets) pushed)
       (let ((node (car nodes)))
         (if (c:trivial? node)
             (let ((value (c:gen node #f)))
-              (let ((rest (c:operands (cdr nodes))))
-                (list (car rest)
-                      (append value (car (cdr rest)))
-                      (car (cdr (cdr rest))))))
+              (c:operand-loop (cdr nodes) before (c:revappend value gets)
+                              pushed))
             (let ((value (c:gen node #f))
                   (t (c:temp)))
               (let ((kept (c:keep t)))
-                (let ((rest (c:operands (cdr nodes))))
-                  (list (append value (c:set t) kept (car rest))
-                        (append (c:get t) (car (cdr rest)))
-                        (+ 1 (car (cdr (cdr rest))))))))))))
+                (c:operand-loop (cdr nodes)
+                                (c:revappend (append value (c:set t) kept)
+                                             before)
+                                (c:revappend (c:get t) gets)
+                                (+ pushed 1))))))))
 
 ; the runtime function for a primitive that is one call
 (define c:runtime-names
@@ -241,9 +257,7 @@
           (eof-object? . is_eof))))
 
 (define (c:conses n)
-  (if (= n 0)
-      (quote ())
-      (append (c:call (quote cons)) (c:conses (- n 1)))))
+  (c:append-map (lambda (i) (c:call (quote cons))) (c:range 0 n)))
 
 (define (c:apply-prim name gets argc)
   (c:cond
@@ -273,11 +287,12 @@
 ; Calls. The operator is evaluated first, then the arguments, as on the seed.
 
 (define (c:gen-args args)
-  (if (null? args)
-      (quote ())
-      (let ((value (c:gen (car args) #f)))
+  (c:append-map
+    (lambda (arg)
+      (let ((value (c:gen arg #f)))
         (set! c:depth (+ c:depth 1))
-        (append value c:push (c:gen-args (cdr args))))))
+        (append value c:push)))
+    args))
 
 (define (c:invoke operator argc how)
   (append operator (c:const argc) operator (c:call (quote code_of))
@@ -309,15 +324,12 @@
 
 ; pop n words into the locals from first on, the last one first
 (define (c:pop-into first n)
-  (if (= n 0)
-      (quote ())
-      (append (c:call (quote pop)) (c:set (+ first (- n 1)))
-              (c:pop-into first (- n 1)))))
+  (c:append-map
+    (lambda (i) (append (c:call (quote pop)) (c:set (- (+ first (- n 1)) i))))
+    (c:range 0 n)))
 
 (define (c:push-from first n)
-  (if (= n 0)
-      (quote ())
-      (append (c:get first) c:push (c:push-from (+ first 1) (- n 1)))))
+  (c:append-map (lambda (w) (append (c:get w) c:push)) (c:range first n)))
 
 ; Procedures. Wasm locals 0 and 1 are self and argc.
 
@@ -354,22 +366,17 @@
 
 ; the parameters, rl locals i up to total
 (define (c:pop-params n)
-  (if (= n 0)
-      (quote ())
-      (append (c:call (quote pop)) (c:set (+ 1 n)) (c:pop-params (- n 1)))))
+  (c:append-map
+    (lambda (i) (append (c:call (quote pop)) (c:set (+ 1 (- n i)))))
+    (c:range 0 n)))
 
 (define (c:keep-params i total)
-  (if (= i total)
-      (quote ())
-      (let ((kept (c:keep (+ 2 i))))
-        (append kept (c:keep-params (+ i 1) total)))))
+  (c:append-map (lambda (j) (c:keep (+ 2 j))) (c:range i (- total i))))
 
 (define (c:box-params i total)
-  (c:cond ((= i total) (quote ()))
-          ((c:memq i c:boxed)
-           (let ((boxed (c:box (+ 2 i))))
-             (append boxed (c:box-params (+ i 1) total))))
-          (else (c:box-params (+ i 1) total))))
+  (c:append-map
+    (lambda (j) (if (c:memq j c:boxed) (c:box (+ 2 j)) (quote ())))
+    (c:range i (- total i))))
 
 (define (c:gen-proc proc)
   (let ((required (car proc))
@@ -397,55 +404,61 @@
               (cons (- c:next 2)
                     (append check gather take self kept boxes code)))))))))
 
-(define (c:gen-procs procs)
-  (if (null? procs)
-      (quote ())
-      (let ((first (c:gen-proc (car procs))))
-        (cons first (c:gen-procs (cdr procs))))))
+(define (c:gen-procs procs) (c:map c:gen-proc procs))
 
 ; _start
 
 (define (c:gen-cells cells i)
-  (if (null? cells)
-      (quote ())
-      (append (c:intern (car cells))
+  (c:append-map
+    (lambda (i-cell)
+      (append (c:intern (cdr i-cell))
               (c:call (quote global_cell))
-              (c:op1 (quote global.set) i)
-              (c:gen-cells (cdr cells) (+ i 1)))))
+              (c:op1 (quote global.set) (+ i (car i-cell)))))
+    (c:numbered cells)))
 
 ; a quoted value, built with its car kept while the cdr is made
-(define (c:gen-datum datum)
+(define (c:gen-datum datum) (c:datum-loop datum (quote ()) (quote ())))
+
+; front, backwards, is the code that makes the cars, and back the code that
+; then makes the pairs, the innermost first
+(define (c:datum-loop datum front back)
   (c:cond
-    ((not (pair? datum)) (c:atom datum))
+    ((not (pair? datum))
+     (let ((last (c:atom datum)))
+       (append (c:reverse (c:revappend last front)) back)))
     ((pair? (car datum))
      (let ((head (c:gen-datum (car datum)))
            (t (c:temp)))
-       (let ((tail (c:gen-datum (cdr datum))))
-         (append head (c:set t) (c:get t) c:push
-                 (c:get t) tail (c:call (quote cons))
-                 c:pop-one))))
+       (let ((code (append head (c:set t) (c:get t) c:push (c:get t))))
+         (c:datum-loop (cdr datum)
+                       (c:revappend code front)
+                       (append (c:call (quote cons)) c:pop-one back)))))
     (else
      (let ((head (c:atom (car datum))))
-       (append head (c:gen-datum (cdr datum)) (c:call (quote cons)))))))
+       (c:datum-loop (cdr datum)
+                     (c:revappend head front)
+                     (append (c:call (quote cons)) back))))))
 
 ; a quoted list stays on the explicit stack for good (DR-0017)
 (define (c:gen-constants constants i)
-  (if (null? constants)
-      (quote ())
-      (let ((datum (car constants)))
+  (c:append-map
+    (lambda (i-datum)
+      (let ((n (+ i (car i-datum)))
+            (datum (cdr i-datum)))
         (let ((value (c:gen-datum datum)))
           (append value
-                  (c:op1 (quote global.set) i)
+                  (c:op1 (quote global.set) n)
                   (if (pair? datum)
-                      (append (c:op1 (quote global.get) i) c:push)
-                      (quote ()))
-                  (c:gen-constants (cdr constants) (+ i 1)))))))
+                      (append (c:op1 (quote global.get) n) c:push)
+                      (quote ()))))))
+    (c:numbered constants)))
 
 (define (c:gen-forms forms)
-  (if (null? forms)
-      (quote ())
-      (let ((first (c:gen (car forms) #f)))
-        (append first (c:op (quote drop)) (c:gen-forms (cdr forms))))))
+  (c:append-map
+    (lambda (form)
+      (let ((code (c:gen form #f)))
+        (append code (c:op (quote drop)))))
+    forms))
 
 (define (c:gen-start top constants)
   (set! c:base 0)

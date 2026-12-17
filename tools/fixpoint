@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# fixpoint  the expanded compiler, on the seed, compiles the compiler's source
+# to build/compiler.wasm; that module compiles the same source to
+# build/compiler2.wasm; the two must be identical. Both runs use
+# wasmtime's default stack. Needs wasmtime.
+# Prints "error: ..." and exits 1 when it cannot or they differ.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+wt="$(command -v wasmtime || true)"
+[ -n "$wt" ] || { [ -x "$HOME/.wasmtime/bin/wasmtime" ] && wt="$HOME/.wasmtime/bin/wasmtime"; }
+[ -n "$wt" ] || { echo "error: wasmtime is not installed"; exit 1; }
+tools/build-compiler || exit 1
+for f in compiler/*.rl; do cat "$f"; echo; done > build/compiler.rl
+rm -f build/compiler.wasm build/compiler2.wasm
+cat build/compiler-expanded.rl build/compiler.rl |
+    "$wt" run build/seed.wasm > build/compiler.wasm ||
+    { echo "error: the seed could not compile the compiler"; exit 1; }
+"$wt" run --preload rl=build/runtime.wasm \
+    build/compiler.wasm < build/compiler.rl > build/compiler2.wasm ||
+    { echo "error: the compiled compiler could not compile itself"; exit 1; }
+cmp build/compiler.wasm build/compiler2.wasm ||
+    { echo "error: build/compiler.wasm and build/compiler2.wasm differ"; exit 1; }
+# A long source must compile at the default stack: the compiler loops along
+# lists and recurses only on nesting.
+seq 5000 | sed 's/.*/(write &)/' > build/long.rl
+"$wt" run --preload rl=build/runtime.wasm build/compiler.wasm \
+    < build/long.rl > build/long.wasm ||
+    { echo "error: the compiled compiler could not compile 5000 forms"; exit 1; }
+echo "fixpoint: $(wc -c < build/compiler.wasm) bytes, identical"

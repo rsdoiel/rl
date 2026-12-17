@@ -42,17 +42,19 @@
 
 ; the names a parameter list binds, added to scope
 (define (c:param-scope params scope form)
-  (c:cond ((null? params) scope)
-          ((pair? params)
-           (cons (c:check-name (car params) form)
-                 (c:param-scope (cdr params) scope form)))
-          (else (cons (c:check-name params form) scope))))
+  (c:param-loop params (quote ()) scope form))
+
+(define (c:param-loop params names scope form)
+  (c:cond
+    ((null? params) (c:revappend names scope))
+    ((pair? params)
+     (let ((name (c:check-name (car params) form)))
+       (c:param-loop (cdr params) (cons name names) scope form)))
+    (else (let ((name (c:check-name params form)))
+            (c:revappend (cons name names) scope)))))
 
 (define (c:expand-list forms scope)
-  (if (null? forms)
-      (quote ())
-      (let ((first (c:expand (car forms) scope)))
-        (cons first (c:expand-list (cdr forms) scope)))))
+  (c:map (lambda (form) (c:expand form scope)) forms))
 
 ; one expression, below top level or not itself a definition
 (define (c:expand form scope)
@@ -112,18 +114,13 @@
                                (c:binding-scope bindings scope))))))
 
 (define (c:expand-bindings bindings scope form)
-  (if (null? bindings)
-      (quote ())
-      (let ((b (car bindings)))
-        (c:check b 2 2)
-        (let ((first (list (c:check-name (car b) form)
-                           (c:expand (car (cdr b)) scope))))
-          (cons first (c:expand-bindings (cdr bindings) scope form))))))
+  (c:map (lambda (b)
+           (c:check b 2 2)
+           (list (c:check-name (car b) form) (c:expand (car (cdr b)) scope)))
+         bindings))
 
 (define (c:binding-scope bindings scope)
-  (if (null? bindings)
-      scope
-      (cons (car (car bindings)) (c:binding-scope (cdr bindings) scope))))
+  (c:revappend (c:reverse (c:map (lambda (b) (car b)) bindings)) scope))
 
 ; The top level. Each of these gives a list of forms, since a begin splices.
 
@@ -183,8 +180,4 @@
                   c:macros))
       (list form))))
 
-(define (c:expand-program forms)
-  (if (null? forms)
-      (quote ())
-      (let ((first (c:top (car forms))))
-        (append first (c:expand-program (cdr forms))))))
+(define (c:expand-program forms) (c:append-map c:top forms))

@@ -37,9 +37,49 @@
           ((pair? l) (c:proper? (cdr l)))
           (else #f)))
 
+; Lists can be as long as the source, and compiled code recurses on the Wasm
+; stack, so what walks a list is a loop: a tail call that collects the result
+; backwards. Recursion is kept for nesting.
+
+; l backwards, in front of tail
+(define (c:revappend l tail)
+  (if (null? l)
+      tail
+      (c:revappend (cdr l) (cons (car l) tail))))
+
+(define (c:reverse l) (c:revappend l (quote ())))
+
+; (f x) for each x of l, first to last
+(define (c:map f l) (c:map-loop f l (quote ())))
+
+(define (c:map-loop f l done)
+  (if (null? l)
+      (c:reverse done)
+      (let ((x (f (car l))))
+        (c:map-loop f (cdr l) (cons x done)))))
+
+; the lists (f x) gives, joined
+(define (c:append-map f l) (c:append-map-loop f l (quote ())))
+
+(define (c:append-map-loop f l done)
+  (if (null? l)
+      (c:reverse done)
+      (let ((x (f (car l))))
+        (c:append-map-loop f (cdr l) (c:revappend x done)))))
+
+; the n numbers from "from" on
+(define (c:range from n) (c:range-loop from (+ from n) (quote ())))
+
+(define (c:range-loop from end done)
+  (if (< from end)
+      (c:range-loop from (- end 1) (cons (- end 1) done))
+      done))
+
 ; the forms left on standard input
-(define (c:read-all)
+(define (c:read-all) (c:read-loop (quote ())))
+
+(define (c:read-loop done)
   (let ((form (read)))
     (if (eof-object? form)
-        (quote ())
-        (cons form (c:read-all)))))
+        (c:reverse done)
+        (c:read-loop (cons form done)))))

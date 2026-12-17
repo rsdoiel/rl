@@ -1,6 +1,6 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed compiler test check-wasmtime corpus gate measure self clean
+.PHONY: all seed compiler test check-wasmtime corpus gate measure self fixpoint clean
 
 all: seed
 
@@ -38,6 +38,11 @@ measure:
 # The compiler, encoded and compiled by itself, gives what it gives on the seed (slow).
 self:
 	RL_SELF=1 go test -count=1 -run TestCompilerSelf -v .
+
+# compiler.wasm and the module it builds from the same source are identical
+# (DR-0022; slow, needs wasmtime).
+fixpoint:
+	tools/fixpoint
 
 clean:
 	rm -rf build bin testout
