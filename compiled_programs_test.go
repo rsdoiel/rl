@@ -117,6 +117,7 @@ func TestCompiledPrograms(t *testing.T) {
 				t.Fatalf("%v\n%s", err, text)
 			}
 			checkImports(t, module)
+			checkEncoded(t, seed, compiler, source, module)
 			want, _ := runOn(t, nil, seed, source+"\n"+input)
 			got, depth := runOn(t, runtime, module, input)
 			if got != want {

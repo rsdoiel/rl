@@ -30,6 +30,9 @@ func TestCompilerSelf(t *testing.T) {
 	}
 	t.Logf("module %d bytes", len(module))
 	start = time.Now()
+	checkEncoded(t, seed, compiler, program, module)
+	t.Logf("encode the compiler on the seed: %v", time.Since(start))
+	start = time.Now()
 	got, _ := runOn(t, runtime, module, src)
 	t.Logf("the compiled compiler on the compiler: %v, trapped %v, %d bytes written", time.Since(start), got.trapped, len(got.stderr))
 	if got.trapped {

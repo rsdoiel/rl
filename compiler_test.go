@@ -90,14 +90,21 @@ func TestCompilerExpandedAgrees(t *testing.T) {
 // used and the error of the run.
 func runSeed(t *testing.T, seed []byte, program string) (string, uint64, error) {
 	t.Helper()
+	_, stderr, heap, err := runSeedBytes(t, seed, program)
+	return stderr, heap, err
+}
+
+// runSeedBytes is runSeed, giving standard output too.
+func runSeedBytes(t *testing.T, seed []byte, program string) ([]byte, string, uint64, error) {
+	t.Helper()
 	ctx := context.Background()
 	rt := wazero.NewRuntimeWithConfig(ctx,
 		wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2))
 	defer rt.Close(ctx)
 	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
-	var stderr bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	mod, err := rt.InstantiateWithConfig(ctx, seed, wazero.NewModuleConfig().
-		WithStartFunctions().WithStdin(strings.NewReader(program)).WithStderr(&stderr))
+		WithStartFunctions().WithStdin(strings.NewReader(program)).WithStdout(&stdout).WithStderr(&stderr))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +113,7 @@ func runSeed(t *testing.T, seed []byte, program string) (string, uint64, error) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return stderr.String(), heap[0], runErr
+	return stdout.Bytes(), stderr.String(), heap[0], runErr
 }
 
 type passCase struct{ name, source, want string }
@@ -152,6 +159,54 @@ func TestCompilerGenerate(t *testing.T) {
 		"(write (c:generate (c:analyze-program (c:expand-program (c:read-all)))))")
 }
 
+// encodeDriver compiles what follows it and writes the module.
+const encodeDriver = `
+(c:emit (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all))))))
+`
+
+// checkEncoded compiles source with all four passes and compares the module
+// byte for byte with want, which wat2wasm made from pass 3's result.
+func checkEncoded(t *testing.T, seed []byte, compiler, source string, want []byte) {
+	t.Helper()
+	got, stderr, _, err := runSeedBytes(t, seed, compiler+encodeDriver+source+"\n")
+	if err != nil {
+		t.Fatalf("encoding: %v (stderr ends %q)", err, stderr[max(0, len(stderr)-300):])
+	}
+	if i := firstDifference(got, want); i >= 0 {
+		t.Errorf("module differs at byte %d of %d (want %d): got % x, want % x", i, len(got), len(want),
+			got[max(0, i-8):min(len(got), i+8)], want[max(0, i-8):min(len(want), i+8)])
+	}
+}
+
+// firstDifference is the first index at which a and b differ, or -1.
+func firstDifference(a, b []byte) int {
+	if bytes.Equal(a, b) {
+		return -1
+	}
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	return i
+}
+
+func TestCompilerEncode(t *testing.T) {
+	runPassCases(t, "compiler/tests/400-encode.cases",
+		encodeCaseDriver)
+}
+
+// encodeCaseDriver applies the function a case names, to each thing after it.
+const encodeCaseDriver = `
+(define (c:run-case forms)
+  (c:map-case (car forms) (cdr forms)))
+(define (c:map-case f args)
+  (if (null? args)
+      (quote ())
+      (cons (f (car args)) (c:map-case f (cdr args)))))
+(define (c:map-eval forms)
+  (cons (eval (car forms)) (cdr forms)))
+(write (c:run-case (c:map-eval (c:read-all))))`
+
 // runPassCases runs driver, which reads and writes what the case file
 // describes, on the whole compiler with its macro uses expanded.
 func runPassCases(t *testing.T, path, driver string) {
@@ -188,6 +243,8 @@ func TestCompilerCost(t *testing.T) {
 		{"expand", "(define c:result (c:expand-program (c:read-all)))"},
 		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
 		{"generate", "(define c:result (c:generate (c:analyze-program (c:expand-program (c:read-all)))))"},
+		{"encode", "(define c:result (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all))))))"},
+		{"emit", encodeDriver},
 	} {
 		start := time.Now()
 		got, heap, err := runSeed(t, seed, expanded+stage.driver+"\n"+src)

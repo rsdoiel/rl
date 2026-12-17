@@ -35,7 +35,7 @@ gate:
 measure:
 	RL_MEASURE=1 go test -count=1 -run TestCompilerCost -v .
 
-# The compiler, compiled by itself, gives what it gives on the seed (slow).
+# The compiler, encoded and compiled by itself, gives what it gives on the seed (slow).
 self:
 	RL_SELF=1 go test -count=1 -run TestCompilerSelf -v .
 
