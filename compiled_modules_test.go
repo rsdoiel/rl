@@ -1,7 +1,8 @@
 package rl_test
 
-// Modules compiled by passes 1 to 3, turned into WAT and loaded into one
-// session, as the loader will do (DS-0001).
+// Modules compiled by all four passes and loaded into one session, as the
+// loader will do (DS-0001). The bytes are checked against what wat2wasm makes
+// of pass 3's result.
 
 import (
 	"bytes"
@@ -30,6 +31,11 @@ const moduleDriver = `
   (c:write-funcs (car (cdr (cdr (cdr (cdr (cdr m)))))))
   (c:write-func (quote init) (car (cdr (cdr (cdr (cdr (cdr (cdr m)))))))))
 (c:write-loadable (c:generate-module (c:analyze-module (c:read-all))))
+`
+
+// encodeModuleDriver compiles the module that follows it and writes the bytes.
+const encodeModuleDriver = `
+(c:emit (c:encode (c:generate-module (c:analyze-module (c:read-all)))))
 `
 
 // session is a runtime with modules loaded on it.
@@ -88,8 +94,17 @@ func (s *session) load(source string) (api.Module, error) {
 		s.t.Fatalf("%v\n%s", err, text)
 	}
 	checkImports(s.t, bin)
+	encoded, stderr, _, err := runSeedBytes(s.t, s.seed, s.source+encodeModuleDriver+source+"\n")
+	if err != nil {
+		s.t.Fatalf("encoding: %v (stderr ends %q)", err, stderr[max(0, len(stderr)-300):])
+	}
+	if i := firstDifference(encoded, bin); i >= 0 {
+		s.t.Fatalf("module differs at byte %d of %d (want %d): got % x, want % x\n%s", i,
+			len(encoded), len(bin), encoded[max(0, i-8):min(len(encoded), i+8)],
+			bin[max(0, i-8):min(len(bin), i+8)], text)
+	}
 	s.loads++
-	mod, err := s.rt.InstantiateWithConfig(s.ctx, bin, wazero.NewModuleConfig().
+	mod, err := s.rt.InstantiateWithConfig(s.ctx, encoded, wazero.NewModuleConfig().
 		WithName("m"+strconv.Itoa(s.loads)).WithStartFunctions())
 	if err != nil {
 		s.t.Fatal(err)

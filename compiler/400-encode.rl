@@ -154,6 +154,7 @@
        (cons 16 (c:uleb (c:function-index (car (cdr in)) c:imports 0))))
       ((eq? op (quote call_indirect)) (list 17 0 0))
       ((eq? op (quote return_call_indirect)) (list 19 0 0))
+      ((eq? op (quote table.init)) (list 252 12 0 0))  ; segment 0, table 0
       ((eq? op (quote if)) (c:if in))
       ((eq? op (quote loop))
        (append (list 3 64) (c:instructions (car (cdr in))) (list 11)))
@@ -200,11 +201,39 @@
 
 (define (c:indices from n) (c:append-map c:uleb (c:range from n)))
 
-(define (c:name-bytes names)
-  (c:append-map (lambda (name) (c:bytes-of (symbol->bytevector name) 0))
-                names))
+; a name is a symbol, or (module export), whose bytes are "module.export"
+(define (c:name-bytes-of name)
+  (if (pair? name)
+      (append (c:name-bytes-of (car name))
+              (cons 46 (c:name-bytes-of (car (cdr name)))))
+      (c:bytes-of (symbol->bytevector name) 0)))
+
+(define (c:name-bytes names) (c:append-map c:name-bytes-of names))
+
+; the sections both kinds of module start with; n procedures, then one
+; function of no arguments and no results
+(define (c:head-sections n)
+  (list
+    (cons 1 (c:vector (length c:types) (c:type-entries c:types)))
+    (cons 2 (c:import-section))
+    (cons 3 (c:vector (+ n 1)
+                      (c:function-types
+                        n (c:type-index (quote (() ())) c:types 0))))))
+
+; the code, and the symbol names at 0x100
+(define (c:tail-sections funcs last names)
+  (list
+    (cons 10 (c:vector (+ (length funcs) 1)
+                       (append (c:code-entries funcs) (c:code-entry last))))
+    (cons 11 (append (list 1 0 65) (c:sleb 256) (list 11)
+                     (c:sized (c:name-bytes names))))))
 
 (define (c:encode module)
+  (if (eq? (car module) (quote loadable))
+      (c:encode-loadable module)
+      (c:encode-program module)))
+
+(define (c:encode-program module)
   (let ((nglobals (car (cdr module)))
         (names (car (cdr (cdr module))))
         (funcs (car (cdr (cdr (cdr module)))))
@@ -212,13 +241,7 @@
     (let ((nimports (length c:imports))
           (nprocs (length funcs)))
       (append
-        (list
-          (cons 1 (c:vector (length c:types) (c:type-entries c:types)))
-          (cons 2 (c:import-section))
-          (cons 3 (c:vector (+ nprocs 1)
-                            (c:function-types
-                              nprocs
-                              (c:type-index (quote (() ())) c:types 0)))))
+        (c:head-sections nprocs)
         (if (= nglobals 0)
             (quote ())
             (list (cons 6 (c:vector nglobals (c:global-entries nglobals)))))
@@ -231,12 +254,43 @@
             (list (cons 9 (append (list 1 0 35 0 11)
                                   (c:vector nprocs
                                             (c:indices nimports nprocs))))))
-        (list
-          (cons 10 (c:vector (+ nprocs 1)
-                             (append (c:code-entries funcs) (c:code-entry start))))
-          ; the symbol names, at 0x100
-          (cons 11 (append (list 1 0 65) (c:sleb 256) (list 11)
-                           (c:sized (c:name-bytes names)))))))))
+        (c:tail-sections funcs start names)))))
+
+; A loadable module (DS-0001) exports _init in place of _start and its
+; interface key as the i32 global _key. Its procedures are in a passive element
+; segment, which _init puts in the slots it reserves.
+
+; the first table slot, an i32; the cells and constants; then _key
+(define (c:loadable-globals n key)
+  (append (list 127 1 65 0 11)
+          (c:global-entries (- n 1))
+          (append (list 127 0 65) (c:sleb key) (list 11))))
+
+; _key comes after the imported code_base and the n globals of the module
+(define (c:loadable-exports init n)
+  (append (list 2)
+          (c:name (quote _init)) (cons 0 (c:uleb init))
+          (c:name (quote _key)) (cons 3 (c:uleb (+ n 1)))))
+
+(define (c:encode-loadable module)
+  (let ((nglobals (car (cdr module)))
+        (names (car (cdr (cdr module))))
+        (key (car (cdr (cdr (cdr module)))))
+        (funcs (car (cdr (cdr (cdr (cdr (cdr module)))))))
+        (init (car (cdr (cdr (cdr (cdr (cdr (cdr module)))))))))
+    (let ((nimports (length c:imports))
+          (nprocs (length funcs)))
+      (append
+        (c:head-sections nprocs)
+        (list (cons 6 (c:vector (+ nglobals 1)
+                                (c:loadable-globals nglobals key)))
+              (cons 7 (c:loadable-exports (+ nimports nprocs) nglobals)))
+        (if (= nprocs 0)
+            (quote ())
+            (list (cons 9 (append (list 1 1 0)
+                                  (c:vector nprocs
+                                            (c:indices nimports nprocs))))))
+        (c:tail-sections funcs init names)))))
 
 ; Output
 
