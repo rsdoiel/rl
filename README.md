@@ -41,7 +41,7 @@ command that results needs nothing else installed. `go install` alone does not
 work, since `make` first has to build the two modules the command embeds.
 
     make               # the seed and bin/rl
-    bin/rl x.rl < input    # compile and run; all of input is read at start
+    bin/rl x.rl < input    # compile and run; the first (read) reads all of input
 
 `(write ...)` goes to standard error, `(write-bytevector ...)` to standard
 output. `bin/rl -h` lists the exit codes.
@@ -53,7 +53,7 @@ output. `bin/rl -h` lists the exit codes.
 After `make fixpoint`, compile and run a program:
 
     wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm < x.rl > x.wasm
-    wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # (read) reads it; all input is read at start
+    wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # the first (read) reads all of it
 
 A case file looks like this (the grammar is in `harness/harness.go`):
 

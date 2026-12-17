@@ -488,7 +488,7 @@ A compiled call site calls slot `code_of(f)` with `self` = `f`:
 | function | signature | meaning |
 |---|---|---|
 | `code_of` | `(f) -> slot` | the slot that runs `f`; error 6 unless `f` is a procedure |
-| `rt_init` | `() -> ` | what `_start` does before it evaluates: `eval_init`, errors to standard error, read all of standard input |
+| `rt_init` | `() -> ` | what `_start` and a compiled module do first: `eval_init`, errors to standard error. After it, the first `read_datum` reads all of standard input; `_start` reads it at once, since it is the program |
 
 The evaluator's `apply` calls a compiled procedure the same way. A closure or
 primitive reached from compiled code runs the evaluator on top of the frames

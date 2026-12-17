@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -122,5 +123,45 @@ func TestCompilerFixpoint(t *testing.T) {
 	}
 	if !bytes.Equal(got, compilerWasm) {
 		t.Errorf("%d bytes, the embedded compiler is %d", len(got), len(compilerWasm))
+	}
+}
+
+// countedReader counts how often it is read.
+type countedReader struct {
+	r     io.Reader
+	reads int
+}
+
+func (c *countedReader) Read(p []byte) (int, error) {
+	c.reads++
+	return c.r.Read(p)
+}
+
+// A program that never calls read does not touch standard input, so at a
+// terminal it does not wait for end of file.
+func TestInputIsReadOnlyWhenAsked(t *testing.T) {
+	for name, c := range map[string]struct {
+		source, want string
+		reads        bool
+	}{
+		"no read":       {"(write 1)", "1", false},
+		"read":          {"(write (read)) (write (read)) (write (eof-object? (read)))", "ab#t", true},
+		"read by eval":  {"(write (eval (quote (read))))", "a", true},
+		"read by apply": {"(write (apply read (list)))", "a", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			module, err := Compile(context.Background(), []byte(c.source))
+			if err != nil {
+				t.Fatal(err)
+			}
+			in := &countedReader{r: strings.NewReader("a b")}
+			var out bytes.Buffer
+			if err := Run(context.Background(), module, in, &out, &out); err != nil {
+				t.Fatalf("%v (%s)", err, out.String())
+			}
+			if out.String() != c.want || (in.reads > 0) != c.reads {
+				t.Errorf("output %q, %d reads", out.String(), in.reads)
+			}
+		})
 	}
 }

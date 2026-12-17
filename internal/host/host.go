@@ -113,7 +113,7 @@ func Compile(ctx context.Context, source []byte) ([]byte, error) {
 }
 
 /** Run loads the runtime as "rl" and runs a compiled module's _start on it.
- * The program reads all of stdin before it begins.
+ * The program's first read takes all of stdin.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the run

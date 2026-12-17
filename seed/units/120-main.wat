@@ -27,13 +27,13 @@
   (call $out_len))
 
 ;; rt_init(): make ready to run a program from standard input: eval_init, errors
-;; reported on standard error, and all of the input read. _start and a compiled
-;; module's own _start begin with it.
+;; reported on standard error, and input to be read when first asked for. _start
+;; and a compiled module's own _start begin with it.
 (func $rt_init (export "rt_init")
   (call $eval_init)
   (call $err_clear)
   (global.set $report (i32.const 1))
-  (call $slurp_stdin))
+  (global.set $unread (i32.const 1)))
 
 ;; _start(): the WASI entry. Evaluate the forms on standard input in turn and
 ;; print nothing: output is what the program writes. A form that calls read
@@ -41,6 +41,7 @@
 (func $start (export "_start")
   (local $v i32)
   (call $rt_init)
+  (call $slurp_stdin)  ;; the program is the input
   (block $done
     (loop $next
       (local.set $v (call $read))

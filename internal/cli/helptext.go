@@ -18,10 +18,10 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 Compiles FILE.rl to WebAssembly and runs it with wazero. Nothing else needs to
 be installed.
 
-The program's standard input, output and error are those of {app_name}. It
-reads **all of standard input before it starts**, so at a terminal it waits for
-end of file (Ctrl-D), even if it never reads. Use "< /dev/null" when there is
-no input.
+The program's standard input, output and error are those of {app_name}. Its
+first (read) reads **all of standard input**, so at a terminal it waits for end
+of file (Ctrl-D) before it gives the first item. A program that never reads does
+not wait.
 
 (write VALUE) goes to standard error; (write-bytevector BYTES) goes to standard
 output.

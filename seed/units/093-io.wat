@@ -34,6 +34,9 @@
       (local.set $len (i32.sub (local.get $len) (local.get $n)))
       (br $next))))
 
+;; 1 from rt_init until standard input has been read
+(global $unread (mut i32) (i32.const 0))
+
 ;; slurp_stdin(): read all of standard input into the heap and point the reader
 ;; at it. Chunks of 64 KiB are allocated one after another with nothing in
 ;; between, so together they are one buffer.
@@ -42,6 +45,7 @@
   (local $pos i32)
   (local $end i32)
   (local $n i32)
+  (global.set $unread (i32.const 0))
   (local.set $start (call $alloc (i32.const 0x10000)))
   (local.set $pos (local.get $start))
   (local.set $end (i32.add (local.get $start) (i32.const 0x10000)))
@@ -61,8 +65,11 @@
   (global.set $re (local.get $pos)))
 
 ;; read_datum() -> the next form of the input being read, unevaluated, or the
-;; end-of-file object. The program and its data share the one input.
+;; end-of-file object. The program and its data share the one input. After
+;; rt_init the first call reads all of standard input.
 (func $read_datum (export "read_datum") (result i32)
+  (if (global.get $unread)
+    (then (call $slurp_stdin)))
   (call $read))
 
 ;; is_eof(v) -> 1 if v is the end-of-file object
