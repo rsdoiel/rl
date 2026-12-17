@@ -75,7 +75,11 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	ctx := context.Background()
 	module, err := host.Compile(ctx, source)
-	if err != nil {
+	var refused *host.CompileError
+	switch {
+	case errors.As(err, &refused):
+		return fail(exitData, "%s: %s", name, compileMessage(source, refused.Message))
+	case err != nil:
 		return fail(exitData, "%s: %v", name, err)
 	}
 	err = host.Run(ctx, module, stdin, stdout, stderr)

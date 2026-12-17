@@ -31,7 +31,7 @@ func TestRun(t *testing.T) {
 		stdout, stderr      string // stderr need only be contained
 	}{
 		{"a program", "(write (read)) (write-error 8)", "7", nil, 0, "7", "8"},
-		{"compile error", "(if)", "", nil, 65, "", "rl error"},
+		{"compile error", "(if)", "", nil, 65, "", "bad form"},
 		{"program trap", "(car 5)", "", nil, 1, "", "rl error 1: 5"},
 		{"runaway recursion", "(define (f n) (+ 1 (f n))) (f 1)", "", nil, 1, "", "rl error 15"},
 		{"no file named", "", "", nil, 2, "", "usage"},

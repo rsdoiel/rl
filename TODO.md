@@ -9,6 +9,7 @@ No order is agreed.
 - [x] Divide up the full system: decide the pieces beyond the compiler, which orders the items below (done, DR-0031 to DR-0036)
 - [ ] A program chooses its exit code, in a later phase with a verb and sub-verb DSL like the `go` command's. A trap exits 1 for now
 - [ ] `(read)` takes input as it arrives, so that it returns when one item is complete; today the first `(read)` reads all of standard input. To be decided with the TUI's commands
+- [ ] Line numbers on every compile error: the reader records positions and the compiler carries them. Today `rl` gives a line only for unmatched parentheses. Type errors will need this
 - [ ] A garbage collector (DR-0006, DR-0016), with a test of rooting: today a value missing from the explicit stack fails no test
 - [ ] Oberon-07-like modules (DR-0004)
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
