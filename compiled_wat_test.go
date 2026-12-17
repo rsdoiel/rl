@@ -43,16 +43,31 @@ func readSexps(t *testing.T, text string) []sexp {
 }
 
 // imports are the functions of CONTRACT.md "What a module may import", each
-// with its number of parameters and results (DR-0025).
-const imports = `rt_init 0 0, eval 1 1, code_of 1 1, make_compiled 2 1, compiled_code 1 1,
-compiled_ref 2 1, compiled_set 3 0, arity_error 1 0, push 1 0, pop 0 1, global_cell 1 1,
-global_ref 1 1, global_set 2 1, intern 2 1, cons 2 1, car 1 1, cdr 1 1, set_cdr 2 1, fix 1 1,
-num_add 2 1, num_sub 2 1, num_mul 2 1, num_quotient 2 1, num_remainder 2 1, num_eq 2 1,
-num_lt 2 1, num_gt 2 1, bit_and 2 1, bit_or 2 1, bit_xor 2 1, arithmetic_shift 2 1, eq 2 1,
-is_nil 1 1, is_pair 1 1, is_fix 1 1, is_symbol 1 1, is_bytevector 1 1, is_eof 1 1,
-make_bool 1 1, list_length 1 1, list_append 1 1, make_bytevector 2 1, bytevector_length 1 1,
-bytevector_ref 2 1, bytevector_set 3 1, symbol_bytes 1 1, read_datum 0 1, write_bytes 1 1,
-write_value 1 1, write_error 1 1`
+// with its parameters and results (DR-0025): v is a value (i64), w a raw
+// number (i32) and - none (DR-0037).
+const imports = `rt_init - -, eval v v, code_of v w, make_compiled ww v, compiled_code v w,
+compiled_ref vw v, compiled_set vwv -, arity_error w -, push v -, pop - v, global_cell v v,
+global_ref v v, global_set vv v, intern ww v, cons vv v, car v v, cdr v v, set_cdr vv v, fix w v,
+num_add vv v, num_sub vv v, num_mul vv v, num_quotient vv v, num_remainder vv v, num_eq vv v,
+num_lt vv v, num_gt vv v, bit_and vv v, bit_or vv v, bit_xor vv v, arithmetic_shift vv v, eq vv w,
+is_nil v w, is_pair v w, is_fix v w, is_symbol v w, is_bytevector v w, is_eof v w,
+make_bool w v, list_length v w, list_append v v, make_bytevector vv v, bytevector_length v v,
+bytevector_ref vv v, bytevector_set vvv v, symbol_bytes v v, read_datum - v, write_bytes v v,
+write_value v v, write_error v v`
+
+// watTypes spells out the letters of an entry in imports.
+func watTypes(letters string) string {
+	var w strings.Builder
+	for _, c := range letters {
+		switch c {
+		case 'v':
+			w.WriteString(" i64")
+		case 'w':
+			w.WriteString(" i32")
+		}
+	}
+	return w.String()
+}
 
 func watInstructions(t *testing.T, w *strings.Builder, code []sexp) {
 	t.Helper()
@@ -64,16 +79,16 @@ func watInstructions(t *testing.T, w *strings.Builder, code []sexp) {
 			fmt.Fprintf(w, "call $%s\n", args[0].atom)
 		case "call_indirect", "return_call_indirect":
 			fmt.Fprintf(w, "%s (type $proc)\n", op)
-		case "i32.fix":
-			n, err := strconv.Atoi(args[0].atom)
+		case "i64.fix":
+			n, err := strconv.ParseInt(args[0].atom, 10, 64)
 			if err != nil {
 				t.Fatal(err)
 			}
-			fmt.Fprintf(w, "i32.const %d\n", int32(2*int64(n)+1))
+			fmt.Fprintf(w, "i64.const %d\n", 2*n+1)
 		case "if":
 			result := ""
 			if len(args[0].list) != 0 {
-				result = "(result i32)"
+				result = "(result i64)"
 			}
 			fmt.Fprintf(w, "(if %s (then\n", result)
 			watInstructions(t, w, args[1].list)
@@ -101,18 +116,17 @@ func moduleWat(t *testing.T, parts []sexp) string {
 	t.Helper()
 	var w strings.Builder
 	w.WriteString(`(module
-(type $proc (func (param i32 i32) (result i32)))
+(type $proc (func (param i64 i32) (result i64)))
 (import "rl" "memory" (memory 2))
 (import "rl" "table" (table 8192 funcref))
 (import "rl" "code_base" (global i32))
 `)
 	for _, f := range strings.Split(imports, ",") {
 		field := strings.Fields(f)
-		params, _ := strconv.Atoi(field[1])
 		fmt.Fprintf(&w, `(import "rl" "%s" (func $%s (param%s)`, field[0], field[0],
-			strings.Repeat(" i32", params))
-		if field[2] == "1" {
-			w.WriteString(" (result i32)")
+			watTypes(field[1]))
+		if field[2] != "-" {
+			fmt.Fprintf(&w, " (result%s)", watTypes(field[2]))
 		}
 		w.WriteString("))\n")
 	}
@@ -122,7 +136,7 @@ func moduleWat(t *testing.T, parts []sexp) string {
 		switch head {
 		case "globals":
 			n, _ := strconv.Atoi(parts[i].list[1].atom)
-			w.WriteString(strings.Repeat("(global (mut i32) (i32.const 0))\n", n))
+			w.WriteString(strings.Repeat("(global (mut i64) (i64.const 0))\n", n))
 		case "names":
 			w.WriteString(`(data (i32.const 0x100) "`)
 			for _, s := range parts[i].list[1:] {
@@ -139,7 +153,7 @@ func moduleWat(t *testing.T, parts []sexp) string {
 				w.WriteString("(func (export \"_start\")\n")
 			}
 			n, _ := strconv.Atoi(parts[i].list[1].atom)
-			w.WriteString("(local" + strings.Repeat(" i32", n) + ")\n")
+			w.WriteString("(local" + strings.Repeat(" i64", n) + ")\n")
 			var code []sexp
 			for i++; parts[i].list[0].atom != "end"; i++ {
 				code = append(code, parts[i])

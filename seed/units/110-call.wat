@@ -7,7 +7,7 @@
 ;; so the call site never needs to know which kind f is.
 
 ;; code_of(f) -> the slot that runs f. Traps unless f is a procedure.
-(func $code_of (export "code_of") (param $f i32) (result i32)
+(func $code_of (export "code_of") (param $f i64) (result i32)
   (if (call $is_compiled (local.get $f))
     (then (return (call $compiled_code (local.get $f)))))
   (if (call $is_closure (local.get $f))
@@ -21,8 +21,8 @@
 ;; finish_apply(f, args) -> the value of f applied to args, by running the
 ;; evaluator until that call returns. It may be entered while an evaluator is
 ;; already running: the frames below HALT are not touched.
-(func $finish_apply (param $f i32) (param $args i32) (result i32)
-  (call $push (i32.const 0))                        ;; HALT
+(func $finish_apply (param $f i64) (param $args i64) (result i64)
+  (call $push (i64.const 0))                        ;; HALT
   (call $run (call $apply (local.get $f) (local.get $args))))
 
 ;; slot 1: a closure called from compiled code
@@ -33,7 +33,7 @@
 ;; the evaluator's machine; the others are a direct call.
 (func $call_primitive (type $proc)
   (local $id i32)
-  (local $args i32)
+  (local $args i64)
   (local.set $id (call $prim_id (local.get 0)))
   (local.set $args (call $pop_args (local.get 1)))
   (if (i32.or (i32.eq (local.get $id) (i32.const 28))

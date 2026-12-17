@@ -161,11 +161,11 @@ call closure_params $c => $params
 call closure_body $c => $body
 call closure_env $c => $env
 
-== a closure cell is 16 bytes
+== a closure cell is 32 bytes
 call make_closure nil nil nil => $a
-call heap_used => 16
-call make_closure nil nil nil => $b
 call heap_used => 32
+call make_closure nil nil nil => $b
+call heap_used => 64
 
 == the closure accessors trap on anything else
 call closure_params nil => trap

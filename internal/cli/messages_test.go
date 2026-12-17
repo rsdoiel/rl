@@ -13,7 +13,7 @@ func TestCompileMessages(t *testing.T) {
 		{"; a ) here\n(write 1))", "the ) on line 2 closes nothing"},
 		{"(write 1)\n)", "the ) on line 2 closes nothing"},
 		{"(write (quote (. a)))", "bad input text"},
-		{"(write 3000000000)", "number out of range"},
+		{"(write 5000000000000000000)", "number out of range"},
 		{"(if)", "bad form: (if)"},
 		{"(define (f) (define y 1) y)", "define below top level: "},
 		{"(define-macro (m) (car 5)) (m)", "not a pair: 5"},

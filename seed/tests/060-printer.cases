@@ -19,9 +19,9 @@ call out_len => 7
 
 == print_int extremes
 call out_reset =>
-call print_int 1073741823 =>
-call print_int -1073741824 =>
-get 0x4100 21 => "1073741823-1073741824"
+call print_int 4611686018427387903 =>
+call print_int -4611686018427387904 =>
+get 0x4100 39 => "4611686018427387903-4611686018427387904"
 
 == print fixnums
 call out_reset =>

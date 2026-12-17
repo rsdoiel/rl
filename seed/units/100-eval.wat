@@ -28,7 +28,7 @@
 (data (i32.const 0x48) "define-macro")
 
 ;; intern_const(addr, len) -> the interned symbol for the bytes at addr
-(func $intern_const (param $addr i32) (param $len i32) (result i32)
+(func $intern_const (param $addr i32) (param $len i32) (result i64)
   (call $intern (local.get $addr) (local.get $len)))
 
 ;; A closure is a 16-byte headerless cell: params, body, env, and a word that is
@@ -36,38 +36,38 @@
 
 ;; make_closure(params, body, env) -> a new closure
 (func $make_closure (export "make_closure")
-    (param $params i32) (param $body i32) (param $env i32) (result i32)
+    (param $params i64) (param $body i64) (param $env i64) (result i64)
   (local $addr i32)
-  (local.set $addr (call $alloc (i32.const 16)))
-  (i32.store (local.get $addr) (local.get $params))
-  (i32.store offset=4 (local.get $addr) (local.get $body))
-  (i32.store offset=8 (local.get $addr) (local.get $env))
-  (i32.store offset=12 (local.get $addr) (i32.const 0))
-  (i32.or (local.get $addr) (i32.const 6)))
+  (local.set $addr (call $alloc (i32.const 32)))
+  (i64.store (local.get $addr) (local.get $params))
+  (i64.store offset=8 (local.get $addr) (local.get $body))
+  (i64.store offset=16 (local.get $addr) (local.get $env))
+  (i64.store offset=24 (local.get $addr) (i64.const 0))
+  (i64.extend_i32_u (i32.or (local.get $addr) (i32.const 6))))
 
 ;; check_closure(v) -> the cell address (v with the tag bits cleared); traps
 ;; unless v is a closure
-(func $check_closure (param $v i32) (result i32)
+(func $check_closure (param $v i64) (result i32)
   (if (i32.eqz (call $is_closure (local.get $v)))
     (then (call $fail (i32.const 11) (local.get $v))))
-  (i32.sub (local.get $v) (i32.const 6)))
+  (i32.sub (i32.wrap_i64 (local.get $v)) (i32.const 6)))
 
 ;; closure_params(c), closure_body(c), closure_env(c): the cell's fields
-(func $closure_params (export "closure_params") (param $c i32) (result i32)
-  (i32.load (call $check_closure (local.get $c))))
+(func $closure_params (export "closure_params") (param $c i64) (result i64)
+  (i64.load (call $check_closure (local.get $c))))
 
-(func $closure_body (export "closure_body") (param $c i32) (result i32)
-  (i32.load offset=4 (call $check_closure (local.get $c))))
+(func $closure_body (export "closure_body") (param $c i64) (result i64)
+  (i64.load offset=8 (call $check_closure (local.get $c))))
 
-(func $closure_env (export "closure_env") (param $c i32) (result i32)
-  (i32.load offset=8 (call $check_closure (local.get $c))))
+(func $closure_env (export "closure_env") (param $c i64) (result i64)
+  (i64.load offset=16 (call $check_closure (local.get $c))))
 
 ;; eval_init(): make a stack, empty the globals, intern the special form names,
 ;; and define the primitives.
 ;; Call it once before eval. Calling it again discards all global definitions.
 (func $eval_init (export "eval_init")
   (call $stack_init)
-  (global.set $genv (i32.const 2))
+  (global.set $genv (i64.const 2))
   (global.set $s_quote (call $intern_const (i32.const 0x10) (i32.const 5)))
   (global.set $s_if    (call $intern_const (i32.const 0x18) (i32.const 2)))
   (global.set $s_begin (call $intern_const (i32.const 0x20) (i32.const 5)))
@@ -79,7 +79,7 @@
   (call $bind_primitives))
 
 ;; eval_quote(form) -> mode 1: (quote x) is x, unevaluated
-(func $eval_quote (param $form i32) (result i32)
+(func $eval_quote (param $form i64) (result i32)
   (call $check_len (local.get $form) (i32.const 2) (i32.const 2))
   (global.set $val (call $car (call $cdr (local.get $form))))
   (i32.const 1))
@@ -87,46 +87,46 @@
 ;; eval_if(form) -> mode 0: (if test then [else]).
 ;; Pushes IF [env then else] and starts evaluating test. A missing else is the
 ;; unspecified value (34), which evaluates to itself.
-(func $eval_if (param $form i32) (result i32)
-  (local $rest i32)
-  (local $else i32)
+(func $eval_if (param $form i64) (result i32)
+  (local $rest i64)
+  (local $else i64)
   (call $check_len (local.get $form) (i32.const 3) (i32.const 4))
   (local.set $rest (call $cdr (local.get $form)))             ;; (test then [else])
-  (local.set $else (i32.const 34))
+  (local.set $else (i64.const 34))
   (if (i32.eqz (call $is_nil (call $cdr (call $cdr (local.get $rest)))))
     (then (local.set $else (call $car (call $cdr (call $cdr (local.get $rest)))))))
   (call $push (global.get $env))
   (call $push (call $car (call $cdr (local.get $rest))))      ;; then
   (call $push (local.get $else))
-  (call $push (i32.const 1))                                  ;; kind IF
+  (call $push (i64.const 1))                                  ;; kind IF
   (global.set $ex (call $car (local.get $rest)))              ;; test
   (i32.const 0))
 
 ;; run_body(body) -> mode 0: evaluate the non-empty list of forms body in $env.
 ;; The last form is evaluated with no frame left behind (a tail position);
 ;; earlier ones keep SEQ [env rest].
-(func $run_body (param $body i32) (result i32)
+(func $run_body (param $body i64) (result i32)
   (if (i32.eqz (call $is_nil (call $cdr (local.get $body))))
     (then
       (call $push (global.get $env))
       (call $push (call $cdr (local.get $body)))              ;; the forms still to run
-      (call $push (i32.const 2))))                            ;; kind SEQ
+      (call $push (i64.const 2))))                            ;; kind SEQ
   (global.set $ex (call $car (local.get $body)))
   (i32.const 0))
 
 ;; eval_begin(form) -> next mode: (begin f1 f2 ...). Empty gives unspecified.
-(func $eval_begin (param $form i32) (result i32)
-  (local $body i32)
+(func $eval_begin (param $form i64) (result i32)
+  (local $body i64)
   (local.set $body (call $cdr (local.get $form)))
   (call $check_len (local.get $form) (i32.const 1) (i32.const 0x7FFFFFFF))
   (if (call $is_nil (local.get $body))
-    (then (global.set $val (i32.const 34)) (return (i32.const 1))))
+    (then (global.set $val (i64.const 34)) (return (i32.const 1))))
   (call $run_body (local.get $body)))
 
 ;; eval_lambda(form) -> mode 1: (lambda (param ...) body ...) makes a closure over
 ;; the current $env. check_params says what the parameter list may be:
 ;; (a b), (a . rest) or a lone symbol.
-(func $eval_lambda (param $form i32) (result i32)
+(func $eval_lambda (param $form i64) (result i32)
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
   (call $check_params (call $car (call $cdr (local.get $form))))
   (global.set $val
@@ -137,7 +137,7 @@
   (i32.const 1))
 
 ;; check_name(v) -> v; traps unless v is a symbol
-(func $check_name (param $v i32) (result i32)
+(func $check_name (param $v i64) (result i64)
   (if (i32.eqz (call $is_symbol (local.get $v)))
     (then (call $fail (i32.const 9) (local.get $v))))
   (local.get $v))
@@ -146,9 +146,9 @@
 ;;   (define name expr)           push DEF [name], evaluate expr
 ;;   (define (name p ...) body)   the same as (define name (lambda (p ...) body)),
 ;;                                but the closure is made here, so no form is built
-(func $eval_define (param $form i32) (result i32)
-  (local $target i32)
-  (local $params i32)
+(func $eval_define (param $form i64) (result i32)
+  (local $target i64)
+  (local $params i64)
   (if (i32.eqz (call $is_nil (global.get $env)))
     (then (call $fail (i32.const 14) (local.get $form))))
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
@@ -162,20 +162,20 @@
         (call $make_closure (local.get $params)
                             (call $cdr (call $cdr (local.get $form)))
                             (global.get $env)))
-      (global.set $val (i32.const 34))
+      (global.set $val (i64.const 34))
       (return (i32.const 1))))
   (call $check_len (local.get $form) (i32.const 3) (i32.const 3))
   (call $push (call $check_name (local.get $target)))
-  (call $push (i32.const 4))                                  ;; kind DEF
+  (call $push (i64.const 4))                                  ;; kind DEF
   (global.set $ex (call $car (call $cdr (call $cdr (local.get $form)))))
   (i32.const 0))
 
 ;; eval_define_macro(form) -> mode 1: (define-macro (name p ...) body ...) makes a
 ;; closure, marks it as a macro and binds name to it. Top level only.
-(func $eval_define_macro (param $form i32) (result i32)
-  (local $target i32)
-  (local $params i32)
-  (local $c i32)
+(func $eval_define_macro (param $form i64) (result i32)
+  (local $target i64)
+  (local $params i64)
+  (local $c i64)
   (if (i32.eqz (call $is_nil (global.get $env)))
     (then (call $fail (i32.const 14) (local.get $form))))
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
@@ -185,20 +185,21 @@
   (local.set $c (call $make_closure (local.get $params)
                                     (call $cdr (call $cdr (local.get $form)))
                                     (global.get $env)))
-  (i32.store offset=12 (i32.sub (local.get $c) (i32.const 6)) (i32.const 1))
+  (i64.store offset=24
+    (i32.sub (i32.wrap_i64 (local.get $c)) (i32.const 6)) (i64.const 1))
   (call $global_define
     (call $check_name (call $car (local.get $target)))
     (local.get $c))
-  (global.set $val (i32.const 34))
+  (global.set $val (i64.const 34))
   (i32.const 1))
 
 ;; eval_set(form) -> mode 0: (set! name expr). Pushes SET [env name] and
 ;; evaluates expr; the binding is looked up when the value comes back.
-(func $eval_set (param $form i32) (result i32)
+(func $eval_set (param $form i64) (result i32)
   (call $check_len (local.get $form) (i32.const 3) (i32.const 3))
   (call $push (global.get $env))
   (call $push (call $check_name (call $car (call $cdr (local.get $form)))))
-  (call $push (i32.const 5))                                  ;; kind SET
+  (call $push (i64.const 5))                                  ;; kind SET
   (global.set $ex (call $car (call $cdr (call $cdr (local.get $form)))))
   (i32.const 0))
 
@@ -206,15 +207,15 @@
 ;; ((lambda (a b) body ...) x y) and evaluate that. The head of the new call is
 ;; a form starting with $s_lambda itself, so a variable named lambda cannot
 ;; change what let means.
-(func $eval_let (param $form i32) (result i32)
-  (local $list i32)
-  (local $b i32)
-  (local $params i32)
-  (local $inits i32)
+(func $eval_let (param $form i64) (result i32)
+  (local $list i64)
+  (local $b i64)
+  (local $params i64)
+  (local $inits i64)
   (call $check_len (local.get $form) (i32.const 3) (i32.const 0x7FFFFFFF))
   (local.set $list (call $car (call $cdr (local.get $form))))
-  (local.set $params (i32.const 2))
-  (local.set $inits (i32.const 2))
+  (local.set $params (i64.const 2))
+  (local.set $inits (i64.const 2))
   (block $done
     (loop $next
       (br_if $done (call $is_nil (local.get $list)))
@@ -236,17 +237,17 @@
 ;; eval_call(form) -> mode 0: start a call. Pushes ARGS [env todo done] with
 ;; todo = the operands after the operator and done = (), then evaluates the
 ;; operator. Operator and operands are evaluated left to right.
-(func $eval_call (param $form i32) (result i32)
+(func $eval_call (param $form i64) (result i32)
   (drop (call $list_length (local.get $form)))                ;; traps on (f . x)
   (call $push (global.get $env))
   (call $push (call $cdr (local.get $form)))
-  (call $push (i32.const 2))                                  ;; done = ()
-  (call $push (i32.const 3))                                  ;; kind ARGS
+  (call $push (i64.const 2))                                  ;; done = ()
+  (call $push (i64.const 3))                                  ;; kind ARGS
   (global.set $ex (call $car (local.get $form)))
   (i32.const 0))
 
 ;; push_args(args) -> argc: push the list's values, first one deepest
-(func $push_args (param $args i32) (result i32)
+(func $push_args (param $args i64) (result i32)
   (local $n i32)
   (block $done
     (loop $next
@@ -258,9 +259,9 @@
   (local.get $n))
 
 ;; pop_args(argc) -> the list of the top argc words, the deepest one first
-(func $pop_args (param $n i32) (result i32)
-  (local $args i32)
-  (local.set $args (i32.const 2))
+(func $pop_args (param $n i32) (result i64)
+  (local $args i64)
+  (local.set $args (i64.const 2))
   (block $done
     (loop $next
       (br_if $done (i32.eqz (local.get $n)))
@@ -284,7 +285,7 @@
 ;;   position is a tail call; the caller's frames restore its environment.
 ;; enter(f, args) -> next mode: $env becomes the closure's env plus one binding
 ;; per parameter (env_extend traps on a wrong argument count), and its body runs.
-(func $enter (param $f i32) (param $args i32) (result i32)
+(func $enter (param $f i64) (param $args i64) (result i32)
   (global.set $env
     (call $env_extend (call $closure_params (local.get $f))
                       (local.get $args)
@@ -295,22 +296,22 @@
   (if (call $is_nil (global.get $env))
     (then
       (global.set $env
-        (call $cons (call $cons (i32.const 2) (i32.const 2)) (i32.const 2)))))
+        (call $cons (call $cons (i64.const 2) (i64.const 2)) (i64.const 2)))))
   (call $run_body (call $closure_body (local.get $f))))
 
-(func $apply (param $f i32) (param $args i32) (result i32)
+(func $apply (param $f i64) (param $args i64) (result i32)
   (block $direct
     (loop $spread
-      (br_if $direct (i32.ne (local.get $f) (call $prim_value (i32.const 28))))
+      (br_if $direct (i64.ne (local.get $f) (call $prim_value (i32.const 28))))
       (call $check_len (local.get $args) (i32.const 2) (i32.const 0x7FFFFFFF))
       (local.set $f (call $car (local.get $args)))
       (local.set $args (call $apply_spread (call $cdr (local.get $args))))
       (br $spread)))
-  (if (i32.eq (local.get $f) (call $prim_value (i32.const 35)))
+  (if (i64.eq (local.get $f) (call $prim_value (i32.const 35)))
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
       (global.set $ex (call $car (local.get $args)))
-      (global.set $env (i32.const 2))
+      (global.set $env (i64.const 2))
       (return (i32.const 0))))
   (if (call $is_primitive (local.get $f))
     (then
@@ -333,8 +334,8 @@
 ;; step_eval() -> next mode: evaluate $ex in $env.
 ;;   symbol -> its value;   other non-pair -> itself;   pair -> special form
 (func $step_eval (result i32)
-  (local $form i32)
-  (local $head i32)
+  (local $form i64)
+  (local $head i64)
   (local.set $form (global.get $ex))
   (if (call $is_symbol (local.get $form))
     (then
@@ -366,13 +367,13 @@
 ;; step_return() -> next mode: give $val to the frame on top of the stack.
 ;; Pops in the reverse of the order the frame was pushed.
 (func $step_return (result i32)
-  (local $kind i32)
-  (local $a i32)
-  (local $b i32)
+  (local $kind i64)
+  (local $a i64)
+  (local $b i64)
   (local.set $kind (call $pop))
-  (if (i32.eqz (local.get $kind))                   ;; HALT: the answer is $val
+  (if (i64.eqz (local.get $kind))                   ;; HALT: the answer is $val
     (then (return (i32.const 2))))
-  (if (i32.eq (local.get $kind) (i32.const 1))      ;; IF: [env then else]
+  (if (i64.eq (local.get $kind) (i64.const 1))      ;; IF: [env then else]
     (then
       (local.set $a (call $pop))                    ;; else
       (local.set $b (call $pop))                    ;; then
@@ -380,9 +381,9 @@
       ;; only #f (10) is false; nil and 0 are true
       (global.set $ex
         (select (local.get $b) (local.get $a)
-                (i32.ne (global.get $val) (i32.const 10))))
+                (i64.ne (global.get $val) (i64.const 10))))
       (return (i32.const 0))))
-  (if (i32.eq (local.get $kind) (i32.const 2))      ;; SEQ: [env rest]
+  (if (i64.eq (local.get $kind) (i64.const 2))      ;; SEQ: [env rest]
     (then
       (local.set $a (call $pop))                    ;; rest, never empty
       (global.set $env (call $pop))
@@ -391,10 +392,10 @@
         (else
           (call $push (global.get $env))
           (call $push (call $cdr (local.get $a)))
-          (call $push (i32.const 2))))
+          (call $push (i64.const 2))))
       (global.set $ex (call $car (local.get $a)))
       (return (i32.const 0))))
-  (if (i32.eq (local.get $kind) (i32.const 3))      ;; ARGS: [env todo done]
+  (if (i64.eq (local.get $kind) (i64.const 3))      ;; ARGS: [env todo done]
     (then
       (local.set $a (call $pop))                    ;; done, newest value first
       (local.set $b (call $pop))                    ;; todo, the forms not yet started
@@ -404,7 +405,7 @@
       (if (i32.and (call $is_nil (local.get $a)) (call $is_macro (global.get $val)))
         (then
           (call $push (global.get $env))
-          (call $push (i32.const 6))                ;; kind EXPAND
+          (call $push (i64.const 6))                ;; kind EXPAND
           (return (call $enter (global.get $val) (local.get $b)))))
       (local.set $a (call $cons (global.get $val) (local.get $a)))
       (if (call $is_nil (local.get $b))
@@ -414,31 +415,31 @@
       (call $push (global.get $env))
       (call $push (call $cdr (local.get $b)))
       (call $push (local.get $a))
-      (call $push (i32.const 3))
+      (call $push (i64.const 3))
       (global.set $ex (call $car (local.get $b)))
       (return (i32.const 0))))
-  (if (i32.eq (local.get $kind) (i32.const 4))      ;; DEF: [name]
+  (if (i64.eq (local.get $kind) (i64.const 4))      ;; DEF: [name]
     (then
       (call $global_define (call $pop) (global.get $val))
-      (global.set $val (i32.const 34))
+      (global.set $val (i64.const 34))
       (return (i32.const 1))))
-  (if (i32.eq (local.get $kind) (i32.const 5))      ;; SET: [env name]
+  (if (i64.eq (local.get $kind) (i64.const 5))      ;; SET: [env name]
     (then
       (local.set $a (call $pop))                    ;; name
       (global.set $env (call $pop))
       (drop (call $set_cdr (call $env_lookup (local.get $a) (global.get $env))
                            (global.get $val)))
-      (global.set $val (i32.const 34))
+      (global.set $val (i64.const 34))
       (return (i32.const 1))))
-  (if (i32.eq (local.get $kind) (i32.const 6))      ;; EXPAND: [env]
+  (if (i64.eq (local.get $kind) (i64.const 6))      ;; EXPAND: [env]
     (then
       (global.set $env (call $pop))
       (global.set $ex (global.get $val))
       (return (i32.const 0))))
-  (call $fail (i32.const 20) (i32.const 34)) unreachable)
+  (call $fail (i32.const 20) (i64.const 34)) unreachable)
 
 ;; run(mode) -> $val: step the machine from that mode until a HALT frame
-(func $run (param $mode i32) (result i32)
+(func $run (param $mode i32) (result i64)
   (loop $step
     (if (i32.eqz (local.get $mode))
       (then (local.set $mode (call $step_eval)))
@@ -448,8 +449,8 @@
 
 ;; eval(expr) -> the value of expr in the empty local environment. Requires
 ;; eval_init to have been called (push traps otherwise). Leaves the stack as it found it.
-(func $eval (export "eval") (param $expr i32) (result i32)
+(func $eval (export "eval") (param $expr i64) (result i64)
   (global.set $ex (local.get $expr))
-  (global.set $env (i32.const 2))
-  (call $push (i32.const 0))                        ;; HALT
+  (global.set $env (i64.const 2))
+  (call $push (i64.const 0))                        ;; HALT
   (call $run (i32.const 0)))

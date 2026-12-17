@@ -13,8 +13,8 @@
 ;; or 0 when there is none. 0 is safe as "none" because no object lives at 0.
 ;; car traps if an element of list is not a pair, and cdr traps if list is
 ;; improper, so a malformed environment never reads garbage.
-(func $find_binding (param $sym i32) (param $list i32) (result i32)
-  (local $b i32)
+(func $find_binding (param $sym i64) (param $list i64) (result i64)
+  (local $b i64)
   (block $done
     (loop $next
       ;; stack is empty at each statement: every call below consumes its operands
@@ -24,14 +24,14 @@
         (then (return (local.get $b))))
       (local.set $list (call $cdr (local.get $list)))
       (br $next)))
-  (i32.const 0))
+  (i64.const 0))
 
 ;; check_bound(cell) -> the value in cell. A global cell that global_cell made
 ;; and nothing has defined holds unbound (42): error 5, with the cell's symbol.
-(func $check_bound (param $cell i32) (result i32)
-  (local $v i32)
+(func $check_bound (param $cell i64) (result i64)
+  (local $v i64)
   (local.set $v (call $cdr (local.get $cell)))
-  (if (i32.eq (local.get $v) (i32.const 42))
+  (if (i64.eq (local.get $v) (i64.const 42))
     (then (call $fail (i32.const 5) (call $car (local.get $cell)))))
   (local.get $v))
 
@@ -39,12 +39,12 @@
 ;; Traps if sym is not bound anywhere, or if its binding holds unbound. Symbol
 ;; lookup and set! both come through here. The caller gets the pair, not the value,
 ;; so set! can store through it with set_cdr.
-(func $env_lookup (export "env_lookup") (param $sym i32) (param $env i32) (result i32)
-  (local $b i32)
+(func $env_lookup (export "env_lookup") (param $sym i64) (param $env i64) (result i64)
+  (local $b i64)
   (local.set $b (call $find_binding (local.get $sym) (local.get $env)))
-  (if (i32.eqz (local.get $b))
+  (if (i64.eqz (local.get $b))
     (then (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))))
-  (if (i32.eqz (local.get $b))
+  (if (i64.eqz (local.get $b))
     (then (call $fail (i32.const 5) (local.get $sym))))
   (drop (call $check_bound (local.get $b)))
   (local.get $b))
@@ -56,8 +56,8 @@
 ;; symbol. Allocation order: the inner cons builds the binding, the outer cons
 ;; links it onto env.
 (func $env_extend (export "env_extend")
-    (param $params i32) (param $args i32) (param $env i32) (result i32)
-  (local $all i32)
+    (param $params i64) (param $args i64) (param $env i64) (result i64)
+  (local $all i64)
   (local.set $all (local.get $args))
   (block $done
     (loop $next
@@ -85,7 +85,7 @@
 ;; check_params(params): trap unless params is nil, a symbol, or a list of
 ;; symbols ending in nil or a symbol. lambda and define check when the procedure
 ;; is made, not when it is first called.
-(func $check_params (export "check_params") (param $params i32)
+(func $check_params (export "check_params") (param $params i64)
   (block $done
     (loop $next
       (br_if $done (i32.eqz (call $is_pair (local.get $params))))
@@ -98,10 +98,10 @@
 
 ;; global_define(sym, v): update the binding in $genv, or put a new one in front.
 ;; Updating in place (set_cdr) keeps closures that already saw the binding correct.
-(func $global_define (export "global_define") (param $sym i32) (param $v i32)
-  (local $b i32)
+(func $global_define (export "global_define") (param $sym i64) (param $v i64)
+  (local $b i64)
   (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))
-  (if (local.get $b)
+  (if (i64.ne (local.get $b) (i64.const 0))
     (then (drop (call $set_cdr (local.get $b) (local.get $v))))
     (else
       (global.set $genv
@@ -113,35 +113,35 @@
 ;; global_cell(sym) -> the (sym . value) pair of the global sym. When there is
 ;; none it makes one holding unbound, so a procedure can name a global that is
 ;; defined later.
-(func $global_cell (export "global_cell") (param $sym i32) (result i32)
-  (local $b i32)
+(func $global_cell (export "global_cell") (param $sym i64) (result i64)
+  (local $b i64)
   (if (i32.eqz (call $is_symbol (local.get $sym)))
     (then (call $fail (i32.const 9) (local.get $sym))))
   (local.set $b (call $find_binding (local.get $sym) (global.get $genv)))
-  (if (i32.eqz (local.get $b))
+  (if (i64.eqz (local.get $b))
     (then
-      (local.set $b (call $cons (local.get $sym) (i32.const 42)))
+      (local.set $b (call $cons (local.get $sym) (i64.const 42)))
       (global.set $genv (call $cons (local.get $b) (global.get $genv)))))
   (local.get $b))
 
 ;; global_ref(cell) -> the value of the global; error 5 if it is unbound.
-(func $global_ref (export "global_ref") (param $cell i32) (result i32)
+(func $global_ref (export "global_ref") (param $cell i64) (result i64)
   (call $check_bound (local.get $cell)))
 
 ;; global_set(cell, v) -> unspecified: set! on a global, which must be bound.
 ;; define does not come here: it writes the cell with set_cdr.
-(func $global_set (export "global_set") (param $cell i32) (param $v i32) (result i32)
+(func $global_set (export "global_set") (param $cell i64) (param $v i64) (result i64)
   (drop (call $check_bound (local.get $cell)))
   (drop (call $set_cdr (local.get $cell) (local.get $v)))
-  (i32.const 34))
+  (i64.const 34))
 
 ;; list_reverse(l) -> a new list with the elements in the opposite order.
 ;; Traps if l is not a proper list. Consing onto an accumulator reverses for free.
-(func $list_reverse (export "list_reverse") (param $l i32) (result i32)
-  (local $acc i32)
-  (local $all i32)
+(func $list_reverse (export "list_reverse") (param $l i64) (result i64)
+  (local $acc i64)
+  (local $all i64)
   (local.set $all (local.get $l))
-  (local.set $acc (i32.const 2))
+  (local.set $acc (i64.const 2))
   (block $done
     (loop $next
       (br_if $done (i32.eqz (call $is_pair (local.get $l))))
@@ -153,9 +153,9 @@
   (local.get $acc))
 
 ;; list_length(l) -> the number of pairs in l. Traps if l is not a proper list.
-(func $list_length (export "list_length") (param $l i32) (result i32)
+(func $list_length (export "list_length") (param $l i64) (result i32)
   (local $n i32)
-  (local $all i32)
+  (local $all i64)
   (local.set $all (local.get $l))
   (block $done
     (loop $next
@@ -169,7 +169,7 @@
 
 ;; check_len(form, min, max): trap unless form is a proper list whose length is
 ;; between min and max inclusive. list_length itself traps on an improper list.
-(func $check_len (export "check_len") (param $form i32) (param $min i32) (param $max i32)
+(func $check_len (export "check_len") (param $form i64) (param $min i32) (param $max i32)
   (local $n i32)
   (local.set $n (call $list_length (local.get $form)))
   (if (i32.or (i32.lt_u (local.get $n) (local.get $min))

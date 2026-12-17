@@ -112,8 +112,8 @@ text eval_print "(+ 1)" => trap
 text eval_print "(+ 1 2 3)" => trap
 text eval_print "(car)" => trap
 text eval_print "(+ 1 (quote a))" => trap
-text eval_print "(+ 1073741823 1)" => trap
-text eval_print "(* 32768 32768)" => trap
+text eval_print "(+ 4611686018427387903 1)" => trap
+text eval_print "(* 2147483648 2147483648)" => trap
 text eval_print "(quotient 1 0)" => trap
 text eval_print "(car 1)" => trap
 
@@ -307,13 +307,18 @@ text eval_print "(bytevector? (list 1 2))" => "#f"
 text eval_print "(bytevector-u8-set! b 0 1)" => ""
 text eval_print "(bytevector-u8-ref b 3)" => trap
 
+== numbers past 31 bits
+text eval_print "(+ 1073741823 1)" => "1073741824"
+text eval_print "(* 1000000000 1000000000)" => "1000000000000000000"
+text eval_print "(quotient -4611686018427387904 2)" => "-2305843009213693952"
+
 == bit operations
 text eval_print "(bitwise-and 12 10)" => "8"
 text eval_print "(bitwise-or 12 10)" => "14"
 text eval_print "(bitwise-xor 12 10)" => "6"
 text eval_print "(arithmetic-shift 1 10)" => "1024"
 text eval_print "(arithmetic-shift -16 -2)" => "-4"
-text eval_print "(arithmetic-shift 1 30)" => trap
+text eval_print "(arithmetic-shift 1 62)" => trap
 
 == list
 text eval_print "(list)" => "()"
@@ -467,13 +472,13 @@ text eval_print "(+ 1 #t)" => trap
 call err_code => 2
 call err_value => true
 
-== code 3: a number outside 31 bits
-text eval_print "(+ 1073741823 1)" => trap
+== code 3: a number outside 63 bits
+text eval_print "(+ 4611686018427387903 1)" => trap
 call err_code => 3
 call err_value => 34
-text eval_print "9999999999" => trap
+text eval_print "99999999999999999999" => trap
 call err_code => 3
-text eval_print "(arithmetic-shift 1 40)" => trap
+text eval_print "(arithmetic-shift 1 70)" => trap
 call err_code => 3
 
 == code 4: division by zero reports the dividend

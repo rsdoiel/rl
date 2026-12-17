@@ -19,7 +19,7 @@
 ;; here: they need the evaluator's machine, so unit 100 handles them.
 ;;
 ;; Fixnums are tagged (n << 1 | 1), so these functions untag with unfix, compute
-;; on plain i32 or i64, check that the answer still fits 31 bits, and tag again
+;; on i64, check that the answer still fits 63 bits, and tag again
 ;; with fix. Overflow is a trap, never a silent wrap (contract open question 3).
 
 ;; The names, NUL-separated, ended by an empty name (a second NUL). The table
@@ -30,73 +30,79 @@
   "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00bytevector?\00symbol->bytevector\00read\00eof-object?\00write-bytevector\00write\00eval\00write-error\00\00")
 
 ;; prim_value(id) -> the primitive value with that id
-(func $prim_value (export "prim_value") (param $id i32) (result i32)
-  (i32.or (i32.shl (local.get $id) (i32.const 8)) (i32.const 0x42)))
+(func $prim_value (export "prim_value") (param $id i32) (result i64)
+  (i64.extend_i32_u (i32.or (i32.shl (local.get $id) (i32.const 8)) (i32.const 0x42))))
 
 ;; prim_id(v) -> the id of a primitive. Traps unless v is a primitive.
-(func $prim_id (export "prim_id") (param $v i32) (result i32)
+(func $prim_id (export "prim_id") (param $v i64) (result i32)
   (if (i32.eqz (call $is_primitive (local.get $v)))
     (then (call $fail (i32.const 11) (local.get $v))))
-  (i32.shr_u (local.get $v) (i32.const 8)))
+  (i32.wrap_i64 (i64.shr_u (local.get $v) (i64.const 8))))
 
 ;; make_bool(x) -> true (18) if x is non-zero, else false (10)
-(func $make_bool (export "make_bool") (param $x i32) (result i32)
-  (select (i32.const 18) (i32.const 10) (local.get $x)))
+(func $make_bool (export "make_bool") (param $x i32) (result i64)
+  (select (i64.const 18) (i64.const 10) (local.get $x)))
 
-;; num_add(a, b), num_sub(a, b): fixnum results. Both operands are 31-bit, so
-;; the i32 sum or difference cannot itself overflow; only the 31-bit check can fail.
-(func $num_add (export "num_add") (param $a i32) (param $b i32) (result i32)
-  (call $fix31 (i32.add (call $unfix (call $check_fix (local.get $a)))
+;; num_add(a, b), num_sub(a, b): fixnum results. Both operands are 63-bit, so
+;; the i64 sum or difference cannot itself overflow; only the 63-bit check can fail.
+(func $num_add (export "num_add") (param $a i64) (param $b i64) (result i64)
+  (call $fix63 (i64.add (call $unfix (call $check_fix (local.get $a)))
                         (call $unfix (call $check_fix (local.get $b))))))
 
-(func $num_sub (export "num_sub") (param $a i32) (param $b i32) (result i32)
-  (call $fix31 (i32.sub (call $unfix (call $check_fix (local.get $a)))
+(func $num_sub (export "num_sub") (param $a i64) (param $b i64) (result i64)
+  (call $fix63 (i64.sub (call $unfix (call $check_fix (local.get $a)))
                         (call $unfix (call $check_fix (local.get $b))))))
 
-;; num_mul(a, b): the product of two 31-bit numbers needs up to 62 bits, so it
-;; is computed in i64 and wrapped back to i32 only if it survives a round trip.
-(func $num_mul (export "num_mul") (param $a i32) (param $b i32) (result i32)
+;; num_mul(a, b): the product of two 63-bit numbers can leave i64, which has no
+;; wider type here, so the wrapped product is divided back to find that.
+(func $num_mul (export "num_mul") (param $a i64) (param $b i64) (result i64)
+  (local $x i64)
+  (local $y i64)
   (local $p i64)
-  (local.set $p
-    (i64.mul (i64.extend_i32_s (call $unfix (call $check_fix (local.get $a))))
-             (i64.extend_i32_s (call $unfix (call $check_fix (local.get $b))))))
-  (if (i64.ne (i64.extend_i32_s (i32.wrap_i64 (local.get $p))) (local.get $p))
-    (then (call $fail (i32.const 3) (i32.const 34))))
-  (call $fix31 (i32.wrap_i64 (local.get $p))))
+  (local.set $x (call $unfix (call $check_fix (local.get $a))))
+  (local.set $y (call $unfix (call $check_fix (local.get $b))))
+  (local.set $p (i64.mul (local.get $x) (local.get $y)))
+  ;; a product that left i64 does not divide back. x is not zero here, and the
+  ;; one division that would trap needs y = -2^63, which no fixnum is.
+  (if (i64.ne (local.get $x) (i64.const 0))
+    (then
+      (if (i64.ne (i64.div_s (local.get $p) (local.get $x)) (local.get $y))
+        (then (call $fail (i32.const 3) (i64.const 34))))))
+  (call $fix63 (local.get $p)))
 
 ;; num_quotient(a, b): truncated division. Traps on b == 0. The one quotient
-;; that overflows 31 bits, -2^30 / -1, is caught by fix31.
-(func $num_quotient (export "num_quotient") (param $a i32) (param $b i32) (result i32)
-  (local $y i32)
+;; that overflows 63 bits, -2^62 / -1, is caught by fix63.
+(func $num_quotient (export "num_quotient") (param $a i64) (param $b i64) (result i64)
+  (local $y i64)
   (local.set $y (call $unfix (call $check_fix (local.get $b))))
-  (if (i32.eqz (local.get $y))
+  (if (i64.eqz (local.get $y))
     (then (call $fail (i32.const 4) (local.get $a))))
-  (call $fix31 (i32.div_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
+  (call $fix63 (i64.div_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
 
 ;; num_remainder(a, b): the remainder has the sign of a. Traps on b == 0.
-(func $num_remainder (export "num_remainder") (param $a i32) (param $b i32) (result i32)
-  (local $y i32)
+(func $num_remainder (export "num_remainder") (param $a i64) (param $b i64) (result i64)
+  (local $y i64)
   (local.set $y (call $unfix (call $check_fix (local.get $b))))
-  (if (i32.eqz (local.get $y))
+  (if (i64.eqz (local.get $y))
     (then (call $fail (i32.const 4) (local.get $a))))
-  (call $fix31 (i32.rem_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
+  (call $fix63 (i64.rem_s (call $unfix (call $check_fix (local.get $a))) (local.get $y))))
 
 ;; num_eq, num_lt, num_gt: compare two fixnums, giving true or false. Tagged
 ;; fixnums keep their order, but untagging first keeps the intent obvious.
-(func $num_eq (export "num_eq") (param $a i32) (param $b i32) (result i32)
-  (call $make_bool (i32.eq (call $unfix (call $check_fix (local.get $a)))
+(func $num_eq (export "num_eq") (param $a i64) (param $b i64) (result i64)
+  (call $make_bool (i64.eq (call $unfix (call $check_fix (local.get $a)))
                            (call $unfix (call $check_fix (local.get $b))))))
 
-(func $num_lt (export "num_lt") (param $a i32) (param $b i32) (result i32)
-  (call $make_bool (i32.lt_s (call $unfix (call $check_fix (local.get $a)))
+(func $num_lt (export "num_lt") (param $a i64) (param $b i64) (result i64)
+  (call $make_bool (i64.lt_s (call $unfix (call $check_fix (local.get $a)))
                              (call $unfix (call $check_fix (local.get $b))))))
 
-(func $num_gt (export "num_gt") (param $a i32) (param $b i32) (result i32)
-  (call $make_bool (i32.gt_s (call $unfix (call $check_fix (local.get $a)))
+(func $num_gt (export "num_gt") (param $a i64) (param $b i64) (result i64)
+  (call $make_bool (i64.gt_s (call $unfix (call $check_fix (local.get $a)))
                              (call $unfix (call $check_fix (local.get $b))))))
 
 ;; arg(args, n) -> element n (from 0) of the argument list
-(func $arg (param $args i32) (param $n i32) (result i32)
+(func $arg (param $args i64) (param $n i32) (result i64)
   (block $done
     (loop $next
       (br_if $done (i32.eqz (local.get $n)))
@@ -107,8 +113,8 @@
 
 ;; call_prim2(id, args) -> the result of a tier 2 primitive, id 17 or higher.
 ;; Traps on apply (28), eval (35), an unknown id or the wrong number of arguments.
-(func $call_prim2 (param $id i32) (param $args i32) (result i32)
-  (local $fill i32)
+(func $call_prim2 (param $id i32) (param $args i64) (result i64)
+  (local $fill i64)
   (if (i32.eq (local.get $id) (i32.const 17))             ;; (n) or (n fill)
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 2))
@@ -151,7 +157,7 @@
   (if (i32.eq (local.get $id) (i32.const 26))
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
-      (return (call $fix31 (call $list_length (call $car (local.get $args)))))))
+      (return (call $fix (call $list_length (call $car (local.get $args)))))))
   (if (i32.eq (local.get $id) (i32.const 27))
     (then (return (call $list_append (local.get $args)))))
   (if (i32.eq (local.get $id) (i32.const 29))
@@ -183,9 +189,9 @@
 ;; call_prim(id, args) -> the primitive's result. args is the list of already
 ;; evaluated arguments. Traps on an unknown id or the wrong number of arguments.
 ;; The if-chain is the switch: the first id that matches returns.
-(func $call_prim (export "call_prim") (param $id i32) (param $args i32) (result i32)
-  (local $a i32)
-  (local $b i32)
+(func $call_prim (export "call_prim") (param $id i32) (param $args i64) (result i64)
+  (local $a i64)
+  (local $b i64)
   (if (i32.gt_u (local.get $id) (i32.const 16))
     (then (return (call $call_prim2 (local.get $id) (local.get $args)))))
   (if (i32.ge_u (local.get $id) (i32.const 10))
@@ -229,7 +235,7 @@
   (if (i32.eq (local.get $id) (i32.const 15))
     (then (return (call $make_bool (call $is_symbol (local.get $a))))))
   ;; id 16, not: only false is false
-  (call $make_bool (i32.eq (local.get $a) (i32.const 10))))
+  (call $make_bool (i64.eq (local.get $a) (i64.const 10))))
 
 ;; bind_primitives(): define every primitive in $genv, under the names in the
 ;; table at 0x7F00, numbered by position. Walks the table with one pointer: find

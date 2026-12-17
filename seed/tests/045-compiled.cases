@@ -19,14 +19,14 @@ call compiled_ref $f 0 => fix(5)
 call compiled_ref $f 1 => true
 call compiled_code $f => 3
 
-== the object takes 8 + 4n bytes, rounded up to 8
+== the object takes 8 + 8n bytes
 call heap_used => 0
 call make_compiled 0 0 => $a
 call heap_used => 8
 call make_compiled 0 1 => $b
 call heap_used => 24
 call make_compiled 0 2 => $c
-call heap_used => 40
+call heap_used => 48
 
 == is_compiled is 0 for everything else
 call is_compiled fix(3) => 0

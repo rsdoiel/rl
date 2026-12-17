@@ -55,9 +55,9 @@ call intern 0x100 3 => $abc
 == intern allocates only for new names
 put 0x100 "abc"
 call intern 0x100 3 => _
-call heap_used => 16
+call heap_used => 24
 call intern 0x100 3 => _
-call heap_used => 16
+call heap_used => 24
 
 == intern handles the empty name
 call intern 0x100 0 => $e

@@ -66,8 +66,8 @@ call bit_xor fix(12) fix(10) => fix(6)
 call bit_and fix(-1) fix(255) => fix(255)
 call bit_or fix(-256) fix(15) => fix(-241)
 call bit_xor fix(-1) fix(5) => fix(-6)
-call bit_and fix(-1073741824) fix(1073741823) => fix(0)
-call bit_xor fix(-1073741824) fix(1073741823) => fix(-1)
+call bit_and fix(-4611686018427387904) fix(4611686018427387903) => fix(0)
+call bit_xor fix(-4611686018427387904) fix(4611686018427387903) => fix(-1)
 call bit_and nil fix(1) => trap
 call bit_or fix(1) true => trap
 call bit_xor nil nil => trap
@@ -80,22 +80,29 @@ call arithmetic_shift fix(256) fix(-4) => fix(16)
 call arithmetic_shift fix(-5) fix(-1) => fix(-3)
 
 == arithmetic_shift right past the width keeps only the sign
-call arithmetic_shift fix(1073741823) fix(-31) => fix(0)
-call arithmetic_shift fix(1073741823) fix(-32) => fix(0)
-call arithmetic_shift fix(-1) fix(-33) => fix(-1)
-call arithmetic_shift fix(-7) fix(-1073741824) => fix(-1)
+call arithmetic_shift fix(4611686018427387903) fix(-63) => fix(0)
+call arithmetic_shift fix(4611686018427387903) fix(-64) => fix(0)
+call arithmetic_shift fix(-1) fix(-65) => fix(-1)
+call arithmetic_shift fix(-7) fix(-4611686018427387904) => fix(-1)
 
-== arithmetic_shift left traps past 31 bits
-call arithmetic_shift fix(1) fix(29) => fix(536870912)
-call arithmetic_shift fix(1) fix(30) => trap
-call arithmetic_shift fix(-1) fix(30) => fix(-1073741824)
-call arithmetic_shift fix(-1) fix(31) => trap
-call arithmetic_shift fix(3) fix(30) => trap
-call arithmetic_shift fix(1) fix(32) => trap
+== arithmetic_shift left traps past 63 bits
+call arithmetic_shift fix(1) fix(61) => fix(2305843009213693952)
+call arithmetic_shift fix(1) fix(62) => trap
+call arithmetic_shift fix(-1) fix(62) => fix(-4611686018427387904)
+call arithmetic_shift fix(-1) fix(63) => trap
+call arithmetic_shift fix(3) fix(62) => trap
+call arithmetic_shift fix(4) fix(62) => trap
 call arithmetic_shift fix(1) fix(64) => trap
 call arithmetic_shift fix(0) fix(1000) => fix(0)
 call arithmetic_shift nil fix(1) => trap
 call arithmetic_shift fix(1) nil => trap
+
+== a bytevector index or length is not cut to 32 bits
+call make_bytevector fix(4) fix(0) => $b
+call bytevector_ref $b fix(4294967296) => trap
+call bytevector_set $b fix(4294967297) fix(1) => trap
+call make_bytevector fix(4294967297) fix(0) => trap
+call bytevector_ref $b fix(0) => fix(0)
 
 == list_append shares the last argument and copies the others
 call cons fix(2) nil => $b

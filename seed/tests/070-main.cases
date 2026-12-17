@@ -24,7 +24,7 @@ text read_print "   ; nothing" => ""
 == bad input traps
 text read_print "(1" => trap
 text read_print ")" => trap
-text read_print "2000000000" => trap
+text read_print "20000000000000000000" => trap
 
 == a deep list
 text read_print "((((((((((((((((((((x))))))))))))))))))))" => "((((((((((((((((((((x))))))))))))))))))))"

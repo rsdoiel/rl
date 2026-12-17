@@ -44,14 +44,14 @@ call read => fix(5)
 call read => fix(0)
 
 == the fixnum range edges
-put 0x100 "1073741823 -1073741824"
-call read_init 22 =>
-call read => fix(1073741823)
-call read => fix(-1073741824)
+put 0x100 "4611686018427387903 -4611686018427387904"
+call read_init 40 =>
+call read => fix(4611686018427387903)
+call read => fix(-4611686018427387904)
 
 == integers outside the fixnum range trap
-put 0x100 "1073741824"
-call read_init 10 =>
+put 0x100 "4611686018427387904"
+call read_init 19 =>
 call read => trap
 
 == a huge integer traps rather than wrapping

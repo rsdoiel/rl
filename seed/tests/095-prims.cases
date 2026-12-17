@@ -43,19 +43,28 @@ call num_remainder fix(7) fix(-2) => fix(1)
 call num_quotient fix(7) fix(0) => trap
 call num_remainder fix(7) fix(0) => trap
 
-== arithmetic traps instead of wrapping past 31 bits
-call num_add fix(1073741823) fix(1) => trap
-call num_add fix(1073741823) fix(0) => fix(1073741823)
-call num_add fix(-1073741824) fix(-1) => trap
-call num_sub fix(-1073741824) fix(1) => trap
-call num_sub fix(0) fix(-1073741824) => trap
-call num_mul fix(32768) fix(32768) => trap
-call num_mul fix(1073741823) fix(2) => trap
-call num_mul fix(-1073741824) fix(-1) => trap
-call num_mul fix(65536) fix(65536) => trap
-call num_mul fix(-65536) fix(65536) => trap
-call num_mul fix(65536) fix(16383) => fix(1073676288)
-call num_quotient fix(-1073741824) fix(-1) => trap
+== arithmetic past 31 bits
+call num_add fix(1073741823) fix(1) => fix(1073741824)
+call num_mul fix(65536) fix(65536) => fix(4294967296)
+call num_mul fix(2147483648) fix(2147483647) => fix(4611686016279904256)
+call num_mul fix(-2147483648) fix(2147483648) => fix(-4611686018427387904)
+
+== arithmetic traps instead of wrapping past 63 bits
+call num_add fix(4611686018427387903) fix(1) => trap
+call num_add fix(4611686018427387903) fix(0) => fix(4611686018427387903)
+call num_add fix(-4611686018427387904) fix(-1) => trap
+call num_sub fix(-4611686018427387904) fix(1) => trap
+call num_sub fix(0) fix(-4611686018427387904) => trap
+call num_mul fix(2147483648) fix(2147483648) => trap
+call num_mul fix(4611686018427387903) fix(2) => trap
+call num_mul fix(-4611686018427387904) fix(-1) => trap
+call num_mul fix(-1) fix(-4611686018427387904) => trap
+# these leave i64 as well, where only dividing back finds it
+call num_mul fix(4294967296) fix(4294967296) => trap
+call num_mul fix(4294967296) fix(2147483648) => trap
+call num_mul fix(-4611686018427387904) fix(-4611686018427387904) => trap
+call num_mul fix(4611686018427387903) fix(4611686018427387903) => trap
+call num_quotient fix(-4611686018427387904) fix(-1) => trap
 
 == arithmetic traps on non-fixnums
 call num_add nil fix(1) => trap

@@ -4,7 +4,7 @@
 ;; read_init(len): point the reader at len bytes of INBUF. Traps if len > 0x4000.
 (func $read_init (export "read_init") (param $len i32)
   (if (i32.gt_u (local.get $len) (i32.const 0x4000))
-    (then (call $fail (i32.const 12) (i32.const 34))))
+    (then (call $fail (i32.const 12) (i64.const 34))))
   (global.set $rp (i32.const 0x100))
   (global.set $re (i32.add (i32.const 0x100) (local.get $len))))
 
@@ -62,32 +62,33 @@
   (i32.const 0))
 
 ;; parse_int(neg, from, to) -> fixnum of the decimal digits in [from, to).
-;; Traps if the value is outside -1073741824 .. 1073741823. Digits are
-;; accumulated unsigned; 107374182 is the largest value that can take another
-;; digit without passing 1073741824.
-(func $parse_int (param $neg i32) (param $from i32) (param $to i32) (result i32)
-  (local $acc i32)
+;; Traps if the value is outside -4611686018427387904 .. 4611686018427387903. Digits are
+;; accumulated unsigned; 461168601842738790 is the largest value that can take another
+;; digit without passing 4611686018427387904.
+(func $parse_int (param $neg i32) (param $from i32) (param $to i32) (result i64)
+  (local $acc i64)
   (loop $next
     (if (i32.lt_u (local.get $from) (local.get $to))
       (then
-        (if (i32.gt_u (local.get $acc) (i32.const 107374182))
-          (then (call $fail (i32.const 3) (i32.const 34))))
+        (if (i64.gt_u (local.get $acc) (i64.const 461168601842738790))
+          (then (call $fail (i32.const 3) (i64.const 34))))
         (local.set $acc
-          (i32.add (i32.mul (local.get $acc) (i32.const 10))
-                   (i32.sub (i32.load8_u (local.get $from)) (i32.const 48))))
-        (if (i32.gt_u (local.get $acc) (i32.const 1073741824))
-          (then (call $fail (i32.const 3) (i32.const 34))))
+          (i64.add (i64.mul (local.get $acc) (i64.const 10))
+                   (i64.extend_i32_u
+                     (i32.sub (i32.load8_u (local.get $from)) (i32.const 48)))))
+        (if (i64.gt_u (local.get $acc) (i64.const 4611686018427387904))
+          (then (call $fail (i32.const 3) (i64.const 34))))
         (local.set $from (i32.add (local.get $from) (i32.const 1)))
         (br $next))))
   (if (local.get $neg)
-    (then (return (call $fix (i32.sub (i32.const 0) (local.get $acc))))))
-  (if (i32.gt_u (local.get $acc) (i32.const 1073741823))
-    (then (call $fail (i32.const 3) (i32.const 34))))
-  (call $fix (local.get $acc)))
+    (then (return (call $tag (i64.sub (i64.const 0) (local.get $acc))))))
+  (if (i64.gt_u (local.get $acc) (i64.const 4611686018427387903))
+    (then (call $fail (i32.const 3) (i64.const 34))))
+  (call $tag (local.get $acc)))
 
 ;; read_atom() -> a fixnum if the token is [+-]digits, true or false if it is
 ;; exactly #t or #f, otherwise an interned symbol
-(func $read_atom (export "read_atom") (result i32)
+(func $read_atom (export "read_atom") (result i64)
   (local $start i32)
   (local $ds i32)
   (local $c i32)
@@ -115,21 +116,21 @@
         (i32.eq (local.get $c) (i32.const 35)))
     (then
       (local.set $c (i32.load8_u offset=1 (local.get $start)))
-      (if (i32.eq (local.get $c) (i32.const 116)) (then (return (i32.const 18))))
-      (if (i32.eq (local.get $c) (i32.const 102)) (then (return (i32.const 10))))))
+      (if (i32.eq (local.get $c) (i32.const 116)) (then (return (i64.const 18))))
+      (if (i32.eq (local.get $c) (i32.const 102)) (then (return (i64.const 10))))))
   (call $intern (local.get $start) (i32.sub (global.get $rp) (local.get $start))))
 
 ;; read_list() -> the list up to the matching ')'. '(' is already consumed.
 ;; Traps at the end of input.
-(func $read_list (export "read_list") (result i32)
-  (local $head i32)
-  (local $tail i32)
-  (local $cell i32)
-  (local.set $head (i32.const 2))
+(func $read_list (export "read_list") (result i64)
+  (local $head i64)
+  (local $tail i64)
+  (local $cell i64)
+  (local.set $head (i64.const 2))
   (loop $next
     (call $skip_ws)
     (if (i32.eq (call $peek) (i32.const -1))
-      (then (call $fail (i32.const 13) (i32.const 34))))
+      (then (call $fail (i32.const 13) (i64.const 34))))
     (if (i32.eq (call $peek) (i32.const 41))
       (then
         (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
@@ -137,10 +138,10 @@
     (if (call $at_dot)
       (then
         (if (call $is_nil (local.get $head))                ;; nothing before the dot
-          (then (call $fail (i32.const 13) (i32.const 34))))
+          (then (call $fail (i32.const 13) (i64.const 34))))
         (drop (call $set_cdr (local.get $tail) (call $read_tail)))
         (return (local.get $head))))
-    (local.set $cell (call $cons (call $read) (i32.const 2)))
+    (local.set $cell (call $cons (call $read) (i64.const 2)))
     (if (call $is_nil (local.get $head))
       (then (local.set $head (local.get $cell)))
       (else (drop (call $set_cdr (local.get $tail) (local.get $cell)))))
@@ -159,31 +160,31 @@
 
 ;; read_tail() -> the form after the dot in "(a . b)", having consumed the ")"
 ;; that must follow it. Called with the dot still unread.
-(func $read_tail (result i32)
-  (local $v i32)
+(func $read_tail (result i64)
+  (local $v i64)
   (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
   (local.set $v (call $read))
-  (if (i32.eq (local.get $v) (i32.const 26))              ;; "(a ." and no more
-    (then (call $fail (i32.const 13) (i32.const 34))))
+  (if (i64.eq (local.get $v) (i64.const 26))              ;; "(a ." and no more
+    (then (call $fail (i32.const 13) (i64.const 34))))
   (call $skip_ws)
   (if (i32.ne (call $peek) (i32.const 41))
-    (then (call $fail (i32.const 13) (i32.const 34))))
+    (then (call $fail (i32.const 13) (i64.const 34))))
   (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
   (local.get $v))
 
 ;; read() -> one form; eof (26) at the end of input. Traps on a stray ')'.
-(func $read (export "read") (result i32)
+(func $read (export "read") (result i64)
   (local $c i32)
   (call $skip_ws)
   (local.set $c (call $peek))
   (if (i32.eq (local.get $c) (i32.const -1))
-    (then (return (i32.const 26))))
+    (then (return (i64.const 26))))
   (if (i32.eq (local.get $c) (i32.const 40))
     (then
       (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
       (return (call $read_list))))
   (if (i32.eq (local.get $c) (i32.const 41))
-    (then (call $fail (i32.const 13) (i32.const 34))))
+    (then (call $fail (i32.const 13) (i64.const 34))))
   (if (call $at_dot)                                        ;; a dot outside a list
-    (then (call $fail (i32.const 13) (i32.const 34))))
+    (then (call $fail (i32.const 13) (i64.const 34))))
   (call $read_atom))

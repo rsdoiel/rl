@@ -12,12 +12,12 @@
 (func $stack_alloc (export "stack_alloc") (param $words i32)
   (if (i32.or (i32.eqz (local.get $words))
               (i32.gt_u (local.get $words) (i32.const 0x1000000)))
-    (then (call $fail (i32.const 15) (i32.const 34))))
-  ;; words << 2 is the byte count; alloc returns an 8-aligned address
-  (global.set $stack_base (call $alloc (i32.shl (local.get $words) (i32.const 2))))
+    (then (call $fail (i32.const 15) (i64.const 34))))
+  ;; words << 3 is the byte count; alloc returns an 8-aligned address
+  (global.set $stack_base (call $alloc (i32.shl (local.get $words) (i32.const 3))))
   (global.set $sp (global.get $stack_base))
   (global.set $stack_limit
-    (i32.add (global.get $stack_base) (i32.shl (local.get $words) (i32.const 2)))))
+    (i32.add (global.get $stack_base) (i32.shl (local.get $words) (i32.const 3)))))
 
 ;; stack_init(): the standard stack, 65536 words (256 KiB).
 (func $stack_init (export "stack_init")
@@ -25,20 +25,20 @@
 
 ;; stack_depth() -> the number of words on the stack
 (func $stack_depth (export "stack_depth") (result i32)
-  (i32.shr_u (i32.sub (global.get $sp) (global.get $stack_base)) (i32.const 2)))
+  (i32.shr_u (i32.sub (global.get $sp) (global.get $stack_base)) (i32.const 3)))
 
 ;; push(w): store w at $sp and advance it. Traps when the stack is full.
 ;; Before stack_alloc, $sp and $stack_limit are both 0, so every push traps.
-(func $push (export "push") (param $w i32)
+(func $push (export "push") (param $w i64)
   (if (i32.ge_u (global.get $sp) (global.get $stack_limit))
-    (then (call $fail (i32.const 15) (i32.const 34))))
-  (i32.store (global.get $sp) (local.get $w))
-  (global.set $sp (i32.add (global.get $sp) (i32.const 4))))
+    (then (call $fail (i32.const 15) (i64.const 34))))
+  (i64.store (global.get $sp) (local.get $w))
+  (global.set $sp (i32.add (global.get $sp) (i32.const 8))))
 
 ;; pop() -> the word most recently pushed. Traps when the stack is empty.
 ;; The check is on $sp > $stack_base, so a pop before stack_alloc also traps.
-(func $pop (export "pop") (result i32)
+(func $pop (export "pop") (result i64)
   (if (i32.le_u (global.get $sp) (global.get $stack_base))
-    (then (call $fail (i32.const 15) (i32.const 34))))
-  (global.set $sp (i32.sub (global.get $sp) (i32.const 4)))
-  (i32.load (global.get $sp)))
+    (then (call $fail (i32.const 15) (i64.const 34))))
+  (global.set $sp (i32.sub (global.get $sp) (i32.const 8)))
+  (i64.load (global.get $sp)))

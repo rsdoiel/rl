@@ -1,8 +1,8 @@
 # Unit 090: the evaluator's stack. stack_alloc takes a size so overflow is testable.
 
-== stack_init takes 256 KiB from the heap start
+== stack_init takes 512 KiB from the heap start
 call stack_init =>
-call heap_used => 262144
+call heap_used => 524288
 call stack_depth => 0
 
 == a push then a pop returns the word
@@ -67,6 +67,6 @@ call pop => 5
 
 == the stack region is 8-aligned, outside pairs, and accounted for in heap_used
 call stack_alloc 3 =>
-call heap_used => 16
+call heap_used => 24
 call stack_alloc 4 =>
-call heap_used => 32
+call heap_used => 56

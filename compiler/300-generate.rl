@@ -2,7 +2,8 @@
 ;   (module nglobals names funcs start)
 ; names are the symbols whose bytes go in the data segment at 0x100, and each
 ; of funcs, and start, is (nlocals instruction ...). Instructions are named as
-; in WAT; (if type then else) and (loop body) hold lists. (i32.fix n) is the
+; in WAT; (if type then else) and (loop body) hold lists. A value is i64 and a raw
+; number, such as a count or an offset, is i32 (DR-0037). (i64.fix n) is the
 ; constant for the fixnum n, which rl cannot compute for every n.
 ;
 ; The rules (DR-0016, "Compiled modules" in the contract): a value that could
@@ -21,7 +22,8 @@
 
 (define (c:op name) (list (list name)))
 (define (c:op1 name x) (list (list name x)))
-(define (c:const n) (c:op1 (quote i32.const) n))
+(define (c:const n) (c:op1 (quote i32.const) n))   ; a raw number
+(define (c:value n) (c:op1 (quote i64.const) n))   ; the bits of a value
 (define (c:get n) (c:op1 (quote local.get) n))
 (define (c:set n) (c:op1 (quote local.set) n))
 (define (c:call name) (c:op1 (quote call) name))
@@ -77,11 +79,11 @@
 ; Values
 
 (define (c:atom v)
-  (c:cond ((number? v) (c:op1 (quote i32.fix) v))
+  (c:cond ((number? v) (c:op1 (quote i64.fix) v))
           ((symbol? v) (c:intern v))
-          ((null? v) (c:const 2))
-          ((eq? v #t) (c:const 18))
-          (else (c:const 10))))
+          ((null? v) (c:value 2))
+          ((eq? v #t) (c:value 18))
+          (else (c:value 10))))
 
 ; reading these gives the same value later, and nothing can lose it
 (define (c:trivial? node)
@@ -109,7 +111,7 @@
 (define (c:gen-simple node kind)
   (c:cond
     ((eq? kind (quote imm)) (c:atom (c:arg1 node)))
-    ((eq? kind (quote unspecified)) (c:const 34))
+    ((eq? kind (quote unspecified)) (c:value 34))
     ((eq? kind (quote constant))
      (c:op1 (quote global.get) (c:constant-global (c:arg1 node))))
     ((eq? kind (quote local)) (c:get (+ c:base (c:arg1 node))))
@@ -124,7 +126,7 @@
      (let ((box (c:gen (c:arg1 node) #f)))
        (let ((value (c:gen (c:arg2 node) #f)))
          (append box value (c:call (quote set_cdr)) (c:op (quote drop))
-                 (c:const 34)))))
+                 (c:value 34)))))
     ((eq? kind (quote set-global))
      (append (c:op1 (quote global.get) (c:cell (c:arg1 node)))
              (c:gen (c:arg2 node) #f)
@@ -132,15 +134,15 @@
     ((eq? kind (quote define))
      (append (c:op1 (quote global.get) (c:cell (c:arg1 node)))
              (c:gen (c:arg2 node) #f)
-             (c:call (quote set_cdr)) (c:op (quote drop)) (c:const 34)))
+             (c:call (quote set_cdr)) (c:op (quote drop)) (c:value 34)))
     (else (c:gen-closure (c:arg1 node) (cdr (cdr node))))))
 
 (define (c:gen-if node tail)
   (let ((test (c:gen (c:arg1 node) #f)))
     (let ((then (c:gen (c:arg2 node) tail)))
       (let ((else-code (c:gen (c:arg3 node) tail)))
-        (append test (c:const 10) (c:op (quote i32.ne))
-                (list (list (quote if) (quote (result i32)) then else-code)))))))
+        (append test (c:value 10) (c:op (quote i64.ne))
+                (list (list (quote if) (quote (result i64)) then else-code)))))))
 
 (define (c:gen-seq nodes tail) (c:seq-loop nodes tail (quote ())))
 
@@ -160,7 +162,7 @@
 
 ; put what local w holds in a box (DR-0016), and keep the box
 (define (c:box w)
-  (append (c:const 2) (c:get w) (c:call (quote cons)) (c:set w) (c:keep w)))
+  (append (c:value 2) (c:get w) (c:call (quote cons)) (c:set w) (c:keep w)))
 
 (define (c:gen-bindings pairs) (c:append-map c:gen-binding pairs))
 
@@ -170,7 +172,7 @@
           (value (c:gen (car (cdr pair)) #f)))
       (let ((code (append value (c:set w)
                           (if (c:memq n c:boxed)
-                              (append (c:const 2) (c:get w)
+                              (append (c:value 2) (c:get w)
                                       (c:call (quote cons)) (c:set w))
                               (quote ())))))
         (let ((kept (c:keep w)))
@@ -262,16 +264,16 @@
 
 (define (c:apply-prim name gets argc)
   (c:cond
-    ((eq? name (quote list)) (append gets (c:const 2) (c:conses argc)))
+    ((eq? name (quote list)) (append gets (c:value 2) (c:conses argc)))
     ((eq? name (quote append))
-     (append gets (c:const 2) (c:conses argc) (c:call (quote list_append))))
+     (append gets (c:value 2) (c:conses argc) (c:call (quote list_append))))
     ((eq? name (quote length))
      (append gets (c:call (quote list_length)) (c:call (quote fix))))
     ((eq? name (quote not))
-     (append gets (c:const 10) (c:op (quote i32.eq))
+     (append gets (c:value 10) (c:op (quote i64.eq))
              (c:call (quote make_bool))))
     ((c:and (eq? name (quote make-bytevector)) (= argc 1))
-     (append gets (c:op1 (quote i32.fix) 0) (c:call (quote make_bytevector))))
+     (append gets (c:op1 (quote i64.fix) 0) (c:call (quote make_bytevector))))
     ((c:assq name c:predicate-names)
      (append gets (c:call (cdr (c:assq name c:predicate-names)))
              (c:call (quote make_bool))))
@@ -341,17 +343,17 @@
                       (append (c:get 1) (c:call (quote arity_error)))
                       (quote ())))))
 
-; Cons the arguments beyond the required ones onto local list. self is not yet
-; in the frame, so it is pushed around the allocation.
+; Cons the arguments beyond the required ones onto local list, counting argc,
+; Wasm local 1, down to the required ones. self is not yet in the frame, so it
+; is pushed around the allocation.
 (define (c:gather required list-local captures)
-  (let ((count (c:temp))
-        (x (c:temp)))
+  (let ((x (c:temp)))
     (append
-      (c:get 1) (c:set count) (c:const 2) (c:set list-local)
+      (c:value 2) (c:set list-local)
       (c:op1
         (quote loop)
         (append
-          (c:get count) (c:const required) (c:op (quote i32.ne))
+          (c:get 1) (c:const required) (c:op (quote i32.ne))
           (list
             (list (quote if) (quote ())
                   (append
@@ -360,8 +362,8 @@
                     (c:get x) (c:get list-local) (c:call (quote cons))
                     (c:set list-local)
                     (if (> captures 0) c:pop-one (quote ()))
-                    (c:get count) (c:const 1) (c:op (quote i32.sub))
-                    (c:set count)
+                    (c:get 1) (c:const 1) (c:op (quote i32.sub))
+                    (c:set 1)
                     (c:op1 (quote br) 1))
                   (quote ()))))))))
 

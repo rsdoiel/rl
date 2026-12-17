@@ -8,7 +8,7 @@
   (local $end i32)
   (local $size i32)
   (if (i32.gt_u (local.get $n) (i32.const 0x40000000))
-    (then (call $fail (i32.const 16) (i32.const 34))))
+    (then (call $fail (i32.const 16) (i64.const 34))))
   (local.set $addr (global.get $hp))
   (local.set $end
     (i32.add (local.get $addr)
@@ -22,7 +22,7 @@
                 (i32.add (i32.sub (local.get $end) (local.get $size)) (i32.const 65535))
                 (i32.const 16)))
             (i32.const -1))
-        (then (call $fail (i32.const 16) (i32.const 34))))))
+        (then (call $fail (i32.const 16) (i64.const 34))))))
   (global.set $hp (local.get $end))
   (local.get $addr))
 

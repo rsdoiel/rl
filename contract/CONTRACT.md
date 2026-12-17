@@ -9,27 +9,30 @@ date: 2026-10-25
 The seed is one WebAssembly module assembled from `seed/units/NNN-name.wat`.
 This file is the only place layouts, tags and signatures are decided. A unit
 that disagrees with this file is wrong, not this file. Every function is
-exported under the name shown. All values are `i32`. Any violation of a
+exported under the name shown. A Lisp value is an `i64` (DR-0037). Addresses,
+table indexes, argument counts, predicate results and other raw numbers are
+`i32`; in the signatures below `v` and the names of values are `i64`. Any violation of a
 precondition below is a **trap** (`unreachable`); there is no other error path.
 Before it traps the seed records an error code and value (see Errors).
 
 ## Value tags
 
-A Lisp value is an `i32`. The low three bits say what it is.
+A Lisp value is an `i64`. The low three bits say what it is. An address held in
+a value is its low 32 bits.
 
 | low bits | meaning | payload |
 |---|---|---|
-| `xx1` (bit 0 set) | fixnum | `n << 1 \| 1`; `n` is a signed 31-bit integer, -1073741824 .. 1073741823 |
+| `xx1` (bit 0 set) | fixnum | `n << 1 \| 1`; `n` is a signed 63-bit integer, -4611686018427387904 .. 4611686018427387903 |
 | `000` | heap object | the address of its header; 8-aligned; never 0 |
-| `100` | pair | `address \| 4`; the 8-byte cell at `address` holds car then cdr |
+| `100` | pair | `address \| 4`; the 16-byte cell at `address` holds car then cdr |
 | `010` | immediate | see below |
-| `110` | closure | `address \| 6`; a 16-byte headerless cell holds params, body, env, 0 (evaluator, draft below) |
+| `110` | closure | `address \| 6`; a 32-byte headerless cell holds params, body, env, 0 (evaluator, draft below) |
 
 Immediates: `nil` = 2, `false` = 10, `true` = 18, `eof` = 26. The evaluator adds `unspecified` = 34, `unbound` = 42
 and primitives (below).
 
-A pair value `p` therefore has `cdr` at address `p` (that is `address + 4`) and
-`car` at address `p - 4`.
+A pair value `p` is `address + 4`, so `car` is at address `p - 4` and `cdr` at
+address `p + 4`.
 
 ## Errors
 
@@ -51,7 +54,7 @@ stack exhaustion) writes nothing.
 | 0 | no error from the seed (a host trap, such as Wasm call stack exhaustion, leaves 0) | unspecified |
 | 1 | not a pair | the value |
 | 2 | not a fixnum | the value |
-| 3 | number outside 31 bits | unspecified |
+| 3 | number outside 63 bits | unspecified |
 | 4 | division by zero | the dividend |
 | 5 | unbound symbol | the symbol |
 | 6 | not a procedure (a macro given to `apply` included) | the value |
@@ -81,7 +84,7 @@ bytevector's bytes) follow the header at `address + 4`, and the object's size is
 
 A compiled procedure's `length` is the number of values it captured. The index of
 its code in the function table is at `address + 4`, and the captured values
-follow from `address + 8`; its size is `align8(8 + 4 * length)`. A captured
+follow from `address + 8`, 8 bytes each; its size is `8 + 8 * length`. A captured
 variable that is `set!` holds a pair used as a box.
 
 ## Memory map (bytes)
@@ -119,8 +122,8 @@ Unit 010, tags (no memory access):
 
 | function | signature | meaning |
 |---|---|---|
-| `fix` | `(n) -> v` | `n << 1 \| 1`; no range check |
-| `unfix` | `(v) -> n` | `v >> 1` arithmetic; no tag check |
+| `fix` | `(n) -> v` | `n << 1 \| 1` of a raw `i32`, sign-extended |
+| `unfix` | `(v) -> n` | `v >> 1` arithmetic; no tag check; `n` is `i64` |
 | `is_fix` | `(v) -> 0/1` | bit 0 set |
 | `is_pair` | `(v) -> 0/1` | low three bits are `100` |
 | `is_nil` | `(v) -> 0/1` | `v == 2` |
@@ -140,7 +143,7 @@ Unit 030, pairs:
 
 | function | signature | meaning |
 |---|---|---|
-| `cons` | `(a d) -> pair` | allocate 8 bytes, store, return `addr \| 4` |
+| `cons` | `(a d) -> pair` | allocate 16 bytes, store, return `addr \| 4` |
 | `car` | `(p) -> v` | trap unless `is_pair` |
 | `cdr` | `(p) -> v` | trap unless `is_pair` |
 | `set_car` | `(p v) -> p` | trap unless `is_pair` |
@@ -176,7 +179,7 @@ Unit 050, reader. The reader reads from `$rp` to `$re`:
 | `skip_ws` | `() -> ` | skip spaces, tabs, CR, LF and `;` comments to end of line |
 | `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)` or `;` |
 | `is_digit` | `(c) -> 0/1` | `0`-`9` |
-| `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 31-bit range traps |
+| `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 63-bit range traps |
 | `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; a lone `.` makes the next form the tail, as in `(a . b)`; trap at end of input, or unless the dot has a form before it and exactly one after it |
 | `read` | `() -> v` | one form; `eof` (26) at end of input; trap on `)` with no `(`, or a lone `.` outside a list. `...` and `.a` are symbols |
 
@@ -266,8 +269,8 @@ tail call does not grow the stack.
 
 Registers (globals): `$ex` expression, `$env` local environment, `$val` last
 value, `$sp` next free stack word, `$stack_base`, `$stack_limit`, `$genv`.
-`eval_init` allocates the stack region from the heap with `alloc` (65536 words,
-256 KiB), so the existing memory map and the addresses in the tier 1 case files do
+`eval_init` allocates the stack region from the heap with `alloc` (65536 words
+of 8 bytes, 512 KiB), so the existing memory map and the addresses in the tier 1 case files do
 not move. Overflow traps.
 
 A frame is a run of words with a raw (untagged) kind on top, pushed as shown
@@ -328,13 +331,13 @@ Unit 090, stack (implemented, 51 assertions in `seed/tests/090-stack.cases`):
 | function | signature | meaning |
 |---|---|---|
 | `stack_alloc` | `(words) -> ` | allocate a region of that many words from the heap and make it empty; trap if `words` is 0 or above 0x1000000 |
-| `stack_init` | `() -> ` | `stack_alloc 65536` (256 KiB) |
-| `stack_depth` | `() -> n` | words currently on the stack |
+| `stack_init` | `() -> ` | `stack_alloc 65536` (512 KiB) |
+| `stack_depth` | `() -> n` | words currently on the stack; a word is 8 bytes and holds a value or a raw number |
 | `push` | `(w) -> ` | store at `$sp`, advance; trap at the limit (and before any `stack_alloc`) |
 | `pop` | `() -> w` | retreat and load; trap when empty (and before any `stack_alloc`) |
 
 Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
-`check_fix` and `fix31` too, which unit 095 uses:
+`check_fix` and `fix63` too, which unit 095 uses:
 
 | function | signature | meaning |
 |---|---|---|
@@ -395,7 +398,7 @@ The tier 2 set:
 | | | | 36 | `write-error` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
-31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
+63-bit range traps (open question 3: trap, not wrap). Division by zero traps.
 `quotient` truncates toward zero and `remainder` has the sign of the dividend. The
 number of arguments must be as in the table, else trap. The arithmetic and comparison
 primitives are not variadic.
@@ -405,7 +408,7 @@ primitives are not variadic.
   `bytevector-u8-set!` gives `unspecified`. A bytevector evaluates to itself.
 - `bitwise-and`, `-or`, `-xor` work on the two's complement form; they cannot overflow.
 - `(arithmetic-shift n count)`: left for a positive `count`, right (keeping the sign)
-  for a negative one. A left shift that leaves 31 bits traps.
+  for a negative one. A left shift that leaves 63 bits traps.
 - `(symbol->bytevector s)` is a new bytevector holding the bytes of the name of `s`.
 - `(list ...)` is a new list. `(append l ...)` copies every argument but the last,
   which is shared and may be any value; `(append)` is `()`.
@@ -432,7 +435,7 @@ plus the language-level cases in `120-main.cases`, which cover `define`, `set!` 
 | function | signature | meaning |
 |---|---|---|
 | `eval_init` | `() -> ` | `stack_init`, `$genv = nil`, intern the special form names, `bind_primitives` |
-| `make_closure` | `(params body env) -> v` | allocate the 16-byte cell, return `addr \| 6` |
+| `make_closure` | `(params body env) -> v` | allocate the 32-byte cell, return `addr \| 6` |
 | `closure_params` `closure_body` `closure_env` | `(c) -> v` | the cell's fields; trap unless `c` is a closure |
 | `eval` | `(expr) -> v` | run the loop to `K_HALT` and return `$val`; needs `eval_init` first |
 
@@ -469,7 +472,8 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 2. Errors. **Answered 2026-12-16:** errors stay traps (no catch frame), but
    before trapping the seed stores an error code and the offending value in two
    globals the host can read. **Built 2026-12-16** (see Errors).
-3. Overflow. **Answered 2026-12-16:** 31-bit overflow traps, as built.
+3. Overflow. **Answered 2026-12-16:** overflow traps, as built; the width became
+   63 bits on 2026-12-17 (DR-0037).
 4. Stack. **Answered 2026-12-16:** it stays allocated from the heap.
 5. `define` in a procedure with no parameters. **Answered 2026-12-16:** refused,
    like any other body (built).
@@ -481,7 +485,8 @@ reporter, slot 1 runs a closure and slot 2 a primitive. A compiled module puts i
 procedures from slot `code_base`, an exported constant global (3), with an element
 segment at that imported global. Only one compiled module can be loaded at a time.
 
-Every procedure in slots 1 and up has the Wasm type `(self argc) -> value`. The
+Every procedure in slots 1 and up has the Wasm type `(self argc) -> value`, with
+`self` and the value `i64` and `argc` `i32`. The
 caller pushes `argc` arguments with `push`, first one deepest, and calls. The
 callee removes them before it returns or before it replaces them for a tail call.
 

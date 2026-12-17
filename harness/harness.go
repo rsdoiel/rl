@@ -22,7 +22,8 @@
 //
 // A call with nothing after => expects a function that returns no values.
 //
-// Values: decimal (-5), 0xHEX, fix(N) (a tagged fixnum), nil, true, false,
+// Values are read and compared at the width of the export's parameter or result,
+// i32 or i64: decimal (-5), 0xHEX, fix(N) (a tagged fixnum), nil, true, false,
 // $name (bound by the first use as a result, compared afterwards), _ (any),
 // and on the result side trap (the call must trap).
 package harness
@@ -167,7 +168,7 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 		return
 	}
 	defer mod.Close(ctx)
-	vars := map[string]uint32{}
+	vars := map[string]uint64{}
 	for _, d := range c.ops {
 		switch d.kind {
 		case "stdin":
@@ -200,6 +201,7 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 		}
 		var args []uint64
 		var textLen int
+		params := fn.Definition().ParamTypes()
 		if d.kind == "text" {
 			in, _ := unquote(d.args[0])
 			if !mod.Memory().Write(opts.InBuf, []byte(in)) {
@@ -210,14 +212,18 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 			args = []uint64{uint64(textLen)}
 		} else {
 			bad := false
-			for _, tok := range d.args {
+			if len(d.args) != len(params) {
+				fail(d.line, "%s takes %d values, got %d", d.fn, len(params), len(d.args))
+				continue
+			}
+			for i, tok := range d.args {
 				v, err := value(tok, opts, vars, false)
 				if err != nil {
 					fail(d.line, "argument %q: %v", tok, err)
 					bad = true
 					break
 				}
-				args = append(args, uint64(v))
+				args = append(args, narrow(v, params[i]))
 			}
 			if bad {
 				continue
@@ -245,15 +251,16 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 			continue
 		}
 		ok := true
+		results := fn.Definition().ResultTypes()
 		for i, tok := range d.want {
-			g := uint32(got[i])
+			g := narrow(got[i], results[i])
 			if tok == "_" {
 				continue
 			}
 			if strings.HasPrefix(tok, "$") {
 				if prev, bound := vars[tok]; bound {
 					if prev != g {
-						fail(d.line, "result %d: %s is %d, got %d", i, tok, int32(prev), int32(g))
+						fail(d.line, "result %d: %s is %d, got %d", i, tok, signed(prev, results[i]), signed(g, results[i]))
 						ok = false
 					}
 				} else {
@@ -267,8 +274,9 @@ func runCase(ctx context.Context, rt wazero.Runtime, compiled wazero.CompiledMod
 				ok = false
 				continue
 			}
+			w = narrow(w, results[i])
 			if w != g {
-				fail(d.line, "result %d: want %d, got %d", i, int32(w), int32(g))
+				fail(d.line, "result %d: want %d, got %d", i, signed(w, results[i]), signed(g, results[i]))
 				ok = false
 			}
 		}
@@ -294,7 +302,7 @@ func (c *chunks) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-func memoryDirective(mod api.Module, d directive, opts Options, vars map[string]uint32, fail func(int, string, ...any), res *Result) {
+func memoryDirective(mod api.Module, d directive, opts Options, vars map[string]uint64, fail func(int, string, ...any), res *Result) {
 	addr, err := value(d.args[0], opts, vars, false)
 	if err != nil {
 		fail(d.line, "address %q: %v", d.args[0], err)
@@ -302,7 +310,7 @@ func memoryDirective(mod api.Module, d directive, opts Options, vars map[string]
 	}
 	if d.kind == "put" {
 		text, _ := unquote(d.args[1])
-		if !mod.Memory().Write(addr, []byte(text)) {
+		if !mod.Memory().Write(uint32(addr), []byte(text)) {
 			fail(d.line, "put of %d bytes at %#x runs past memory", len(text), addr)
 			return
 		}
@@ -314,7 +322,7 @@ func memoryDirective(mod api.Module, d directive, opts Options, vars map[string]
 		fail(d.line, "length %q: %v", d.args[1], err)
 		return
 	}
-	got, ok := mod.Memory().Read(addr, n)
+	got, ok := mod.Memory().Read(uint32(addr), uint32(n))
 	if !ok {
 		fail(d.line, "get of %d bytes at %#x runs past memory", n, addr)
 		return
@@ -353,16 +361,32 @@ func firstLine(s string) string {
 	return s
 }
 
-// value turns a token into a 32-bit value. Variables must be bound on the
+// narrow keeps the bits of v that a value of type t holds.
+func narrow(v uint64, t api.ValueType) uint64 {
+	if t == api.ValueTypeI32 {
+		return uint64(uint32(v))
+	}
+	return v
+}
+
+// signed reads the bits of a value of type t as a signed number.
+func signed(v uint64, t api.ValueType) int64 {
+	if t == api.ValueTypeI32 {
+		return int64(int32(v))
+	}
+	return int64(v)
+}
+
+// value turns a token into a 64-bit value, which narrow cuts to the width it is used at. Variables must be bound on the
 // argument side (bindOK false) and are resolved on the result side by the caller.
-func value(tok string, o Options, vars map[string]uint32, resultSide bool) (uint32, error) {
+func value(tok string, o Options, vars map[string]uint64, resultSide bool) (uint64, error) {
 	switch tok {
 	case "nil":
-		return o.Nil, nil
+		return uint64(o.Nil), nil
 	case "true":
-		return o.True, nil
+		return uint64(o.True), nil
 	case "false":
-		return o.False, nil
+		return uint64(o.False), nil
 	}
 	if strings.HasPrefix(tok, "$") {
 		v, ok := vars[tok]
@@ -372,17 +396,17 @@ func value(tok string, o Options, vars map[string]uint32, resultSide bool) (uint
 		return v, nil
 	}
 	if strings.HasPrefix(tok, "fix(") && strings.HasSuffix(tok, ")") {
-		n, err := strconv.ParseInt(tok[4:len(tok)-1], 0, 32)
-		if err != nil {
+		n, err := strconv.ParseInt(tok[4:len(tok)-1], 0, 64)
+		if err != nil || n < -1<<62 || n >= 1<<62 {
 			return 0, fmt.Errorf("bad fixnum %q", tok)
 		}
-		return uint32(n)<<1 | 1, nil
+		return uint64(n)<<1 | 1, nil
 	}
 	if n, err := strconv.ParseInt(tok, 0, 64); err == nil {
-		if n < -1<<31 || n > 1<<32-1 {
-			return 0, fmt.Errorf("%q does not fit 32 bits", tok)
-		}
-		return uint32(n), nil
+		return uint64(n), nil
+	}
+	if n, err := strconv.ParseUint(tok, 0, 64); err == nil {
+		return n, nil
 	}
 	return 0, fmt.Errorf("not a value")
 }

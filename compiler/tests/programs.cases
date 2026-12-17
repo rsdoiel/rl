@@ -12,6 +12,21 @@
 (write (list (+ 1 2) (- 1 2) (* 6 7) (quotient 17 -5) (remainder 17 -5)))
 (write (list (= 1 1) (< 2 1) (> 2 1)))
 
+== numbers past 31 bits
+(write (list 1073741824 -1073741825 4294967296 4611686018427387903 -4611686018427387904))
+(write (quote (4611686018427387903 . -4611686018427387904)))
+(define (f a b) (list (+ a b) (- a b) (* a b) (quotient a b) (remainder a b) (= a b) (< a b) (> a b)))
+(write (f 4000000000 2000000000))
+(write (list (arithmetic-shift 1 61) (arithmetic-shift -1 62) (bitwise-and 8589934591 4294967297)))
+
+== a sum past 63 bits traps
+(define (f a) (+ a 1))
+(write (f 4611686018427387903))
+
+== a product past 64 bits traps
+(define (f a) (* a a))
+(write (f 4294967296))
+
 == bits
 (write (list (bitwise-and 12 10) (bitwise-or 12 10) (bitwise-xor 12 10) (arithmetic-shift 1 8) (arithmetic-shift -256 -4)))
 

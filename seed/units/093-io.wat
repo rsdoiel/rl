@@ -29,7 +29,7 @@
       (local.set $n
         (call $io_once (local.get $fd) (local.get $addr) (local.get $len) (i32.const 1)))
       (if (i32.eqz (local.get $n))
-        (then (call $fail (i32.const 21) (i32.const 34))))
+        (then (call $fail (i32.const 21) (i64.const 34))))
       (local.set $addr (i32.add (local.get $addr) (local.get $n)))
       (local.set $len (i32.sub (local.get $len) (local.get $n)))
       (br $next))))
@@ -67,38 +67,38 @@
 ;; read_datum() -> the next form of the input being read, unevaluated, or the
 ;; end-of-file object. The program and its data share the one input. After
 ;; rt_init the first call reads all of standard input.
-(func $read_datum (export "read_datum") (result i32)
+(func $read_datum (export "read_datum") (result i64)
   (if (global.get $unread)
     (then (call $slurp_stdin)))
   (call $read))
 
 ;; is_eof(v) -> 1 if v is the end-of-file object
-(func $is_eof (export "is_eof") (param $v i32) (result i32)
-  (i32.eq (local.get $v) (i32.const 26)))
+(func $is_eof (export "is_eof") (param $v i64) (result i32)
+  (i64.eq (local.get $v) (i64.const 26)))
 
 ;; write_bytes(bv) -> unspecified; the bytes go to standard output
-(func $write_bytes (export "write_bytes") (param $bv i32) (result i32)
+(func $write_bytes (export "write_bytes") (param $bv i64) (result i64)
   (drop (call $check_bytevector (local.get $bv)))
   (call $write_all (i32.const 1)
-                   (i32.add (local.get $bv) (i32.const 4))
+                   (i32.add (i32.wrap_i64 (local.get $bv)) (i32.const 4))
                    (call $obj_len (local.get $bv)))
-  (i32.const 34))
+  (i64.const 34))
 
 ;; write_to(fd, v) -> unspecified; v is printed to fd. It borrows the output
 ;; buffer and leaves it empty.
-(func $write_to (param $fd i32) (param $v i32) (result i32)
+(func $write_to (param $fd i32) (param $v i64) (result i64)
   (call $out_reset)
   (call $print (local.get $v))
   (call $write_all (local.get $fd) (i32.const 0x4100) (call $out_len))
   (call $out_reset)
-  (i32.const 34))
+  (i64.const 34))
 
 ;; write_value(v) -> v printed to standard output
-(func $write_value (export "write_value") (param $v i32) (result i32)
+(func $write_value (export "write_value") (param $v i64) (result i64)
   (call $write_to (i32.const 1) (local.get $v)))
 
 ;; write_error(v) -> v printed to standard error (DR-0038)
-(func $write_error (export "write_error") (param $v i32) (result i32)
+(func $write_error (export "write_error") (param $v i64) (result i64)
   (call $write_to (i32.const 2) (local.get $v)))
 
 (data (i32.const 0x70) "rl error ")
@@ -114,8 +114,8 @@
 (func $report_error
   (call $out_reset)
   (call $out_data (i32.const 0x70) (i32.const 9))
-  (call $print_uint (global.get $err_code))
-  (if (i32.ne (global.get $err_value) (i32.const 34))
+  (call $print_uint (i64.extend_i32_u (global.get $err_code)))
+  (if (i64.ne (global.get $err_value) (i64.const 34))
     (then
       (call $out_byte (i32.const 58))
       (call $out_byte (i32.const 32))

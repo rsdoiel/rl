@@ -12,7 +12,7 @@
 ;; out_byte(c): append one byte. Traps if the buffer is full.
 (func $out_byte (export "out_byte") (param $c i32)
   (if (i32.ge_u (global.get $op) (i32.const 0x7F00))
-    (then (call $fail (i32.const 17) (i32.const 34))))
+    (then (call $fail (i32.const 17) (i64.const 34))))
   (i32.store8 (global.get $op) (local.get $c))
   (global.set $op (i32.add (global.get $op) (i32.const 1))))
 
@@ -25,10 +25,10 @@
 (data (i32.const 0xE0) "#<eof>")
 
 ;; is_macro(v) -> 1 if v is a closure whose fourth cell word is 1, else 0
-(func $is_macro (export "is_macro") (param $v i32) (result i32)
+(func $is_macro (export "is_macro") (param $v i64) (result i32)
   (if (result i32) (call $is_closure (local.get $v))
-    (then (i32.eq (i32.load offset=12 (i32.sub (local.get $v) (i32.const 6)))
-                  (i32.const 1)))
+    (then (i64.eq (i64.load offset=24 (i32.sub (i32.wrap_i64 (local.get $v)) (i32.const 6)))
+                  (i64.const 1)))
     (else (i32.const 0))))
 
 ;; out_data(addr, len): append len bytes from addr
@@ -42,22 +42,22 @@
       (br $next))))
 
 ;; print_uint(m): decimal digits of m, treated as unsigned
-(func $print_uint (param $m i32)
-  (if (i32.ge_u (local.get $m) (i32.const 10))
-    (then (call $print_uint (i32.div_u (local.get $m) (i32.const 10)))))
+(func $print_uint (param $m i64)
+  (if (i64.ge_u (local.get $m) (i64.const 10))
+    (then (call $print_uint (i64.div_u (local.get $m) (i64.const 10)))))
   (call $out_byte
-    (i32.add (i32.const 48) (i32.rem_u (local.get $m) (i32.const 10)))))
+    (i32.add (i32.const 48) (i32.wrap_i64 (i64.rem_u (local.get $m) (i64.const 10))))))
 
 ;; print_int(n): decimal, with '-' for negative numbers
-(func $print_int (export "print_int") (param $n i32)
-  (if (i32.lt_s (local.get $n) (i32.const 0))
+(func $print_int (export "print_int") (param $n i64)
+  (if (i64.lt_s (local.get $n) (i64.const 0))
     (then
       (call $out_byte (i32.const 45))
-      (local.set $n (i32.sub (i32.const 0) (local.get $n)))))
+      (local.set $n (i64.sub (i64.const 0) (local.get $n)))))
   (call $print_uint (local.get $n)))
 
 ;; print_symbol(s): the symbol's name bytes
-(func $print_symbol (param $s i32)
+(func $print_symbol (param $s i64)
   (local $i i32)
   (local $len i32)
   (local.set $len (call $obj_len (local.get $s)))
@@ -65,13 +65,14 @@
     (loop $next
       (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
       (call $out_byte
-        (i32.load8_u (i32.add (i32.add (local.get $s) (i32.const 4)) (local.get $i))))
+        (i32.load8_u
+          (i32.add (i32.add (i32.wrap_i64 (local.get $s)) (i32.const 4)) (local.get $i))))
       (local.set $i (i32.add (local.get $i) (i32.const 1)))
       (br $next))))
 
 ;; print_list(p): "(a b c)", or "(a b . c)" when the last cdr is not nil
-(func $print_list (param $p i32)
-  (local $tail i32)
+(func $print_list (param $p i64)
+  (local $tail i64)
   (call $out_byte (i32.const 40))
   (call $print (call $car (local.get $p)))
   (local.set $tail (call $cdr (local.get $p)))
@@ -93,7 +94,7 @@
     (call $out_byte (i32.const 41))))
 
 ;; print_bytevector(b): "#u8(1 2 3)". The reader cannot read this form back.
-(func $print_bytevector (param $b i32)
+(func $print_bytevector (param $b i64)
   (local $i i32)
   (local $len i32)
   (local.set $len (call $obj_len (local.get $b)))
@@ -107,21 +108,22 @@
       (if (local.get $i)
         (then (call $out_byte (i32.const 32))))
       (call $print_uint
-        (i32.load8_u (i32.add (i32.add (local.get $b) (i32.const 4)) (local.get $i))))
+        (i64.load8_u
+          (i32.add (i32.add (i32.wrap_i64 (local.get $b)) (i32.const 4)) (local.get $i))))
       (local.set $i (i32.add (local.get $i) (i32.const 1)))
       (br $next)))
   (call $out_byte (i32.const 41)))
 
 ;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<macro>,
 ;; #<primitive>, #<unspecified> or #<eof>. Traps on anything else.
-(func $print (export "print") (param $v i32)
+(func $print (export "print") (param $v i64)
   (if (call $is_fix (local.get $v))
     (then (call $print_int (call $unfix (local.get $v))) (return)))
   (if (call $is_nil (local.get $v))
     (then (call $out_byte (i32.const 40)) (call $out_byte (i32.const 41)) (return)))
-  (if (i32.eq (local.get $v) (i32.const 18))
+  (if (i64.eq (local.get $v) (i64.const 18))
     (then (call $out_byte (i32.const 35)) (call $out_byte (i32.const 116)) (return)))
-  (if (i32.eq (local.get $v) (i32.const 10))
+  (if (i64.eq (local.get $v) (i64.const 10))
     (then (call $out_byte (i32.const 35)) (call $out_byte (i32.const 102)) (return)))
   (if (call $is_pair (local.get $v))
     (then (call $print_list (local.get $v)) (return)))
@@ -133,7 +135,7 @@
         (then (call $print_bytevector (local.get $v)) (return)))))
   (if (call $is_compiled (local.get $v))
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
-  (if (i32.eq (local.get $v) (i32.const 26))
+  (if (i64.eq (local.get $v) (i64.const 26))
     (then (call $out_data (i32.const 0xE0) (i32.const 6)) (return)))
   (if (call $is_macro (local.get $v))
     (then (call $out_data (i32.const 0xD8) (i32.const 8)) (return)))
@@ -141,6 +143,6 @@
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (call $is_primitive (local.get $v))
     (then (call $out_data (i32.const 0xBC) (i32.const 12)) (return)))
-  (if (i32.eq (local.get $v) (i32.const 34))
+  (if (i64.eq (local.get $v) (i64.const 34))
     (then (call $out_data (i32.const 0xC8) (i32.const 14)) (return)))
   (call $fail (i32.const 18) (local.get $v)) unreachable)

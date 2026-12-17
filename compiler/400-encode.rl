@@ -41,22 +41,33 @@
   (c:map (lambda (j) (bytevector-u8-ref bv j))
          (c:range i (- (bytevector-length bv) i))))
 
-; The imports (DR-0019, DR-0025), in order: (name parameters results)
+; The imports (DR-0019, DR-0025), in order: (name parameters results), each a
+; list of types
 
 (define c:imports
-  (quote ((rt_init 0 0) (eval 1 1) (code_of 1 1) (make_compiled 2 1)
-          (compiled_code 1 1) (compiled_ref 2 1) (compiled_set 3 0)
-          (arity_error 1 0) (push 1 0) (pop 0 1) (global_cell 1 1)
-          (global_ref 1 1) (global_set 2 1) (intern 2 1) (cons 2 1) (car 1 1)
-          (cdr 1 1) (set_cdr 2 1) (fix 1 1) (num_add 2 1) (num_sub 2 1)
-          (num_mul 2 1) (num_quotient 2 1) (num_remainder 2 1) (num_eq 2 1)
-          (num_lt 2 1) (num_gt 2 1) (bit_and 2 1) (bit_or 2 1) (bit_xor 2 1)
-          (arithmetic_shift 2 1) (eq 2 1) (is_nil 1 1) (is_pair 1 1)
-          (is_fix 1 1) (is_symbol 1 1) (is_bytevector 1 1) (is_eof 1 1)
-          (make_bool 1 1) (list_length 1 1) (list_append 1 1)
-          (make_bytevector 2 1) (bytevector_length 1 1) (bytevector_ref 2 1)
-          (bytevector_set 3 1) (symbol_bytes 1 1) (read_datum 0 1)
-          (write_bytes 1 1) (write_value 1 1) (write_error 1 1))))
+  (quote ((rt_init () ()) (eval (i64) (i64)) (code_of (i64) (i32))
+          (make_compiled (i32 i32) (i64)) (compiled_code (i64) (i32))
+          (compiled_ref (i64 i32) (i64)) (compiled_set (i64 i32 i64) ())
+          (arity_error (i32) ()) (push (i64) ()) (pop () (i64))
+          (global_cell (i64) (i64)) (global_ref (i64) (i64))
+          (global_set (i64 i64) (i64)) (intern (i32 i32) (i64))
+          (cons (i64 i64) (i64)) (car (i64) (i64)) (cdr (i64) (i64))
+          (set_cdr (i64 i64) (i64)) (fix (i32) (i64))
+          (num_add (i64 i64) (i64)) (num_sub (i64 i64) (i64))
+          (num_mul (i64 i64) (i64)) (num_quotient (i64 i64) (i64))
+          (num_remainder (i64 i64) (i64)) (num_eq (i64 i64) (i64))
+          (num_lt (i64 i64) (i64)) (num_gt (i64 i64) (i64))
+          (bit_and (i64 i64) (i64)) (bit_or (i64 i64) (i64))
+          (bit_xor (i64 i64) (i64)) (arithmetic_shift (i64 i64) (i64))
+          (eq (i64 i64) (i32)) (is_nil (i64) (i32)) (is_pair (i64) (i32))
+          (is_fix (i64) (i32)) (is_symbol (i64) (i32))
+          (is_bytevector (i64) (i32)) (is_eof (i64) (i32))
+          (make_bool (i32) (i64)) (list_length (i64) (i32))
+          (list_append (i64) (i64)) (make_bytevector (i64 i64) (i64))
+          (bytevector_length (i64) (i64)) (bytevector_ref (i64 i64) (i64))
+          (bytevector_set (i64 i64 i64) (i64)) (symbol_bytes (i64) (i64))
+          (read_datum () (i64)) (write_bytes (i64) (i64))
+          (write_value (i64) (i64)) (write_error (i64) (i64)))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))
@@ -65,8 +76,15 @@
 
 ; Types. A signature is (parameters results); type 0 is (self argc) -> value.
 
+(define (c:same-list? a b)
+  (c:cond ((null? a) (null? b))
+          ((null? b) #f)
+          ((eq? (car a) (car b)) (c:same-list? (cdr a) (cdr b)))
+          (else #f)))
+
 (define (c:same-type? a b)
-  (c:and (= (car a) (car b)) (= (car (cdr a)) (car (cdr b)))))
+  (c:and (c:same-list? (car a) (car b))
+         (c:same-list? (car (cdr a)) (car (cdr b)))))
 
 (define (c:type-index type types i)
   (c:cond ((null? types) #f)
@@ -80,19 +98,19 @@
           (else (c:add-types (cdr imports)
                              (append types (list (cdr (car imports))))))))
 
-(define c:types (c:add-types c:imports (quote ((2 1)))))
+(define c:types (c:add-types c:imports (quote (((i64 i32) (i64))))))
 
-(define (c:i32s n)
-  (c:map (lambda (i) 127) (c:range 0 n)))
+(define (c:type-byte type) (if (eq? type (quote i64)) 126 127))
+
+(define (c:type-bytes types)
+  (c:vector (length types) (c:map c:type-byte types)))
 
 (define (c:type-entries types)
   (c:append-map
     (lambda (type)
-      (let ((params (car type))
-            (results (car (cdr type))))
-        (append (list 96)
-                (c:vector params (c:i32s params))
-                (c:vector results (c:i32s results)))))
+      (append (list 96)
+              (c:type-bytes (car type))
+              (c:type-bytes (car (cdr type)))))
     types))
 
 (define (c:import-entries imports)
@@ -118,7 +136,7 @@
 
 (define c:plain-opcodes
   (quote ((drop . 26) (i32.eq . 70) (i32.ne . 71) (i32.lt_s . 72)
-          (i32.add . 106) (i32.sub . 107))))
+          (i32.add . 106) (i32.sub . 107) (i64.eq . 81) (i64.ne . 82))))
 
 ; those followed by one number that is not negative
 (define c:index-opcodes
@@ -129,7 +147,8 @@
   (let ((op (car in)))
     (c:cond
       ((eq? op (quote i32.const)) (cons 65 (c:sleb (car (cdr in)))))
-      ((eq? op (quote i32.fix)) (cons 65 (c:fix (car (cdr in)))))
+      ((eq? op (quote i64.const)) (cons 66 (c:sleb (car (cdr in)))))
+      ((eq? op (quote i64.fix)) (cons 66 (c:fix (car (cdr in)))))
       ((eq? op (quote call))
        (cons 16 (c:uleb (c:function-index (car (cdr in)) c:imports 0))))
       ((eq? op (quote call_indirect)) (list 17 0 0))
@@ -147,7 +166,7 @@
   (let ((type (car (cdr in)))
         (then (car (cdr (cdr in))))
         (other (car (cdr (cdr (cdr in))))))
-    (append (list 4 (if (null? type) 64 127))
+    (append (list 4 (if (null? type) 64 126))
             (c:instructions then)
             (if (null? other)
                 (quote ())
@@ -157,13 +176,13 @@
 (define (c:instructions code) (c:append-map c:instruction code))
 
 ; A function, (nlocals instruction ...): its size, its locals as one run of
-; i32, the instructions and end.
+; i64, the instructions and end.
 (define (c:code-entry func)
   (let ((nlocals (car func)))
     (c:sized
       (append (if (= nlocals 0)
                   (list 0)
-                  (append (list 1) (c:uleb nlocals) (list 127)))
+                  (append (list 1) (c:uleb nlocals) (list 126)))
               (c:instructions (cdr func))
               (list 11)))))
 
@@ -176,7 +195,7 @@
   (c:revappend (c:map (lambda (i) 0) (c:range 0 n)) (list start-type)))
 
 (define (c:global-entries n)
-  (c:append-map (lambda (i) (list 127 1 65 0 11)) (c:range 0 n)))
+  (c:append-map (lambda (i) (list 126 1 66 0 11)) (c:range 0 n)))
 
 (define (c:indices from n) (c:append-map c:uleb (c:range from n)))
 
@@ -198,7 +217,7 @@
           (cons 3 (c:vector (+ nprocs 1)
                             (c:function-types
                               nprocs
-                              (c:type-index (quote (0 0)) c:types 0)))))
+                              (c:type-index (quote (() ())) c:types 0)))))
         (if (= nglobals 0)
             (quote ())
             (list (cons 6 (c:vector nglobals (c:global-entries nglobals)))))

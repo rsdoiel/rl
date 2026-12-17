@@ -6,8 +6,8 @@ call fix -1 => -1
 call unfix 11 => 5
 call unfix fix(-7) => -7
 call unfix -1 => -1
-call unfix fix(1073741823) => 1073741823
-call unfix fix(-1073741824) => -1073741824
+call unfix fix(4611686018427387903) => 4611686018427387903
+call unfix fix(-4611686018427387904) => -4611686018427387904
 
 == is_fix
 call is_fix fix(3) => 1
