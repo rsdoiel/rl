@@ -23,8 +23,8 @@ first (read) reads **all of standard input**, so at a terminal it waits for end
 of file (Ctrl-D) before it gives the first item. A program that never reads does
 not wait.
 
-(write VALUE) goes to standard error; (write-bytevector BYTES) goes to standard
-output.
+(write VALUE) and (write-bytevector BYTES) go to standard output;
+(write-error VALUE) goes to standard error.
 
 # EXIT STATUS
 

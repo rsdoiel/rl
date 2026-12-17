@@ -84,14 +84,22 @@
                    (call $obj_len (local.get $bv)))
   (i32.const 34))
 
-;; write_value(v) -> unspecified; v is printed to standard error. It borrows the
-;; output buffer and leaves it empty.
-(func $write_value (export "write_value") (param $v i32) (result i32)
+;; write_to(fd, v) -> unspecified; v is printed to fd. It borrows the output
+;; buffer and leaves it empty.
+(func $write_to (param $fd i32) (param $v i32) (result i32)
   (call $out_reset)
   (call $print (local.get $v))
-  (call $write_all (i32.const 2) (i32.const 0x4100) (call $out_len))
+  (call $write_all (local.get $fd) (i32.const 0x4100) (call $out_len))
   (call $out_reset)
   (i32.const 34))
+
+;; write_value(v) -> v printed to standard output
+(func $write_value (export "write_value") (param $v i32) (result i32)
+  (call $write_to (i32.const 1) (local.get $v)))
+
+;; write_error(v) -> v printed to standard error (DR-0038)
+(func $write_error (export "write_error") (param $v i32) (result i32)
+  (call $write_to (i32.const 2) (local.get $v)))
 
 (data (i32.const 0x70) "rl error ")
 

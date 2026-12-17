@@ -185,3 +185,6 @@ one (two 3) 4
 
 == division by zero
 (quotient 1 0)
+
+== both streams
+(write 1) (write-error 2) (define w write-error) (w (quote (a b))) (apply write (list 3))

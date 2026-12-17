@@ -13,7 +13,8 @@
           symbol? not make-bytevector bytevector-length bytevector-u8-ref
           bytevector-u8-set! bitwise-and bitwise-or bitwise-xor arithmetic-shift
           list length append apply bytevector? symbol->bytevector read
-          eof-object? write-bytevector write eval)))
+          eof-object? write-bytevector write eval
+          write-error)))
 
 (define (c:note name)
   (if (c:memq name c:seen)

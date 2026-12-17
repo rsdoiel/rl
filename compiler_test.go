@@ -86,12 +86,12 @@ func TestCompilerExpandedAgrees(t *testing.T) {
 	}
 }
 
-// runSeed runs program on the seed and returns standard error, the heap bytes
-// used and the error of the run.
+// runSeed runs program on the seed and returns what it wrote to standard output
+// followed by standard error, the heap bytes used and the error of the run.
 func runSeed(t *testing.T, seed []byte, program string) (string, uint64, error) {
 	t.Helper()
-	_, stderr, heap, err := runSeedBytes(t, seed, program)
-	return stderr, heap, err
+	stdout, stderr, heap, err := runSeedBytes(t, seed, program)
+	return string(stdout) + stderr, heap, err
 }
 
 // runSeedBytes is runSeed, giving standard output too.

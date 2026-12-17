@@ -49,7 +49,7 @@ func callsModule(t *testing.T) []byte {
 const quotedLists = 2
 
 // runCalls loads the runtime as "rl", runs testdata/calls.wat against it with
-// program on standard input, and returns what went to standard error, the
+// program on standard input, and returns what it wrote on both streams, the
 // evaluator stack depth afterwards and the error of the run.
 func runCalls(t *testing.T, program string) (string, uint64, error) {
 	t.Helper()
@@ -61,10 +61,10 @@ func runCalls(t *testing.T, program string) (string, uint64, error) {
 	t.Cleanup(func() { rt.Close(ctx) })
 	wasi_snapshot_preview1.MustInstantiate(ctx, rt)
 	// the seed does the reading and writing, so the streams are its own
-	var stderr bytes.Buffer
+	var stderr bytes.Buffer // standard output too
 	runtime, err := rt.InstantiateWithConfig(ctx, seed, wazero.NewModuleConfig().
 		WithName("rl").WithStartFunctions().
-		WithStdin(strings.NewReader(program)).WithStderr(&stderr))
+		WithStdin(strings.NewReader(program)).WithStdout(&stderr).WithStderr(&stderr))
 	if err != nil {
 		t.Fatal(err)
 	}

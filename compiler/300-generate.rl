@@ -248,6 +248,7 @@
           (arithmetic-shift . arithmetic_shift)
           (symbol->bytevector . symbol_bytes) (read . read_datum)
           (write-bytevector . write_bytes) (write . write_value)
+          (write-error . write_error)
           (eval . eval))))
 
 ; those that give 0 or 1, made into #f or #t

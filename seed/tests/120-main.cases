@@ -605,11 +605,16 @@ text eval_print "(eof-object? (read))" => "#t"
 text eval_print "(eof-object? (read)) 1" => "#f"
 call stack_depth => 0
 
-== write goes to standard error and gives nothing
+== write goes to standard output and gives nothing
 text eval_print "(write (quote (a 1)))" => ""
-stderr => "(a 1)"
+stdout => "(a 1)"
 text eval_print "(write 1) (write 2) (+ 1 2)" => "3"
-stderr => "12"
+stdout => "12"
+stderr => ""
+
+== write-error goes to standard error and gives nothing
+text eval_print "(write-error (quote (a 1)))" => ""
+stderr => "(a 1)"
 stdout => ""
 
 == write-bytevector goes to standard output
@@ -632,13 +637,14 @@ stdin "(write-bytevector (symbol->bytevector (read))) "
 stdin "hel"
 stdin "lo (write 9)"
 call _start =>
-stdout => "hello"
-stderr => "9"
+stdout => "hello9"
+stderr => ""
 
 == a trap under _start leaves its error code for the host
 stdin "(write 1) (car 5) (write 2)"
 call _start => trap
-stderr => "1rl error 1: 5\n"
+stdout => "1"
+stderr => "rl error 1: 5\n"
 call err_code => 1
 call err_value => fix(5)
 

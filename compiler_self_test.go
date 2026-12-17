@@ -34,7 +34,7 @@ func TestCompilerSelf(t *testing.T) {
 	t.Logf("encode the compiler on the seed: %v", time.Since(start))
 	start = time.Now()
 	got, _ := runOn(t, runtime, module, src)
-	t.Logf("the compiled compiler on the compiler: %v, trapped %v, %d bytes written", time.Since(start), got.trapped, len(got.stderr))
+	t.Logf("the compiled compiler on the compiler: %v, trapped %v, %d bytes written", time.Since(start), got.trapped, len(got.stdout))
 	if got.trapped {
 		t.Fatal(got.stderr[max(0, len(got.stderr)-300):])
 	}
@@ -42,12 +42,12 @@ func TestCompilerSelf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.stderr != want {
+	if got.stdout != want {
 		i := 0
-		for i < len(want) && i < len(got.stderr) && want[i] == got.stderr[i] {
+		for i < len(want) && i < len(got.stdout) && want[i] == got.stdout[i] {
 			i++
 		}
-		t.Fatalf("differ at %d: compiled %q seed %q", i, got.stderr[max(0, i-100):min(len(got.stderr), i+100)], want[max(0, i-100):min(len(want), i+100)])
+		t.Fatalf("differ at %d: compiled %q seed %q", i, got.stdout[max(0, i-100):min(len(got.stdout), i+100)], want[max(0, i-100):min(len(want), i+100)])
 	}
 	t.Logf("same output; the module keeps %d quoted lists", lists)
 }

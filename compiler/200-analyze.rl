@@ -27,7 +27,7 @@
           (bitwise-or 2 2) (bitwise-xor 2 2) (arithmetic-shift 2 2)
           (list 0 -1) (length 1 1) (append 0 -1) (bytevector? 1 1)
           (symbol->bytevector 1 1) (read 0 0) (eof-object? 1 1)
-          (write-bytevector 1 1) (write 1 1))))
+          (write-bytevector 1 1) (write 1 1) (write-error 1 1))))
 
 ; Globals, constants
 

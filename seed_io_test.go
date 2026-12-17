@@ -55,7 +55,7 @@ stdin "` + pad + `"
 stdin "` + pad + `first (write (read))"
 stdin "` + pad + `last"
 call _start =>
-stderr => "firstlast"
+stdout => "firstlast"
 `
 	res, err := harness.Run(context.Background(), seedModule(t), strings.NewReader(cases), harness.DefaultOptions())
 	if err != nil {

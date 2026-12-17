@@ -185,7 +185,7 @@ call call_prim 10 $two => trap
 call call_prim 10 nil => trap
 call call_prim 28 $one => trap      # apply is the evaluator's job
 call call_prim 35 $one => trap      # eval is the evaluator's job
-call call_prim 36 $one => trap
+call call_prim 37 $one => trap
 call call_prim -1 $one => trap
 call call_prim 0 fix(3) => trap
 
@@ -274,6 +274,8 @@ call cons $b nil => $argb
 call call_prim 33 $argb => 34
 stdout => "B"
 call call_prim 34 $n => 34
+stdout => "()"
+call call_prim 36 $n => 34
 stderr => "()"
 call call_prim 31 $n => trap
 call call_prim 32 nil => trap

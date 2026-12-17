@@ -43,8 +43,8 @@ work, since `make` first has to build the two modules the command embeds.
     make               # the seed and bin/rl
     bin/rl x.rl < input    # compile and run; the first (read) reads all of input
 
-`(write ...)` goes to standard error, `(write-bytevector ...)` to standard
-output. `bin/rl -h` lists the exit codes.
+`(write ...)` and `(write-bytevector ...)` go to standard output,
+`(write-error ...)` to standard error. `bin/rl -h` lists the exit codes.
 
     make test          # Go tests, the gate over every unit, and wasmtime if installed
     make gate N=30     # the gate for one unit (and the ones below it)

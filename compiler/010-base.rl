@@ -16,10 +16,10 @@
 (define-macro (c:and a b) (list (quote if) a b #f))
 (define-macro (c:or a b) (list (quote if) a #t b))
 
-; Reject the program: write the form, then trap with the reason, so that
-; standard error ends "FORMrl error 1: REASON".
+; Reject the program: write the form to standard error, then trap with the
+; reason, so that standard error ends "FORMrl error 1: REASON".
 (define (c:fail form reason)
-  (write form)
+  (write-error form)
   (car reason))
 
 (define (c:memq x l)

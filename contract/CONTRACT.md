@@ -354,7 +354,8 @@ imports only `fd_read` and `fd_write` from `wasi_snapshot_preview1`.
 | `read_datum` | `() -> v` | the next form of the input being read, or the end-of-file object |
 | `is_eof` | `(v) -> 0/1` | `v` is the end-of-file object |
 | `write_bytes` | `(bv) -> v` | the bytes to standard output (fd 1) |
-| `write_value` | `(v) -> v` | `v` as `print` shows it, to standard error (fd 2), with no newline |
+| `write_value` | `(v) -> v` | `v` as `print` shows it, to standard output (fd 1), with no newline |
+| `write_error` | `(v) -> v` | the same to standard error (fd 2) (DR-0038) |
 
 The program and its data share one input: `(read)` takes the form that follows the
 one being evaluated.
@@ -391,6 +392,7 @@ The tier 2 set:
 | 31 | `read` | 0 | 33 | `write-bytevector` | 1 |
 | 32 | `eof-object?` | 1 | 34 | `write` | 1 |
 | | | | 35 | `eval` | 1 |
+| | | | 36 | `write-error` | 1 |
 
 Arithmetic and comparison take fixnums only and trap otherwise; a result outside the
 31-bit range traps (open question 3: trap, not wrap). Division by zero traps.
@@ -558,7 +560,7 @@ are in the tables above.
 | predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
-| input and output | `read_datum` `write_bytes` `write_value` |
+| input and output | `read_datum` `write_bytes` `write_value` `write_error` |
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.

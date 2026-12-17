@@ -1,5 +1,5 @@
 # Unit 093: input and output. read_datum takes the next form from the reader;
-# write_bytes goes to standard output and write_value to standard error.
+# write_bytes and write_value go to standard output, write_error to standard error.
 
 == read_datum gives each form and then the end-of-file object
 put 0x100 "7 8"
@@ -31,8 +31,14 @@ call write_bytes fix(5) => trap
 call err_code => 11
 call err_value => fix(5)
 
-== write_value prints to standard error
+== write_value prints to standard output
 call write_value fix(-5) => 34
 call write_value true => 34
+stdout => "-5#t"
+stderr => ""
+
+== write_error prints to standard error
+call write_error fix(-5) => 34
+call write_error true => 34
 stderr => "-5#t"
 stdout => ""

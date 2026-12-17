@@ -36,7 +36,7 @@ func TestCompileAndRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stdout != "hello" || stderr != "42(a b)" {
+	if stdout != "42hello(a b)" || stderr != "" {
 		t.Errorf("stdout %q, stderr %q", stdout, stderr)
 	}
 }
@@ -163,5 +163,21 @@ func TestInputIsReadOnlyWhenAsked(t *testing.T) {
 				t.Errorf("output %q, %d reads", out.String(), in.reads)
 			}
 		})
+	}
+}
+
+// write prints to standard output and write-error to standard error (DR-0038),
+// called directly, through eval and through apply.
+func TestWriteStreams(t *testing.T) {
+	stdout, stderr, err := compileAndRun(t, `
+(write 1) (write-error 2)
+(write (eval (quote 3))) (eval (quote (write-error 4)))
+(apply write (list 5)) (apply write-error (list 6))
+(define w write-error) (w 7)`, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdout != "135" || stderr != "2467" {
+		t.Errorf("stdout %q, stderr %q", stdout, stderr)
 	}
 }

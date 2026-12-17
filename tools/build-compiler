@@ -17,13 +17,14 @@ done
 input=("${files[@]}")
 [ ! -f compiler/900-main.rl ] || input+=(compiler/900-main.rl)
 out=build/compiler-expanded.rl
-# the seed's write goes to standard error, and so does its error line
+# the seed's write goes to standard output, its error line to standard error
 if ! cat "${files[@]}" tools/expand-driver.rl "${input[@]}" |
-    "$wt" run build/seed.wasm 2>"$out.tmp"; then
-    printf 'error: could not expand the compiler: %s\n' "$(tail -c 200 "$out.tmp")"
-    rm -f "$out.tmp"
+    "$wt" run build/seed.wasm >"$out.tmp" 2>"$out.err"; then
+    printf 'error: could not expand the compiler: %s\n' "$(tail -c 200 "$out.err")"
+    rm -f "$out.tmp" "$out.err"
     exit 1
 fi
+rm -f "$out.err"
 # a line for each definition; white space between forms changes nothing
 sed 's/)(define/)\n(define/g' "$out.tmp" > "$out"
 echo >> "$out"

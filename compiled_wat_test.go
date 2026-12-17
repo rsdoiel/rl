@@ -52,7 +52,7 @@ num_lt 2 1, num_gt 2 1, bit_and 2 1, bit_or 2 1, bit_xor 2 1, arithmetic_shift 2
 is_nil 1 1, is_pair 1 1, is_fix 1 1, is_symbol 1 1, is_bytevector 1 1, is_eof 1 1,
 make_bool 1 1, list_length 1 1, list_append 1 1, make_bytevector 2 1, bytevector_length 1 1,
 bytevector_ref 2 1, bytevector_set 3 1, symbol_bytes 1 1, read_datum 0 1, write_bytes 1 1,
-write_value 1 1`
+write_value 1 1, write_error 1 1`
 
 func watInstructions(t *testing.T, w *strings.Builder, code []sexp) {
 	t.Helper()
