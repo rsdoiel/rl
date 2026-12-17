@@ -135,6 +135,50 @@
   (drop (call $set_cdr (local.get $cell) (local.get $v)))
   (i64.const 34))
 
+;; A module makes its own cells and enters them here once it has loaded
+;; (DS-0001), so the module and its importers share them.
+
+;; global_bind(cell): make cell the binding of the symbol in its car. A name
+;; already bound takes the new cell; whoever holds the old one keeps it.
+(func $global_bind (export "global_bind") (param $cell i64)
+  (local $sym i64)
+  (local $l i64)
+  (local.set $sym (call $car (local.get $cell)))
+  (if (i32.eqz (call $is_symbol (local.get $sym)))
+    (then (call $fail (i32.const 9) (local.get $sym))))
+  (local.set $l (global.get $genv))
+  (block $done
+    (loop $next
+      (br_if $done (call $is_nil (local.get $l)))
+      (if (call $eq (call $car (call $car (local.get $l))) (local.get $sym))
+        (then
+          (drop (call $set_car (local.get $l) (local.get $cell)))
+          (return)))
+      (local.set $l (call $cdr (local.get $l)))
+      (br $next)))
+  (global.set $genv (call $cons (local.get $cell) (global.get $genv))))
+
+;; global_unbind(sym): take sym out of the global environment. Nothing happens
+;; if it is not there.
+(func $global_unbind (export "global_unbind") (param $sym i64)
+  (local $prev i64)
+  (local $l i64)
+  (if (i32.eqz (call $is_symbol (local.get $sym)))
+    (then (call $fail (i32.const 9) (local.get $sym))))
+  (local.set $l (global.get $genv))
+  (block $done
+    (loop $next
+      (br_if $done (call $is_nil (local.get $l)))
+      (if (call $eq (call $car (call $car (local.get $l))) (local.get $sym))
+        (then
+          (if (i64.eqz (local.get $prev))
+            (then (global.set $genv (call $cdr (local.get $l))))
+            (else (drop (call $set_cdr (local.get $prev) (call $cdr (local.get $l))))))
+          (return)))
+      (local.set $prev (local.get $l))
+      (local.set $l (call $cdr (local.get $l)))
+      (br $next))))
+
 ;; list_reverse(l) -> a new list with the elements in the opposite order.
 ;; Traps if l is not a proper list. Consing onto an accumulator reverses for free.
 (func $list_reverse (export "list_reverse") (param $l i64) (result i64)

@@ -18,6 +18,19 @@
     (then (return (i32.const 2))))
   (call $fail (i32.const 6) (local.get $f)) unreachable)
 
+;; the first table slot not yet given out; it starts at code_base
+(global $next_slot (mut i32) (i32.const 3))
+
+;; slots_reserve(n) -> the first of n table slots, for a loaded module's
+;; procedures (DS-0001). Slots are never given back (DR-0034).
+(func $slots_reserve (export "slots_reserve") (param $n i32) (result i32)
+  (local $first i32)
+  (local.set $first (global.get $next_slot))
+  (if (i32.gt_u (local.get $n) (i32.sub (i32.const 8192) (local.get $first)))
+    (then (call $fail (i32.const 16) (i64.const 34))))
+  (global.set $next_slot (i32.add (local.get $first) (local.get $n)))
+  (local.get $first))
+
 ;; finish_apply(f, args) -> the value of f applied to args, by running the
 ;; evaluator until that call returns. It may be entered while an evaluator is
 ;; already running: the frames below HALT are not touched.

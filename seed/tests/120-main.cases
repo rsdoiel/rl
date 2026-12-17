@@ -74,6 +74,21 @@ text eval_print "(quote x)" => "x"
 text eval_print "(begin 1 (if #t (begin 2 3) 4) 5)" => "5"
 call stack_depth => 0
 
+== eval_print keeps what the host has on the stack
+call eval_init =>
+call push fix(7) =>
+text eval_print "((lambda (x) x) 1)" => "1"
+call stack_depth => 1
+call pop => fix(7)
+
+== after a trap the host cuts the stack back to where it was
+call eval_init =>
+call push fix(7) =>
+text eval_print "(+ 1 (car 1))" => trap
+call stack_reset 1 =>
+text eval_print "(+ 1 2)" => "3"
+call pop => fix(7)
+
 == primitives, called
 text eval_print "(+ 1 2)" => "3"
 text eval_print "(- 10 3)" => "7"
@@ -568,8 +583,10 @@ call err_code => 15
 text eval_print "(make-bytevector 8100)" => trap
 call err_code => 17
 
-== an error is forgotten by the next eval_print, and the stack is emptied
+== an error is forgotten by the next eval_print
+text eval_print "1" => "1"
 text eval_print "(+ 1 (+ 2 (car 5)))" => trap
+call stack_reset 0 =>
 text eval_print "(+ 1 2)" => "3"
 call err_code => 0
 call err_value => 34

@@ -256,3 +256,62 @@ call cdr $c => 42
 call set_cdr $c fix(4) => $c
 call global_set $c fix(5) => 34
 call cdr $c => fix(5)
+
+== global_bind enters the cell itself, so holders of the cell and the name agree
+put 0x100 "M.x"
+call intern 0x100 3 => $s
+call cons $s fix(1) => $c
+call global_bind $c =>
+call env_lookup $s nil => $c
+call global_define $s fix(2) =>
+call cdr $c => fix(2)
+
+== global_bind replaces the cell of a name already bound
+put 0x100 "a"
+call intern 0x100 1 => $a
+put 0x100 "b"
+call intern 0x100 1 => $b
+call global_define $a fix(1) =>
+call global_define $b fix(2) =>
+call global_cell $a => $old
+call cons $a fix(3) => $new
+call global_bind $new =>
+call global_cell $a => $new
+call cdr $old => fix(1)
+call global_cell $b => $bc
+call cdr $bc => fix(2)
+
+== global_bind wants a pair whose car is a symbol
+call global_bind fix(1) => trap
+call cons fix(1) fix(2) => $p
+call global_bind $p => trap
+call err_code => 9
+
+== global_unbind removes one name, first, middle or last
+put 0x100 "a"
+call intern 0x100 1 => $a
+put 0x100 "b"
+call intern 0x100 1 => $b
+put 0x100 "c"
+call intern 0x100 1 => $c
+call global_define $a fix(1) =>
+call global_define $b fix(2) =>
+call global_define $c fix(3) =>
+call global_unbind $b =>
+call env_lookup $b nil => trap
+call global_cell $a => $ac
+call cdr $ac => fix(1)
+call global_unbind $c =>
+call global_unbind $a =>
+call env_lookup $a nil => trap
+call env_lookup $c nil => trap
+
+== global_unbind of an absent name does nothing; it wants a symbol
+put 0x100 "a"
+call intern 0x100 1 => $a
+call global_unbind $a =>
+call global_define $a fix(1) =>
+call global_unbind $a =>
+call global_unbind $a =>
+call global_unbind fix(1) => trap
+call err_code => 9

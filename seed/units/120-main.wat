@@ -3,14 +3,14 @@
 ;; eval_print(len) -> outlen: read every form in the len bytes at INBUF, evaluate
 ;; each in turn, and print the last value to OUTBUF. Nothing is printed for no
 ;; forms or an unspecified last value (outlen 0). Calls eval_init first if no
-;; stack exists yet; later calls keep the globals the earlier ones defined.
+;; stack exists yet; later calls keep the globals the earlier ones defined. The
+;; stack is left as it was found, since loaded modules keep roots on it; after
+;; a trap the host calls stack_reset.
 (func $eval_print (export "eval_print") (param $len i32) (result i32)
   (local $v i64)
   (local $r i64)
   (if (i32.eqz (global.get $stack_base))
     (then (call $eval_init)))
-  ;; a trap in an earlier call leaves its frames behind; drop them
-  (global.set $sp (global.get $stack_base))
   (global.set $report (i32.const 0))
   (call $err_clear)
   (call $read_init (local.get $len))

@@ -40,8 +40,9 @@ A trap cannot be caught inside the seed. Before it traps, the seed stores a code
 and the offending value in two globals, and the host reads them with
 `err_code` `() -> code` and `err_value` `() -> v` (unit 010). `eval_print` and
 `read_print` set the code back to 0 and the value to `unspecified` when they
-start, and `eval_print` also empties the evaluator stack, so a host can carry on
-after an error. Definitions made before the error stay.
+start. A trap leaves its frames on the evaluator stack; a host that carries on
+takes `stack_depth` before a call and gives it to `stack_reset` after a trap.
+Definitions made before the error stay.
 
 Under `_start` there is no host that can ask, so the seed also writes one line to
 standard error before it traps: `rl error CODE: VALUE`, or `rl error CODE` when
@@ -322,6 +323,8 @@ Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases
 | `env_extend` | `(params args env) -> env` | one pair per parameter, the rest parameter included; trap on too few or too many arguments |
 | `check_params` | `(params) -> ` | trap unless `params` is a symbol or a list of symbols ending in nil or a symbol |
 | `global_define` | `(sym v) -> ` | update or add the binding in `$genv` |
+| `global_bind` | `(cell) -> ` | make `cell`, a `(sym . value)` pair, the binding of `sym`; a name already bound takes the new cell (DR-0039); trap unless a pair with a symbol in its car |
+| `global_unbind` | `(sym) -> ` | remove the binding of `sym`; nothing if there is none; trap unless symbol |
 | `list_reverse` | `(l) -> l` | new list, order reversed; trap on a non-list |
 | `list_length` | `(l) -> n` | trap on an improper list |
 | `check_len` | `(form min max) -> ` | trap unless `form` is a proper list of length `min` to `max` |
@@ -333,6 +336,7 @@ Unit 090, stack (implemented, 51 assertions in `seed/tests/090-stack.cases`):
 | `stack_alloc` | `(words) -> ` | allocate a region of that many words from the heap and make it empty; trap if `words` is 0 or above 0x1000000 |
 | `stack_init` | `() -> ` | `stack_alloc 65536` (512 KiB) |
 | `stack_depth` | `() -> n` | words currently on the stack; a word is 8 bytes and holds a value or a raw number |
+| `stack_reset` | `(depth) -> ` | clear the error and cut the stack back to `depth` words; trap (error 15) if it holds fewer |
 | `push` | `(w) -> ` | store at `$sp`, advance; trap at the limit (and before any `stack_alloc`) |
 | `pop` | `() -> w` | retreat and load; trap when empty (and before any `stack_alloc`) |
 
@@ -448,7 +452,7 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 | function | signature | meaning |
 |---|---|---|
 | `_start` | `() -> ` | the WASI entry: `eval_init`, read all of standard input into the heap, then evaluate each form in turn; prints nothing of its own |
-| `eval_print` | `(len) -> outlen` | read every form in `len` bytes at INBUF, evaluate each in turn, print the last value into OUTBUF (nothing for `unspecified`); returns the byte count |
+| `eval_print` | `(len) -> outlen` | read every form in `len` bytes at INBUF, evaluate each in turn, print the last value into OUTBUF (nothing for `unspecified`); returns the byte count. The stack is not emptied: after a trap the host calls `stack_reset` |
 
 `print` is extended: closures print as `#<closure>`, primitives as `#<primitive>`.
 
@@ -483,7 +487,9 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 The seed exports its function table as `table`, 8192 slots. Slot 0 is the error
 reporter, slot 1 runs a closure and slot 2 a primitive. A compiled module puts its
 procedures from slot `code_base`, an exported constant global (3), with an element
-segment at that imported global. Only one compiled module can be loaded at a time.
+segment at that imported global. Only one compiled module can be loaded at a time
+this way; it does not call `slots_reserve`, so it must not share an instance with
+modules that do (DS-0001).
 
 Every procedure in slots 1 and up has the Wasm type `(self argc) -> value`, with
 `self` and the value `i64` and `argc` `i32`. The
@@ -495,6 +501,7 @@ A compiled call site calls slot `code_of(f)` with `self` = `f`:
 | function | signature | meaning |
 |---|---|---|
 | `code_of` | `(f) -> slot` | the slot that runs `f`; error 6 unless `f` is a procedure |
+| `slots_reserve` | `(n) -> first` | the first of `n` unused slots, counting from `code_base`; never given back (DR-0034); error 16 if the table has not that many left |
 | `rt_init` | `() -> ` | what `_start` and a compiled module do first: `eval_init`, errors to standard error. After it, the first `read_datum` reads all of standard input; `_start` reads it at once, since it is the program |
 
 The evaluator's `apply` calls a compiled procedure the same way. A closure or

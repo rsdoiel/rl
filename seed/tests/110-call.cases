@@ -48,3 +48,19 @@ call err_value => nil
 
 == the seed says where compiled code starts
 call stack_depth => 0
+
+== slots_reserve hands out consecutive ranges from code_base
+call slots_reserve 2 => 3
+call slots_reserve 0 => 5
+call slots_reserve 1 => 5
+call slots_reserve 1 => 6
+
+== slots_reserve stops at the end of the table
+call slots_reserve 8189 => 3
+call slots_reserve 1 => trap
+call err_code => 16
+
+== a range too large takes nothing
+call slots_reserve 8190 => trap
+call slots_reserve -1 => trap
+call slots_reserve 1 => 3

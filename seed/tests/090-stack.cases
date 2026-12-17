@@ -70,3 +70,30 @@ call stack_alloc 3 =>
 call heap_used => 24
 call stack_alloc 4 =>
 call heap_used => 56
+
+== stack_reset cuts the stack back to an earlier depth
+call stack_alloc 8 =>
+call push 1 =>
+call stack_depth => 1
+call push 2 =>
+call push 3 =>
+call stack_reset 1 =>
+call stack_depth => 1
+call stack_reset 1 =>
+call pop => 1
+call stack_reset 0 =>
+
+== stack_reset cannot raise the depth
+call stack_alloc 8 =>
+call push 1 =>
+call stack_reset 2 => trap
+call err_code => 15
+call stack_reset -1 => trap
+
+== stack_reset clears the error
+call stack_alloc 1 =>
+call push 1 =>
+call push 2 => trap
+call err_code => 15
+call stack_reset 1 =>
+call err_code => 0
