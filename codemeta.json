@@ -12,8 +12,8 @@
     }
   ],
   "dateCreated": "2026-10-25",
-  "dateModified": "2026-10-25",
-  "description": "Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed and aims to become self-hosting. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is meant to be written in small, test-gated pieces so that small local language models can generate much of it.",
+  "dateModified": "2026-12-16",
+  "description": "Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.",
   "keywords": [
     "lisp",
     "webassembly",
@@ -38,7 +38,7 @@
   "version": "0.0.0",
   "developmentStatus": "concept",
   "issueTracker": "https://github.com/rsdoiel/rl/issues",
-  "releaseNotes": "Not released. Feasibility spike in progress.",
+  "releaseNotes": "Not released. The compiler compiles itself; there is no garbage collector yet.",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel"
 }

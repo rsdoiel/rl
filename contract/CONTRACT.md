@@ -1,6 +1,6 @@
 ---
 title: "rl seed contract"
-status: draft (spike)
+status: current
 date: 2026-10-25
 ---
 
@@ -197,10 +197,9 @@ Unit 070, entry:
 |---|---|---|
 | `read_print` | `(len) -> outlen` | read the first form from `len` bytes at INBUF and print it; returns the number of bytes in OUTBUF (0 for empty input) |
 
-## Evaluator (DRAFT for review: steps 1 to 3 and the tier 2 primitives are implemented)
+## Evaluator
 
-Everything in this section is proposed and may change until the author accepts
-it; it is implemented and tested. The tags above are
+This section is implemented and tested. The tags above are
 unchanged; the evaluator only fills the slots they reserved.
 
 ### New values
@@ -307,7 +306,7 @@ Apply, with `done` reversed into `f a1 ... an`:
 The frame is popped before the body of a call, a `K_IF` branch or the last form of
 a `K_SEQ` is evaluated. That is the whole of tail-call elimination.
 
-### Functions (proposed)
+### Functions
 
 Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases`; `find_binding` is an internal helper):
 
@@ -460,7 +459,7 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
   this.
 - `let` allocates a closure cell and an argument list for every evaluation.
 
-### Open questions for review
+### Answered questions
 
 1. Macros. **Answered 2026-12-16:** a closure whose fourth cell word is 1 (it
    is 0 for a procedure); no new tag or heap type. **Built 2026-12-16** with
@@ -564,7 +563,7 @@ are in the tables above.
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.
 
-## Known limits of the spike
+## Known limits
 
 - `read` and `print` recurse on the Wasm call stack, so nesting depth is
   limited by the host. The evaluator will not do this (see the design brief).

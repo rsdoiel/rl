@@ -26,4 +26,18 @@ seq 5000 | sed 's/.*/(write &)/' > build/long.rl
 "$wt" run --preload rl=build/runtime.wasm build/compiler.wasm \
     < build/long.rl > build/long.wasm ||
     { echo "error: the compiled compiler could not compile 5000 forms"; exit 1; }
+# The same for the other places a source can be long.
+many() { seq 5000 | sed "s/.*/$1/" | tr '\n' ' '; }
+long() {
+    echo "$2" > build/long.rl
+    "$wt" run --preload rl=build/runtime.wasm build/compiler.wasm \
+        < build/long.rl > build/long.wasm ||
+        { echo "error: the compiled compiler could not compile $1"; exit 1; }
+}
+long "a long body" "(define (f) $(many '(write &)'))"
+long "a long begin" "(begin $(many '(write &)'))"
+long "a long quoted list" "(write (quote ($(many '&'))))"
+long "a long list call" "(write (list $(many '&')))"
+long "a long let" "(define (f) (let ($(many '(v& &)')) v1))"
+long "many parameters" "(define (f $(many 'v&')) v1)"
 echo "fixpoint: $(wc -c < build/compiler.wasm) bytes, identical"

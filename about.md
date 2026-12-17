@@ -1,7 +1,7 @@
 ---
 title: rl
 abstract: |-
-  Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed and aims to become self-hosting. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is meant to be written in small, test-gated pieces so that small local language models can generate much of it.
+  Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.
 authors:
   - family_name: Doiel
     given_name: R. S.
@@ -32,7 +32,7 @@ About this software
 
 ## rl 0.0.0
 
-Not released. Feasibility spike in progress.
+Not released. The compiler compiles itself; there is no garbage collector yet.
 
 ## Authors
 
@@ -43,7 +43,7 @@ Not released. Feasibility spike in progress.
 
 
 
-Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed and aims to become self-hosting. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is meant to be written in small, test-gated pieces so that small local language models can generate much of it.
+Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.
 
 - [License](https://www.gnu.org/licenses/agpl-3.0.txt)
 - [Code Repository](https://github.com/rsdoiel/rl)

@@ -1,11 +1,17 @@
-
 # Next Steps
 
 ## Bugs
 
 ## Action Items
 
-- [ ] Explore using the AI HAT+ 2 and hailo-ollama to generate WAT from a prompt
+No order is agreed.
+
+- [ ] Divide up the full system: decide the pieces beyond the compiler, which orders the items below
+- [ ] A garbage collector (DR-0006, DR-0016), with a test of rooting: today a value missing from the explicit stack fails no test
+- [ ] Oberon-07-like modules (DR-0004)
+- [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
+- [ ] Have a small local model write rl, gated on the compiled result (replaces the "forgiving intermediate form" idea). No calls to commercially hosted models
+- [x] Explore using the AI HAT+ 2 and hailo-ollama to generate WAT from a prompt (1 pass in 120, see agents/projects/rl/notes/hailo-sampling-20261215.md)
 - [x] Look at using an Ollama Modfile to modify an existing model to be better producer of WAT (modfiles/; 1 pass in 48 attempts, see agents/projects/rl/notes/modfile-experiment-20261025.md)
 
 ## Calibration, next round (in order)
@@ -15,11 +21,9 @@
 - [x] Rerun the four tasks on qwen2.5-coder:3b, qwen-coder-3b-wat, granite4:latest, granite4-wat with the splice and compare with the round before
 - [x] Sampling: 5 to 10 attempts on is_digit and is_delim, each in a fresh conversation and a different seed (seed = attempt number makes reruns identical; fed-back retries also overflow hailo's ~3,000-character prompt limit) Done 2026-12-15: 1 pass in 120 on the HAT (agents/projects/rl/notes/hailo-sampling-20261215.md).
 - [x] (hailo/compact mode done in calibrate.py --prompt compact) Shorter prompt: header plus only the contract lines the function needs
-- [ ] A hosted model on the same four tasks as a ceiling
-- [ ] A forgiving intermediate form (Lisp-like pseudo-code translated to WAT by a script)
-- [ ] Gate style check for folded form (optional)
-
 - [x] Hailo: find out why llama3.2:3b runs to the 700-token cap in 8 of 9 attempts on the HAT and in 0 of 12 on Ollama. The HAT replies are repetition loops; `stop` and `repeat_penalty` are ignored there. 3B is gone in 5.4.0, and on llama3.2:1b the HAT (3 of 12) and Ollama (4 of 12) hit the cap about equally (2026-12-15; see the hailo-ollama API note).
+
+Dropped 2026-12-16: a hosted model as a ceiling; a gate style check for folded WAT.
 
 ## Modernization (2026-11-16)
 

@@ -4,18 +4,16 @@ I like lisps but I never got a chance to use them professionally. `rl` is a Robe
 
 `rl` provides a runtime, a repl and a compiler that can compile Robert's Lisp to WASM. 
 
-## Status: feasibility spike
+## Status: the bootstrap is complete, not yet a usable Lisp
 
-Nothing here is a usable Lisp yet. The spike asks whether a Lisp can be built up from
-a small hand-written WebAssembly seed, with Go only as a test host. The seed today
-reads an s-expression (integers, symbols, lists, comments) and prints it back:
+The seed, written by hand in WebAssembly text, reads and evaluates rl. The
+compiler, written in rl, compiles itself to a byte-identical `.wasm`. There is
+no garbage collector, no release, and errors end the program.
 
-    (define (f x) (+ x 1))  ->  (define (f x) (+ x 1))
-
-The seed is WebAssembly text (`seed/units/NNN-name.wat`), assembled with `wat2wasm`
-from wabt. It imports only WASI's `fd_read` and `fd_write` and does not depend on Go: the same `build/seed.wasm`
-passes its checks under wazero and under wabt's own interpreter. `contract/CONTRACT.md`
-is the one place that fixes value tags, memory layout and every function signature.
+The seed (`seed/units/NNN-name.wat`) is assembled with `wat2wasm` from wabt. It
+imports only WASI and does not depend on Go. `contract/CONTRACT.md` is the one
+place that fixes value tags, memory layout, function signatures and the
+conventions of compiled modules.
 
 ## Layout
 
@@ -27,6 +25,8 @@ is the one place that fixes value tags, memory layout and every function signatu
     tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
     testdata/              a hand-written stand-in for a compiled module
     tools/rlgate N         build units <= N and run every case file up to N
+    tools/build-compiler    expand the compiler's macros: build/compiler-expanded.rl
+    tools/fixpoint          the compiler compiles itself; the two modules must match
     tools/calibrate.py     throwaway driver: can a small local model write one function?
     internal/wat/          Go helper around wat2wasm
 
@@ -36,6 +36,12 @@ Needs Go, and `wat2wasm` (`apt install wabt`).
 
     make test          # Go tests, the gate over every unit, and wasmtime if installed
     make gate N=30     # the gate for one unit (and the ones below it)
+    make fixpoint      # the compiler compiles itself (needs wasmtime)
+
+After `make fixpoint`, compile and run a program:
+
+    wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm < x.rl > x.wasm
+    wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # (read) reads it; all input is read at start
 
 A case file looks like this (the grammar is in `harness/harness.go`):
 
@@ -46,7 +52,7 @@ A case file looks like this (the grammar is in `harness/harness.go`):
 
 ## Documents
 
-The design brief, plans, decision records and the spike report live in the
+The design brief, decision records and the spike report live in the
 Laboratory workspace under `agents/projects/rl/`, not in this repository.
 
 ## License
