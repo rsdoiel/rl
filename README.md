@@ -39,6 +39,7 @@ conventions of compiled modules.
 Building needs Go, `wat2wasm` (`apt install wabt`) and `wasmtime`. The `rl`
 command that results needs nothing else installed. `go install` alone does not
 work, since `make` first has to build the two modules the command embeds.
+[DEVELOPER_NOTES.md](DEVELOPER_NOTES.md) suggests a development environment.
 
     make               # the seed and bin/rl
     bin/rl x.rl < input    # compile and run; the first (read) reads all of input
