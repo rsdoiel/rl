@@ -1,0 +1,187 @@
+package rl_test
+
+// Modules compiled by passes 1 to 3, turned into WAT and loaded into one
+// session, as the loader will do (DS-0001).
+
+import (
+	"bytes"
+	"context"
+	"strconv"
+	"testing"
+
+	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+)
+
+// moduleDriver writes pass 3's result for a module in parts.
+const moduleDriver = `
+(define (c:write-each l) (if (null? l) #t (begin (write (car l)) (c:write-each (cdr l)))))
+(define (c:write-func kind f)
+  (write (list kind (car f))) (c:write-each (cdr f)) (write (quote (end))))
+(define (c:write-funcs l)
+  (if (null? l) #t (begin (c:write-func (quote func) (car l)) (c:write-funcs (cdr l)))))
+(define (c:write-loadable m)
+  (write (list (quote key) (car (cdr (cdr (cdr m))))))
+  (write (list (quote globals) (car (cdr m))))
+  (write (cons (quote names) (car (cdr (cdr m)))))
+  (c:write-funcs (car (cdr (cdr (cdr (cdr (cdr m)))))))
+  (c:write-func (quote init) (car (cdr (cdr (cdr (cdr (cdr (cdr m)))))))))
+(c:write-loadable (c:generate-module (c:analyze-module (c:read-all))))
+`
+
+// session is a runtime with modules loaded on it.
+type session struct {
+	t       *testing.T
+	ctx     context.Context
+	rt      wazero.Runtime
+	runtime api.Module
+	stdout  bytes.Buffer
+	seed    []byte
+	source  string // the expanded compiler
+	loads   int
+}
+
+func newSession(t *testing.T) *session {
+	t.Helper()
+	s := &session{t: t, ctx: context.Background(), seed: seedModule(t)}
+	s.source = expandCompiler(t, s.seed)
+	s.rt = wazero.NewRuntimeWithConfig(s.ctx, wazero.NewRuntimeConfig().
+		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
+	t.Cleanup(func() { s.rt.Close(s.ctx) })
+	wasi_snapshot_preview1.MustInstantiate(s.ctx, s.rt)
+	var err error
+	s.runtime, err = s.rt.InstantiateWithConfig(s.ctx, runtimeModule(t),
+		wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&s.stdout))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.call("rt_init")
+	return s
+}
+
+func (s *session) call(name string, args ...uint64) uint64 {
+	s.t.Helper()
+	r, err := s.runtime.ExportedFunction(name).Call(s.ctx, args...)
+	if err != nil {
+		s.t.Fatalf("%s: %v", name, err)
+	}
+	if len(r) == 0 {
+		return 0
+	}
+	return r[0]
+}
+
+// load compiles source, instantiates it and runs its _init. A trap in _init is
+// returned, after the stack is put back.
+func (s *session) load(source string) (api.Module, error) {
+	s.t.Helper()
+	got, _, err := runSeed(s.t, s.seed, s.source+moduleDriver+source+"\n")
+	if err != nil {
+		s.t.Fatalf("compiling: %v (stderr ends %q)", err, got[max(0, len(got)-300):])
+	}
+	text := moduleWat(s.t, readSexps(s.t, got))
+	bin, err := wat.Assemble(text, "--enable-tail-call")
+	if err != nil {
+		s.t.Fatalf("%v\n%s", err, text)
+	}
+	checkImports(s.t, bin)
+	s.loads++
+	mod, err := s.rt.InstantiateWithConfig(s.ctx, bin, wazero.NewModuleConfig().
+		WithName("m"+strconv.Itoa(s.loads)).WithStartFunctions())
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	depth := s.call("stack_depth")
+	if _, err := mod.ExportedFunction("_init").Call(s.ctx); err != nil {
+		s.call("stack_reset", depth)
+		return mod, err
+	}
+	return mod, nil
+}
+
+// eval evaluates source in the session and gives what it prints, or "trap".
+func (s *session) eval(source string) string {
+	s.t.Helper()
+	depth := s.call("stack_depth")
+	if !s.runtime.Memory().WriteString(0x100, source) {
+		s.t.Fatal("source does not fit")
+	}
+	r, err := s.runtime.ExportedFunction("eval_print").Call(s.ctx, uint64(len(source)))
+	if err != nil {
+		s.call("stack_reset", depth)
+		return "trap"
+	}
+	out, _ := s.runtime.Memory().Read(0x4100, uint32(r[0]))
+	return string(out)
+}
+
+const filesModule = `(module Files (export read) (define (read n) (+ n 1)))`
+
+const textModule = `(symbols Files (key 1) (imports) (exports (read 1)))
+(module Text
+  (import Files)
+  (export count bump total adder words)
+  (define total 0)
+  (define (helper n) (Files.read n))
+  (define (count n) (helper (Files.read n)))
+  (define (bump) (set! total (+ total 1)) total)
+  (define (adder n) (lambda (m) (+ n m)))
+  (define (words) (quote (a b)))
+  (begin (set! total 10) (write (quote loaded))))`
+
+func TestCompiledModules(t *testing.T) {
+	s := newSession(t)
+	if _, err := s.load(filesModule); err != nil {
+		t.Fatal(err)
+	}
+	text, err := s.load(textModule)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.stdout.String(); got != "loaded" {
+		t.Errorf("the begin body wrote %q", got)
+	}
+	for _, c := range []struct{ source, want string }{
+		{"(Files.read 1)", "2"},
+		{"(Text.count 5)", "7"},
+		{"(Text.bump)", "11"},
+		{"Text.total", "11"},
+		{"((Text.adder 2) 3)", "5"},
+		{"(Text.words)", "(a b)"},
+		{"count", "trap"},
+		{"Text.helper", "trap"},
+		{"(Text.count 5)", "7"},
+	} {
+		if got := s.eval(c.source); got != c.want {
+			t.Errorf("%s gave %q, want %q", c.source, got, c.want)
+		}
+	}
+	if text.ExportedGlobal("_key") == nil || text.ExportedGlobal("_key").Get() == 0 {
+		t.Error("no interface key")
+	}
+}
+
+func TestFailedModulePublishesNothing(t *testing.T) {
+	s := newSession(t)
+	depth := s.call("stack_depth")
+	_, err := s.load(`(module M (export x) (define x 1) (begin (car 1)))`)
+	if err == nil {
+		t.Fatal("the load did not fail")
+	}
+	if got := s.eval("M.x"); got != "trap" {
+		t.Errorf("M.x gave %q", got)
+	}
+	if got := s.call("stack_depth"); got != depth {
+		t.Errorf("depth %d, want %d", got, depth)
+	}
+}
+
+func TestEmptyModule(t *testing.T) {
+	s := newSession(t)
+	if _, err := s.load(`(module Empty)`); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -67,7 +67,8 @@
           (bytevector_length (i64) (i64)) (bytevector_ref (i64 i64) (i64))
           (bytevector_set (i64 i64 i64) (i64)) (symbol_bytes (i64) (i64))
           (read_datum () (i64)) (write_bytes (i64) (i64))
-          (write_value (i64) (i64)) (write_error (i64) (i64)))))
+          (write_value (i64) (i64)) (write_error (i64) (i64))
+          (global_bind (i64) ()) (slots_reserve (i32) (i32)))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))

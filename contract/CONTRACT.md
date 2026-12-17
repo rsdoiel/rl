@@ -573,6 +573,7 @@ are in the tables above.
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
 | input and output | `read_datum` `write_bytes` `write_value` `write_error` |
+| loading a module (DS-0001) | `global_bind` `slots_reserve` |
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.

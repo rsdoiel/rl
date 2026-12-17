@@ -17,6 +17,7 @@
 (define c:base 0)               ; the Wasm local that holds rl local 0
 (define c:names (quote ()))
 (define c:cells (quote ()))     ; the globals, in order
+(define c:code-global 0)        ; the global that holds the first table slot
 
 ; Instructions
 
@@ -45,7 +46,11 @@
 
 ; Symbol names
 
-(define (c:name-length s) (bytevector-length (symbol->bytevector s)))
+; A name is a symbol, or (module export), whose bytes are "module.export".
+(define (c:name-length s)
+  (if (pair? s)
+      (+ (c:name-length (car s)) (+ 1 (c:name-length (car (cdr s)))))
+      (bytevector-length (symbol->bytevector s))))
 
 (define (c:add-name s)
   (if (c:memq s c:names)
@@ -89,9 +94,12 @@
 (define (c:trivial? node)
   (c:memq (car node) (quote (imm unspecified constant local free))))
 
-(define (c:cell name) (c:index name c:cells 1))
+; after the global that holds the first table slot come the cells, then the
+; constants
+(define (c:cell name) (c:index name c:cells (+ c:code-global 1)))
 
-(define (c:constant-global k) (+ 1 (+ (length c:cells) k)))
+(define (c:constant-global k)
+  (+ (+ c:code-global 1) (+ (length c:cells) k)))
 
 (define (c:arg1 node) (car (cdr node)))
 (define (c:arg2 node) (car (cdr (cdr node))))
@@ -188,7 +196,7 @@
 
 ; a new procedure, with its captured values put in
 (define (c:gen-closure number refs)
-  (let ((make (append (c:op1 (quote global.get) 0)
+  (let ((make (append (c:op1 (quote global.get) c:code-global)
                       (c:const number)
                       (c:op (quote i32.add))
                       (c:const (length refs))
@@ -474,23 +482,27 @@
         (cons c:next
               (append (c:call (quote rt_init)) cells built code))))))
 
+; the input buffer holds the names (DR-0017), and the table has 8192 slots of
+; which the seed uses 3 (DR-0012)
+(define (c:check-limits procs)
+  (if (> (c:names-size c:names) 16384)
+      (c:fail (quote names) (quote too-many-symbol-names))
+      #f)
+  (if (> (length procs) 8189)
+      (c:fail (quote procedures) (quote too-many-procedures))
+      #f))
+
 (define (c:generate program)
   (let ((cells (c:arg1 program))
         (constants (c:arg2 program))
         (procs (c:arg3 program))
         (top (car (cdr (cdr (cdr (cdr program)))))))
+    (set! c:code-global 0)
     (set! c:cells cells)
     (set! c:names (quote ()))
     (c:add-names cells)
     (c:add-names constants)
-    ; the input buffer holds the names (DR-0017), and the table has 8192 slots
-    ; of which the seed uses 3 (DR-0012)
-    (if (> (c:names-size c:names) 16384)
-        (c:fail (quote names) (quote too-many-symbol-names))
-        #f)
-    (if (> (length procs) 8189)
-        (c:fail (quote procedures) (quote too-many-procedures))
-        #f)
+    (c:check-limits procs)
     (let ((funcs (c:gen-procs procs)))
       (let ((start (c:gen-start top constants)))
         (list (quote module)
@@ -498,3 +510,93 @@
               c:names
               funcs
               start)))))
+
+; A module. (c:generate-module analyzed) takes what c:analyze-module gives and
+; returns
+;   (loadable nglobals names key exports funcs init)
+; Global 1 holds the first of the table slots the module reserves, an i32; the
+; cells and constants follow. exports are the globals of the cells to publish,
+; and init is (nlocals instruction ...), as funcs are. A module starts no
+; runtime: the host has, once for the session.
+
+(define (c:generate-module module)
+  (let ((name (car (cdr module)))
+        (key (car (cdr (car (cdr (cdr module))))))
+        (exports (c:map (lambda (e) (car e))
+                        (cdr (car (cdr (cdr (cdr (cdr module))))))))
+        (own (cdr (car (cdr (cdr (cdr (cdr (cdr module))))))))
+        (program (car (cdr (cdr (cdr (cdr (cdr (cdr module)))))))))
+    (let ((cells (c:arg1 program))
+          (constants (c:arg2 program))
+          (procs (c:arg3 program))
+          (top (car (cdr (cdr (cdr (cdr program)))))))
+      (set! c:code-global 1)
+      (set! c:cells cells)
+      (set! c:names (quote ()))
+      (let ((entries (c:map (lambda (cell)
+                              (if (c:memq cell exports) (list name cell) cell))
+                            cells)))
+        (c:add-each entries)
+        (c:add-names constants)
+        (c:check-limits procs)
+        (let ((funcs (c:gen-procs procs)))
+          (let ((init (c:gen-init top constants entries own exports
+                                  (length procs))))
+            (list (quote loadable)
+                  (+ 1 (+ (length cells) (length constants)))
+                  c:names
+                  key
+                  (c:map c:cell exports)
+                  funcs
+                  init)))))))
+
+(define (c:add-each names)
+  (if (null? names)
+      #t
+      (begin (c:add-name (car names)) (c:add-each (cdr names)))))
+
+; take n table slots and put the procedures there
+(define (c:gen-slots n)
+  (if (= n 0)
+      (quote ())
+      (append (c:const n) (c:call (quote slots_reserve))
+              (c:op1 (quote global.set) 1)
+              (c:op1 (quote global.get) 1) (c:const 0) (c:const n)
+              (c:op (quote table.init)))))
+
+; A cell of the module's own is new, holds unbound (DR-0014) and stays on the
+; stack as its root. Any other is the global environment's.
+(define (c:gen-module-cell entry name i own)
+  (if (c:memq name own)
+      (append (c:intern entry) (c:value 42) (c:call (quote cons))
+              (c:op1 (quote global.set) i)
+              (c:op1 (quote global.get) i) c:push)
+      (append (c:intern entry) (c:call (quote global_cell))
+              (c:op1 (quote global.set) i))))
+
+(define (c:gen-module-cells entries names i own done)
+  (if (null? names)
+      (c:reverse done)
+      (let ((code (c:gen-module-cell (car entries) (car names) i own)))
+        (c:gen-module-cells (cdr entries) (cdr names) (+ i 1) own
+                            (c:revappend code done)))))
+
+; the exports are published last, so a load that fails publishes nothing
+(define (c:gen-binds exports)
+  (c:append-map
+    (lambda (name)
+      (append (c:op1 (quote global.get) (c:cell name))
+              (c:call (quote global_bind))))
+    exports))
+
+(define (c:gen-init top constants entries own exports nprocs)
+  (set! c:base 0)
+  (set! c:next (car top))
+  (set! c:depth 0)
+  (set! c:boxed (car (cdr top)))
+  (let ((slots (c:gen-slots nprocs))
+        (cells (c:gen-module-cells entries c:cells 2 own (quote ()))))
+    (let ((built (c:gen-constants constants (c:constant-global 0))))
+      (let ((code (c:gen-forms (cdr (cdr top)))))
+        (cons c:next
+              (append slots cells built code (c:gen-binds exports)))))))

@@ -53,7 +53,7 @@ num_lt vv v, num_gt vv v, bit_and vv v, bit_or vv v, bit_xor vv v, arithmetic_sh
 is_nil v w, is_pair v w, is_fix v w, is_symbol v w, is_bytevector v w, is_eof v w,
 make_bool w v, list_length v w, list_append v v, make_bytevector vv v, bytevector_length v v,
 bytevector_ref vv v, bytevector_set vvv v, symbol_bytes v v, read_datum - v, write_bytes v v,
-write_value v v, write_error v v`
+write_value v v, write_error v v, global_bind v -, slots_reserve w w`
 
 // watTypes spells out the letters of an entry in imports.
 func watTypes(letters string) string {
@@ -77,6 +77,8 @@ func watInstructions(t *testing.T, w *strings.Builder, code []sexp) {
 		switch op {
 		case "call":
 			fmt.Fprintf(w, "call $%s\n", args[0].atom)
+		case "table.init":
+			w.WriteString("table.init 0\n")
 		case "call_indirect", "return_call_indirect":
 			fmt.Fprintf(w, "%s (type $proc)\n", op)
 		case "i64.fix":
@@ -110,8 +112,9 @@ func watInstructions(t *testing.T, w *strings.Builder, code []sexp) {
 }
 
 // moduleWat prints the parts the test driver writes: (globals n), (names ...),
-// then for each function (func nlocals) or (start nlocals), its instructions
-// and (end).
+// then for each function (func nlocals), (start nlocals) or, in a loadable
+// module, (init nlocals), its instructions and (end). A loadable module also
+// has (key k), and a name of its that is a list is "module.export".
 func moduleWat(t *testing.T, parts []sexp) string {
 	t.Helper()
 	var w strings.Builder
@@ -130,25 +133,38 @@ func moduleWat(t *testing.T, parts []sexp) string {
 		}
 		w.WriteString("))\n")
 	}
-	nprocs := 0
+	nprocs, loadable, key := 0, false, ""
 	for i := 0; i < len(parts); i++ {
 		head := parts[i].list[0].atom
 		switch head {
 		case "globals":
 			n, _ := strconv.Atoi(parts[i].list[1].atom)
+			if loadable {
+				w.WriteString("(global (mut i32) (i32.const 0))\n")
+				n--
+			}
 			w.WriteString(strings.Repeat("(global (mut i64) (i64.const 0))\n", n))
+		case "key":
+			loadable = true
+			key = parts[i].list[1].atom
 		case "names":
 			w.WriteString(`(data (i32.const 0x100) "`)
 			for _, s := range parts[i].list[1:] {
-				for _, b := range []byte(s.atom) {
+				name := s.atom
+				if s.list != nil {
+					name = s.list[0].atom + "." + s.list[1].atom
+				}
+				for _, b := range []byte(name) {
 					fmt.Fprintf(&w, `\%02x`, b)
 				}
 			}
 			w.WriteString("\")\n")
-		case "func", "start":
+		case "func", "start", "init":
 			if head == "func" {
 				fmt.Fprintf(&w, "(func $p%d (type $proc)\n", nprocs)
 				nprocs++
+			} else if head == "init" {
+				w.WriteString("(func (export \"_init\")\n")
 			} else {
 				w.WriteString("(func (export \"_start\")\n")
 			}
@@ -164,8 +180,16 @@ func moduleWat(t *testing.T, parts []sexp) string {
 			t.Fatalf("unknown part %q", head)
 		}
 	}
+	// after the others, so that theirs keep their indexes
+	if loadable {
+		fmt.Fprintf(&w, "(global (export \"_key\") i32 (i32.const %s))\n", key)
+	}
 	if nprocs > 0 {
-		w.WriteString("(elem (offset (global.get 0))")
+		if loadable {
+			w.WriteString("(elem func")
+		} else {
+			w.WriteString("(elem (offset (global.get 0))")
+		}
 		for i := range nprocs {
 			fmt.Fprintf(&w, " $p%d", i)
 		}
