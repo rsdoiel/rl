@@ -6,7 +6,7 @@
 
 No order is agreed.
 
-- [ ] Divide up the full system: decide the pieces beyond the compiler, which orders the items below
+- [x] Divide up the full system: decide the pieces beyond the compiler, which orders the items below (done, DR-0031 to DR-0036)
 - [ ] A garbage collector (DR-0006, DR-0016), with a test of rooting: today a value missing from the explicit stack fails no test
 - [ ] Oberon-07-like modules (DR-0004)
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
