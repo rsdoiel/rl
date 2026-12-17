@@ -22,6 +22,10 @@ conventions of compiled modules.
     seed/tests/            test cases as data, one file per unit
     harness/               Go package: runs a case file against a module with wazero
     cmd/rlharness/         command line for the harness
+    cmd/rl/                compile and run a program
+    internal/cli/          the command line of rl
+    internal/host/         compile and run with wazero; embeds the two modules
+    tools/build-wasm       build the modules rl embeds
     tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
     testdata/              a hand-written stand-in for a compiled module
     tools/rlgate N         build units <= N and run every case file up to N
@@ -32,7 +36,15 @@ conventions of compiled modules.
 
 ## Try it
 
-Needs Go, and `wat2wasm` (`apt install wabt`).
+Building needs Go, `wat2wasm` (`apt install wabt`) and `wasmtime`. The `rl`
+command that results needs nothing else installed. `go install` alone does not
+work, since `make` first has to build the two modules the command embeds.
+
+    make               # the seed and bin/rl
+    bin/rl x.rl < input    # compile and run; all of input is read at start
+
+`(write ...)` goes to standard error, `(write-bytevector ...)` to standard
+output. `bin/rl -h` lists the exit codes.
 
     make test          # Go tests, the gate over every unit, and wasmtime if installed
     make gate N=30     # the gate for one unit (and the ones below it)

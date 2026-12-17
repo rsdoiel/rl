@@ -1,0 +1,154 @@
+// Package host compiles and runs rl programs with wazero (DR-0031). It embeds
+// the runtime and the compiler, which "make" builds into wasm/ first
+// (DS-0001, step 0).
+package host
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+)
+
+//go:embed wasm/runtime.wasm
+var runtimeWasm []byte
+
+//go:embed wasm/compiler.wasm
+var compilerWasm []byte
+
+/** CompileError says the compiler refused a source.
+ *
+ * Parameters:
+ *   Message (string) — what the compiler wrote to standard error
+ *
+ * Returns:
+ *   Error() gives Message on one line
+ *
+ * Example:
+ *   var e *CompileError
+ *   if errors.As(err, &e) { fmt.Println(e) }
+ */
+type CompileError struct{ Message string }
+
+/** Error gives the compiler's message on one line.
+ *
+ * Returns:
+ *   string — the message
+ *
+ * Example:
+ *   s := (&CompileError{Message: "rl error 1: 5"}).Error()
+ */
+func (e *CompileError) Error() string {
+	return strings.ReplaceAll(strings.TrimSpace(e.Message), "\n", " ")
+}
+
+/** TrapError says a running program trapped.
+ *
+ * Parameters:
+ *   Reported (bool) — the runtime already wrote an "rl error" line
+ *   Err (error) — what wazero gave
+ *
+ * Example:
+ *   var e *TrapError
+ *   if errors.As(err, &e) && !e.Reported { fmt.Println(e) }
+ */
+type TrapError struct {
+	Reported bool
+	Err      error
+}
+
+/** Error gives the first line of wazero's error, without its stack trace.
+ *
+ * Returns:
+ *   string — the message
+ *
+ * Example:
+ *   s := (&TrapError{Err: errors.New("stack overflow")}).Error()
+ */
+func (e *TrapError) Error() string {
+	line, _, _ := strings.Cut(e.Err.Error(), "\n")
+	return line
+}
+
+/** Unwrap gives wazero's error.
+ *
+ * Returns:
+ *   error — the cause
+ *
+ * Example:
+ *   cause := errors.Unwrap(trap)
+ */
+func (e *TrapError) Unwrap() error { return e.Err }
+
+/** Compile compiles rl source to a WebAssembly module.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the run
+ *   source ([]byte) — the whole program
+ *
+ * Returns:
+ *   []byte — the module
+ *   error — a *CompileError if the compiler refused the source
+ *
+ * Example:
+ *   module, err := Compile(ctx, []byte("(write 42)"))
+ */
+func Compile(ctx context.Context, source []byte) ([]byte, error) {
+	var stdout, stderr bytes.Buffer
+	err := Run(ctx, compilerWasm, bytes.NewReader(source), &stdout, &stderr)
+	if err != nil {
+		if stderr.Len() == 0 {
+			return nil, &CompileError{Message: err.Error()}
+		}
+		return nil, &CompileError{Message: stderr.String()}
+	}
+	return stdout.Bytes(), nil
+}
+
+/** Run loads the runtime as "rl" and runs a compiled module's _start on it.
+ * The program reads all of stdin before it begins.
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the run
+ *   module ([]byte) — a module Compile gave
+ *   stdin (io.Reader) — the program's input
+ *   stdout, stderr (io.Writer) — the program's output
+ *
+ * Returns:
+ *   error — a *TrapError if the program trapped, another if it did not load
+ *
+ * Example:
+ *   err := Run(ctx, module, os.Stdin, os.Stdout, os.Stderr)
+ */
+func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.Writer) error {
+	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
+	defer rt.Close(ctx)
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+		return fmt.Errorf("loading WASI: %w", err)
+	}
+	// the runtime does the reading and writing, so the streams are its own
+	runtime, err := rt.InstantiateWithConfig(ctx, runtimeWasm, wazero.NewModuleConfig().
+		WithName("rl").WithStartFunctions().
+		WithStdin(stdin).WithStdout(stdout).WithStderr(stderr))
+	if err != nil {
+		return fmt.Errorf("loading the runtime: %w", err)
+	}
+	program, err := rt.InstantiateWithConfig(ctx, module,
+		wazero.NewModuleConfig().WithName("program").WithStartFunctions())
+	if err != nil {
+		return fmt.Errorf("loading the program: %w", err)
+	}
+	if _, err := program.ExportedFunction("_start").Call(ctx); err != nil {
+		code, codeErr := runtime.ExportedFunction("err_code").Call(ctx)
+		return &TrapError{Reported: codeErr == nil && code[0] != 0, Err: err}
+	}
+	return nil
+}

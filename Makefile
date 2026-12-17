@@ -1,8 +1,20 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-.PHONY: all seed compiler test check-wasmtime corpus gate measure self fixpoint clean
+# tools/build-wasm writes runtime.wasm beside this one
+WASM = internal/host/wasm/compiler.wasm
 
-all: seed
+.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean
+
+all: seed rl
+
+# The two modules the rl command embeds; not committed (needs wat2wasm and
+# wasmtime, takes over a minute).
+$(WASM): seed/units/*.wat compiler/*.rl tools/build-wasm tools/build-compiler tools/build-seed tools/expand-driver.rl
+	tools/build-wasm
+
+# The standalone command: bin/rl
+rl: $(WASM)
+	go build -o bin/rl ./cmd/rl
 
 # Assemble build/seed.wasm from seed/units/*.wat (needs wat2wasm: apt install wabt).
 seed:
@@ -13,7 +25,7 @@ compiler:
 	tools/build-compiler
 
 # Go tests (harness, assembler helper, wazero probes), then the gate over every seed unit.
-test:
+test: $(WASM)
 	go test ./...
 	python3 -m unittest discover -s tools
 	tools/rlgate 999
@@ -45,4 +57,4 @@ fixpoint:
 	tools/fixpoint
 
 clean:
-	rm -rf build bin testout
+	rm -rf build bin testout internal/host/wasm
