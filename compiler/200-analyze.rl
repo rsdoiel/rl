@@ -324,3 +324,159 @@
           c:constants
           (c:proc-list)
           (cons c:nlocals (cons c:boxed nodes)))))
+
+; A module. (c:analyze-module forms) takes the source: the symbol files of the
+; imports, each a (symbols name (key k) (imports ...) (exports entry ...)), and
+; then the module. It gives
+;   (module name (key k) (imports (name key) ...) (exports entry ...)
+;     (own name ...) program)
+; An entry is (name), (name n) or (name n rest): a variable, or a procedure of n
+; arguments, at least n with rest. own is what the module defines; the other
+; globals of program are primitives and imports.
+
+(define (c:analyze-module forms) (c:module-symbols forms (quote ())))
+
+(define (c:module-symbols forms files)
+  (if (c:clause? forms (quote symbols))
+      (c:module-symbols (cdr forms) (cons (cdr (car forms)) files))
+      (c:analyze-parts (cdr (c:expand-module forms)) files)))
+
+; parts are pass 1's: name imports exports definitions init
+(define (c:analyze-parts parts files)
+  (let ((name (car parts))
+        (imports (car (cdr parts)))
+        (exports (car (cdr (cdr parts))))
+        (defs (car (cdr (cdr (cdr parts)))))
+        (init (car (cdr (cdr (cdr (cdr parts)))))))
+    (let ((own (c:map (lambda (d) (car (cdr d))) defs))
+          (used (c:map (lambda (i) (c:symbol-file i files)) imports)))
+      (c:check-definitions own)
+      (let ((program (c:analyze-program (c:revappend (c:reverse defs) init))))
+        (c:check-set c:assigned own used)
+        (c:check-globals (car (cdr program)) own used)
+        (let ((entries (c:map (lambda (e) (c:export-entry e defs)) exports)))
+          (list (quote module) name
+                (list (quote key) (c:interface-key name entries))
+                (cons (quote imports) (c:map c:import-key used))
+                (cons (quote exports) entries)
+                (cons (quote own) own)
+                program))))))
+
+(define (c:symbol-file name files)
+  (c:cond ((null? files) (c:fail name (quote no-symbol-file)))
+          ((eq? name (car (car files))) (car files))
+          (else (c:symbol-file name (cdr files)))))
+
+(define (c:clause file word) (cdr (c:assq word (cdr file))))
+
+(define (c:import-key file)
+  (list (car file) (car (c:clause file (quote key)))))
+
+(define (c:export-entry name defs)
+  (let ((value (car (cdr (cdr (c:definition name defs))))))
+    (c:cond
+      ((not (pair? value)) (list name))
+      ((not (eq? (car value) (quote lambda))) (list name))
+      (else
+       (let ((params (car (cdr value))))
+         (if (c:rest? params)
+             (list name (c:required params) (quote rest))
+             (list name (c:required params))))))))
+
+(define (c:definition name defs)
+  (if (eq? name (car (cdr (car defs))))
+      (car defs)
+      (c:definition name (cdr defs))))
+
+; The names a module may use
+
+(define (c:check-definitions own)
+  (c:cond ((null? own) #t)
+          ((c:dot? (symbol->bytevector (car own)) 0)
+           (c:fail (car own) (quote dot-in-definition)))
+          (else (c:check-definitions (cdr own)))))
+
+(define (c:dot? bytes i)
+  (c:cond ((not (< i (bytevector-length bytes))) #f)
+          ((= (bytevector-u8-ref bytes i) 46) #t)
+          (else (c:dot? bytes (+ i 1)))))
+
+; is name "Module.export" for one of the symbol files? rl cannot make a symbol
+; from bytes, so it is the bytes that are compared.
+(define (c:imported? name files)
+  (c:cond
+    ((null? files) #f)
+    ((c:exported? (symbol->bytevector name)
+                  (symbol->bytevector (car (car files)))
+                  (c:clause (car files) (quote exports)))
+     #t)
+    (else (c:imported? name (cdr files)))))
+
+(define (c:exported? name module entries)
+  (c:cond ((null? entries) #f)
+          ((c:full? name module (symbol->bytevector (car (car entries)))) #t)
+          (else (c:exported? name module (cdr entries)))))
+
+(define (c:full? name module export)
+  (let ((m (bytevector-length module)))
+    (c:cond
+      ((not (= (bytevector-length name) (+ m (+ 1 (bytevector-length export)))))
+       #f)
+      ((not (= (bytevector-u8-ref name m) 46)) #f)
+      (else (c:and (c:same? module name 0 0)
+                   (c:same? export name 0 (+ m 1)))))))
+
+; are the bytes of part, from i on, those of whole from at on?
+(define (c:same? part whole i at)
+  (c:cond ((not (< i (bytevector-length part))) #t)
+          ((not (= (bytevector-u8-ref part i) (bytevector-u8-ref whole at))) #f)
+          (else (c:same? part whole (+ i 1) (+ at 1)))))
+
+(define (c:check-set names own files)
+  (c:cond ((null? names) #t)
+          ((c:memq (car names) own) (c:check-set (cdr names) own files))
+          ((c:imported? (car names) files)
+           (c:fail (car names) (quote set-of-import)))
+          ((c:memq (car names) c:primitive-names)
+           (c:fail (car names) (quote set-of-primitive)))
+          (else (c:fail (car names) (quote unknown-name)))))
+
+(define (c:check-globals names own files)
+  (c:cond ((null? names) #t)
+          ((c:memq (car names) own) (c:check-globals (cdr names) own files))
+          ((c:memq (car names) c:primitive-names)
+           (c:check-globals (cdr names) own files))
+          ((c:imported? (car names) files)
+           (c:check-globals (cdr names) own files))
+          (else (c:fail (car names) (quote unknown-name)))))
+
+; The interface key (DR-0041): a hash of the bytes of (name entry ...) as write
+; shows it. rl cannot write into a bytevector, so the bytes are taken one piece
+; at a time.
+
+(define (c:hash-byte h b) (remainder (+ (* h 257) b) 2147483647))
+
+(define (c:hash-bytes h bytes i)
+  (if (< i (bytevector-length bytes))
+      (c:hash-bytes (c:hash-byte h (bytevector-u8-ref bytes i)) bytes (+ i 1))
+      h))
+
+(define (c:hash-datum h x)
+  (c:cond
+    ((symbol? x) (c:hash-bytes h (symbol->bytevector x) 0))
+    ((number? x) (c:hash-number h x))
+    ((null? x) (c:hash-byte (c:hash-byte h 40) 41))
+    (else (c:hash-tail (c:hash-datum (c:hash-byte h 40) (car x)) (cdr x)))))
+
+(define (c:hash-tail h l)
+  (if (null? l)
+      (c:hash-byte h 41)
+      (c:hash-tail (c:hash-datum (c:hash-byte h 32) (car l)) (cdr l))))
+
+; n is not negative
+(define (c:hash-number h n)
+  (c:hash-byte (if (< n 10) h (c:hash-number h (quotient n 10)))
+               (+ 48 (remainder n 10))))
+
+(define (c:interface-key name entries)
+  (c:hash-datum 0 (cons name entries)))

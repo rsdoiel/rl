@@ -159,6 +159,11 @@ func TestCompilerAnalyze(t *testing.T) {
 		"(write (c:analyze-program (c:expand-program (c:read-all))))")
 }
 
+func TestCompilerAnalyzeModule(t *testing.T) {
+	runPassCases(t, "compiler/tests/200-analyze-module.cases",
+		"(write (c:analyze-module (c:read-all)))")
+}
+
 func TestCompilerGenerate(t *testing.T) {
 	runPassCases(t, "compiler/tests/300-generate.cases",
 		"(write (c:generate (c:analyze-program (c:expand-program (c:read-all)))))")

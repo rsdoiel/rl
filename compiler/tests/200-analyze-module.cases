@@ -1,0 +1,102 @@
+# Pass 2 over a module (DS-0001, step 3). Each case is the symbol files of the
+# imports and a module, a line holding -- and what
+#   (write (c:analyze-module (c:read-all)))
+# puts on standard error:
+#   (module name (key k) (imports (name key) ...) (exports entry ...)
+#     (own name ...) program)
+# The keys were computed outside rl: h = (h * 257 + byte) mod 2147483647 over
+# the written form (name entry ...) (DR-0041).
+
+== an import, an export, definitions and the begin body
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module Text
+  (import Files)
+  (export count)
+  (define table #f)
+  (define-macro (twice x) (list (quote +) x x))
+  (define (count name) (twice (Files.read name)))
+  (begin (set! table 0)))
+--
+(module Text (key 3021880) (imports (Files 90211734)) (exports (count 1)) (own table count) (program (table count Files.read) () ((1 #f 1 () 0 (prim + (call (global Files.read) (local 0)) (call (global Files.read) (local 0))))) (0 () (define table (imm #f)) (define count (closure 0)) (set-global table (imm 0)))))
+
+== an empty module
+(module Empty)
+--
+(module Empty (key 2142577323) (imports) (exports) (own) (program () () () (0 ())))
+
+== the export entries: arguments, a rest parameter, a variable
+(module M (export a b c d v)
+  (define (a) 1) (define (b x . y) x) (define (c . y) y)
+  (define d (lambda (x y) x)) (define v 5))
+--
+(module M (key 1248829727) (imports) (exports (a 0) (b 1 rest) (c 0 rest) (d 2) (v)) (own a b c d v) (program (a b c d v) () ((0 #f 0 () 0 (imm 1)) (1 #t 2 () 0 (local 0)) (0 #t 1 () 0 (local 0)) (2 #f 2 () 0 (local 0))) (0 () (define a (closure 0)) (define b (closure 1)) (define c (closure 2)) (define d (closure 3)) (define v (imm 5)))))
+
+== locals and primitives need no definition
+(module M (define (f car) (cons car (cdr car))) (define g car))
+--
+(module M (key 2661790) (imports) (exports) (own f g) (program (f g car) () ((1 #f 1 () 0 (prim cons (local 0) (prim cdr (local 0))))) (0 () (define f (closure 0)) (define g (global car)))))
+
+== a module may define a primitive's name and set! it
+(module M (define (car x) x) (begin (set! car cdr) (car 1)))
+--
+(module M (key 2661790) (imports) (exports) (own car) (program (car cdr) () ((1 #f 1 () 0 (local 0))) (0 () (define car (closure 0)) (set-global car (global cdr)) (call (global car) (imm 1)))))
+
+== a symbol file for a module not imported is ignored
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M)
+--
+(module M (key 2661790) (imports) (exports) (own) (program () () () (0 ())))
+
+== a name that is nowhere
+(module M (define x y))
+--
+yrl error 1: unknown-name
+
+== set! of a name that is nowhere
+(module M (begin (set! y 1)))
+--
+yrl error 1: unknown-name
+
+== an import not listed
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (define x Files.read))
+--
+Files.readrl error 1: unknown-name
+
+== a name the import does not export
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (import Files) (define x Files.write))
+--
+Files.writerl error 1: unknown-name
+
+== an export named without its module
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (import Files) (define x read2) (define y Filesxread))
+--
+read2rl error 1: unknown-name
+
+== its own name with the module's
+(module M (define x 1) (define y M.x))
+--
+M.xrl error 1: unknown-name
+
+== set! of an imported name
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (import Files) (define (f) (set! Files.read 1)))
+--
+Files.readrl error 1: set-of-import
+
+== set! of a primitive
+(module M (begin (set! car cdr)))
+--
+carrl error 1: set-of-primitive
+
+== a definition with a dot
+(module M (define Files.read 1))
+--
+Files.readrl error 1: dot-in-definition
+
+== an import with no symbol file
+(module M (import Files))
+--
+Filesrl error 1: no-symbol-file
