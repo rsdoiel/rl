@@ -1,0 +1,118 @@
+# Pass 1 over a module (DS-0001, step 3). Each case is a source program, a line
+# holding -- and what (write (c:expand-module (c:read-all))) puts on standard
+# error for it: (module name imports exports definitions init).
+
+== imports, exports, definitions and the begin body
+(module Text
+  (import Files)
+  (export count)
+  (define table #f)
+  (define-macro (twice x) (list (quote +) x x))
+  (define (count name) (twice (Files.read name)))
+  (begin (set! table 0)))
+--
+(module Text (Files) (count) ((define table #f) (define count (lambda (name) (+ (Files.read name) (Files.read name))))) ((set! table 0)))
+
+== every part may be left out
+(module Empty)
+--
+(module Empty () () () ())
+
+== several imports and exports
+(module M (import A B) (export x y) (define x 1) (define y 2))
+--
+(module M (A B) (x y) ((define x 1) (define y 2)) ())
+
+== a macro may expand to several definitions, begins nested
+(module M
+  (define-macro (def2 a b)
+    (list (quote begin) (list (quote define) a 1)
+          (list (quote begin) (list (quote define) b 2))))
+  (def2 p q))
+--
+(module M () () ((define p 1) (define q 2)) ())
+
+== a macro may expand to a definition that comes last
+(module M (define-macro (def a) (list (quote define) a 1)) (def p))
+--
+(module M () () ((define p 1)) ())
+
+== macros are expanded in the begin body
+(module M (define-macro (one) 1) (define x 0) (begin (set! x (one))))
+--
+(module M () () ((define x 0)) ((set! x 1)))
+
+== an expression is not allowed
+(module M (f))
+--
+(f)rl error 1: not-a-definition
+
+== nor an atom
+(module M 5)
+--
+5rl error 1: not-a-definition
+
+== nor a macro that expands to an expression
+(module M (define-macro (m) (list (quote f))) (m))
+--
+(f)rl error 1: not-a-definition
+
+== the begin body must be last
+(module M (begin 1) (define x 1))
+--
+(begin 1)rl error 1: begin-not-last
+
+== no definition in the begin body
+(module M (begin (define x 1)))
+--
+(define x 1)rl error 1: define-below-top-level
+
+== a name defined twice
+(module M (define x 1) (define (x) 2))
+--
+xrl error 1: defined-twice
+
+== an export with no definition
+(module M (export y) (define x 1))
+--
+yrl error 1: export-undefined
+
+== a macro cannot be exported
+(module M (export m) (define-macro (m) 1))
+--
+mrl error 1: export-undefined
+
+== a name exported twice
+(module M (export x x) (define x 1))
+--
+(x x)rl error 1: named-twice
+
+== a module imported twice
+(module M (import A A))
+--
+(A A)rl error 1: named-twice
+
+== the clauses come in order
+(module M (export) (import A))
+--
+(import A)rl error 1: not-a-definition
+
+== an import that is not a name
+(module M (import 1))
+--
+(import 1)rl error 1: bad-form
+
+== a module without a name
+(module)
+--
+(module)rl error 1: bad-form
+
+== a name that is not a symbol
+(module 1)
+--
+(module 1)rl error 1: bad-form
+
+== nothing may follow the module
+(module M) (write 1)
+--
+(write 1)rl error 1: after-module

@@ -182,3 +182,100 @@
       (list form))))
 
 (define (c:expand-program forms) (c:append-map c:top forms))
+
+; A module (DR-0033). (c:expand-module forms) takes the source, whose one form
+; is (module name (import ...) (export ...) form...), and gives
+;   (module name imports exports definitions init)
+; where each definition is a (define name e) and init holds the expressions of
+; the closing begin. Macros are expanded and not kept (DS-0001).
+
+(define (c:expand-module forms)
+  (if (null? (cdr forms)) #f (c:fail (car (cdr forms)) (quote after-module)))
+  (c:module (car forms)))
+
+(define (c:module form)
+  (c:check form 2 0)
+  (let ((name (c:check-name (car (cdr form)) form)))
+    (c:module-imports name (cdr (cdr form)))))
+
+; does forms start with a clause headed by word?
+(define (c:clause? forms word)
+  (c:cond ((null? forms) #f)
+          ((not (pair? (car forms))) #f)
+          (else (eq? (car (car forms)) word))))
+
+(define (c:clause-names clause)
+  (c:check clause 1 0)
+  (c:check-names (cdr clause) (quote ()) clause)
+  (cdr clause))
+
+(define (c:check-names names seen clause)
+  (if (null? names)
+      #t
+      (let ((name (c:check-name (car names) clause)))
+        (if (c:memq name seen) (c:fail (cdr clause) (quote named-twice)) #f)
+        (c:check-names (cdr names) (cons name seen) clause))))
+
+(define (c:module-imports name forms)
+  (if (c:clause? forms (quote import))
+      (c:module-exports name (c:clause-names (car forms)) (cdr forms))
+      (c:module-exports name (quote ()) forms)))
+
+(define (c:module-exports name imports forms)
+  (if (c:clause? forms (quote export))
+      (c:module-body name imports (c:clause-names (car forms)) (cdr forms)
+                     (quote ()) (quote ()))
+      (c:module-body name imports (quote ()) forms (quote ()) (quote ()))))
+
+; done holds the definitions so far, newest first, and names what they define
+(define (c:module-body name imports exports forms done names)
+  (c:cond
+    ((null? forms)
+     (c:module-result name imports exports done names (quote ())))
+    ((c:clause? forms (quote begin))
+     (c:check (car forms) 1 0)
+     (if (null? (cdr forms)) #f (c:fail (car forms) (quote begin-not-last)))
+     (c:module-result name imports exports done names
+                      (c:expand-list (cdr (car forms)) (quote ()))))
+    (else
+     (c:module-add name imports exports (cdr forms) done names
+                   (c:definitions (car forms))))))
+
+(define (c:module-add name imports exports forms done names new)
+  (if (null? new)
+      (c:module-body name imports exports forms done names)
+      (let ((defined (car (cdr (car new)))))
+        (if (c:memq defined names) (c:fail defined (quote defined-twice)) #f)
+        (c:module-add name imports exports forms
+                      (cons (car new) done) (cons defined names) (cdr new)))))
+
+(define (c:module-result name imports exports done names init)
+  (c:check-exports exports names)
+  (list (quote module) name imports exports (c:reverse done) init))
+
+(define (c:check-exports exports names)
+  (c:cond ((null? exports) #t)
+          ((c:memq (car exports) names) (c:check-exports (cdr exports) names))
+          (else (c:fail (car exports) (quote export-undefined)))))
+
+; the definitions a form of a module's body stands for
+(define (c:definitions form)
+  (c:cond
+    ((not (pair? form)) (c:fail form (quote not-a-definition)))
+    ((eq? (car form) (quote define)) (c:top-define form))
+    ((eq? (car form) (quote define-macro)) (c:top-macro form) (quote ()))
+    (else (c:defining-use form (c:macro (car form) (quote ()))))))
+
+(define (c:defining-use form macro)
+  (if macro #f (c:fail form (quote not-a-definition)))
+  (c:check form 1 0)
+  (c:spliced (apply (cdr macro) (cdr form))))
+
+; what a macro gave: a begin splices
+(define (c:spliced form)
+  (c:cond
+    ((not (pair? form)) (c:definitions form))
+    ((eq? (car form) (quote begin))
+     (c:check form 1 0)
+     (c:append-map c:spliced (cdr form)))
+    (else (c:definitions form))))
