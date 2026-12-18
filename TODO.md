@@ -18,7 +18,7 @@ No order is agreed.
 - [ ] Run a module's `main` through `_main` from the command line
 - [x] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads (`TestUnloadAndReload`)
 - [x] The loader (DS-0001, after step 4; `host.Session` and `rl run`): refuse two different modules of one name, load imports first from the symbol files, compare `_key` with the keys in the `.symb` files, unbind a module's exports on unload
-- [ ] The tests rebuild the expanded compiler each run (about 100 s); read `build/compiler-expanded.rl` when it is fresh
+- [x] The tests rebuild the expanded compiler each run (about 100 s); they keep the expansion in `build/expanded-<hash>.rl` now, the hash of the seed, driver and source (not `compiler-expanded.rl`, whose text differs)
 - [ ] Run the independent cases of the tests in parallel; `t.Parallel()` is in the case loops but gained little, since the expanded compiler is built serially first
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
 - [ ] Have a small local model write rl, gated on the compiled result (replaces the "forgiving intermediate form" idea). No calls to commercially hosted models

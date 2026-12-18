@@ -3,6 +3,8 @@ package rl_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,11 +63,47 @@ func buildExpanded(t *testing.T, seed []byte) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The expansion depends on the seed, the driver and the source and on nothing
+	// else, so a copy kept under their hash is the text a run would give. A
+	// changed file changes the hash; an old copy is never read.
+	sum := sha256.New()
+	for _, part := range [][]byte{seed, driver, []byte(src)} {
+		fmt.Fprintf(sum, "%d:", len(part))
+		sum.Write(part)
+	}
+	cache := filepath.Join("build", fmt.Sprintf("expanded-%x.rl", sum.Sum(nil)[:8]))
+	if b, err := os.ReadFile(cache); err == nil {
+		return string(b)
+	}
 	got, _, err := runSeed(t, seed, src+string(driver)+src)
 	if err != nil {
 		t.Fatalf("%v (stderr ends %q)", err, got[max(0, len(got)-200):])
 	}
-	return got + "\n"
+	got += "\n"
+	saveExpandedCache(cache, got)
+	return got
+}
+
+// saveExpandedCache writes the cache for the next run and removes the copies of
+// older sources. It gives up silently: a cache that cannot be written only costs
+// the time it saves. The rename keeps a test run beside this one from reading half
+// a file.
+func saveExpandedCache(cache, text string) {
+	tmp, err := os.CreateTemp(filepath.Dir(cache), "expanded-*.tmp")
+	if err != nil {
+		return
+	}
+	_, werr := tmp.WriteString(text)
+	if cerr := tmp.Close(); werr != nil || cerr != nil || os.Rename(tmp.Name(), cache) != nil {
+		os.Remove(tmp.Name())
+		return
+	}
+	old, _ := filepath.Glob(filepath.Join(filepath.Dir(cache), "expanded-*.rl"))
+	for _, f := range old {
+		if f != cache {
+			os.Remove(f)
+		}
+	}
 }
 
 // The expanded compiler expands the compiler's source to the same text as the
