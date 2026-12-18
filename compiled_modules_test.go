@@ -137,6 +137,20 @@ func (s *session) eval(source string) string {
 	return string(out)
 }
 
+// unload removes a module's exports from the global environment (DR-0034). The
+// cells, constants and code stay. The loader will take the names from the
+// module's symbol file.
+func (s *session) unload(names ...string) {
+	s.t.Helper()
+	for _, name := range names {
+		if !s.runtime.Memory().WriteString(0x100, name) {
+			s.t.Fatal("name does not fit")
+		}
+		sym := s.call("intern", 0x100, uint64(len(name)))
+		s.call("global_unbind", sym)
+	}
+}
+
 const filesModule = `(module Files (export read) (define (read n) (+ n 1)))`
 
 const textModule = `(symbols Files (key 1) (imports) (exports (read 1)))
@@ -285,4 +299,57 @@ func TestCompilerModes(t *testing.T) {
 		!strings.Contains(stderr, "bad-mode") {
 		t.Errorf("an unknown mode gave %q, %v", stderr, err)
 	}
+}
+
+// Unloading takes a module's names out of the session and leaves what already
+// holds its code working; loading again binds new cells (DS-0001, step 4).
+func TestUnloadAndReload(t *testing.T) {
+	s := newSession(t)
+	for _, src := range []string{filesModule, textModule} {
+		if _, err := s.load(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(step string, cases ...[2]string) {
+		t.Helper()
+		for _, c := range cases {
+			if got := s.eval(c[0]); got != c[1] {
+				t.Errorf("%s: %s gave %q, want %q", step, c[0], got, c[1])
+			}
+		}
+	}
+	check("loaded", [2]string{"(Text.count 5)", "7"}, [2]string{"(Text.bump)", "11"})
+	// a closure made by the module, kept in a global of the session
+	check("closure", [2]string{"(define k (Text.adder 2))", ""}, [2]string{"(k 3)", "5"})
+
+	s.unload("Text.count", "Text.bump", "Text.total", "Text.adder", "Text.words")
+	check("unloaded", [2]string{"(Text.count 5)", "trap"}, [2]string{"Text.total", "trap"},
+		[2]string{"(Files.read 1)", "2"}, // an unrelated module stays
+		[2]string{"(k 3)", "5"})          // retired code stays callable (DR-0034)
+
+	// a new Text, with its own cells: total starts again, count differs
+	const textV2 = `(symbols Files (key 1) (imports) (exports (read 1)))
+(module Text (import Files) (export count total)
+  (define total 100)
+  (define (count n) (+ 1000 (Files.read n))))`
+	if _, err := s.load(textV2); err != nil {
+		t.Fatal(err)
+	}
+	check("reloaded", [2]string{"(Text.count 5)", "1006"}, [2]string{"Text.total", "100"},
+		[2]string{"(Text.bump)", "trap"}, // not exported by version 2
+		[2]string{"(k 3)", "5"})
+
+	// reloading an import: the importer keeps the cell it got at load, so it
+	// sees the old code until it is loaded again
+	s.unload("Files.read")
+	check("import unloaded", [2]string{"(Files.read 1)", "trap"}, [2]string{"(Text.count 5)", "1006"})
+	if _, err := s.load(`(module Files (export read) (define (read n) (* n 10)))`); err != nil {
+		t.Fatal(err)
+	}
+	check("import reloaded", [2]string{"(Files.read 1)", "10"}, [2]string{"(Text.count 5)", "1006"})
+	s.unload("Text.count", "Text.total")
+	if _, err := s.load(textV2); err != nil {
+		t.Fatal(err)
+	}
+	check("importer reloaded", [2]string{"(Text.count 5)", "1050"})
 }

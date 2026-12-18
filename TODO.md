@@ -16,7 +16,8 @@ No order is agreed.
 - [x] `rl.imports`, found by walking up from the source (DR-0043): reader, shadowing check, and `.symb` lookup for the compiler (c586001); the host loading each import's `.wasm` and comparing `_key` waits for the loader
 - [ ] An unused import is a compile error, as in Go ("imported and not used"), so the import list stays clean. Today pass 2 accepts every declared import (`used` in `c:analyze-parts` is the declared list, not the used one) and records it in the symbol form. The error should name the module and the import. Needs a DR: what counts as a use (a name inside a quoted form or `eval`), and the exit code (65)
 - [ ] Run a module's `main` through `_main` from the command line
-- [ ] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads
+- [x] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads (`TestUnloadAndReload`)
+- [ ] The loader (DS-0001, after step 4): refuse two different modules of one name, load imports first from the symbol files, compare `_key` with the keys in the `.symb` files, unbind a module's exports on unload
 - [ ] The tests rebuild the expanded compiler each run (about 100 s); read `build/compiler-expanded.rl` when it is fresh
 - [ ] Run the independent cases of the tests in parallel; `t.Parallel()` is in the case loops but gained little, since the expanded compiler is built serially first
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
