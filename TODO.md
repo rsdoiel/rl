@@ -19,7 +19,7 @@ No order is agreed.
 - [x] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads (`TestUnloadAndReload`)
 - [x] The loader (DS-0001, after step 4; `host.Session` and `rl run`): refuse two different modules of one name, load imports first from the symbol files, compare `_key` with the keys in the `.symb` files, unbind a module's exports on unload
 - [x] The tests rebuild the expanded compiler each run (about 100 s); they keep the expansion in `build/expanded-<hash>.rl` now, the hash of the seed, driver and source (not `compiler-expanded.rl`, whose text differs)
-- [ ] Run the independent cases of the tests in parallel; `t.Parallel()` is in the case loops but gained little, since the expanded compiler is built serially first
+- [x] Run the independent cases of the tests in parallel; timed 2026-12-18 with a warm expansion cache on the Pi (4 cores): `TestCompiledPrograms` (51 cases) 45.2 s with `-parallel 1`, 14.2 s with 4, so the parallel cases work; root package `go test -count=1 .` 48 s. The earlier "gained little" was the serial 100 s expansion
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
 - [ ] Have a small local model write rl, gated on the compiled result (replaces the "forgiving intermediate form" idea). No calls to commercially hosted models
 - [x] Explore using the AI HAT+ 2 and hailo-ollama to generate WAT from a prompt (1 pass in 120, see agents/projects/rl/notes/hailo-sampling-20261215.md)
