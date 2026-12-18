@@ -122,3 +122,29 @@ mainrl error 1: bad-main
 (module M (define main 5))
 --
 mainrl error 1: bad-main
+
+== an import the code never references (DR-0046)
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (import Files) (define x 1))
+--
+Filesrl error 1: unused-import
+
+== an import named only in a quoted form is not used
+(symbols Files (key 90211734) (imports) (exports (read 1)))
+(module M (import Files) (define x (quote Files.read)))
+--
+Filesrl error 1: unused-import
+
+== the first of two unused imports is named
+(symbols A (key 1) (imports) (exports (f 0)))
+(symbols B (key 2) (imports) (exports (g 0)))
+(module M (import A B) (define x 1))
+--
+Arl error 1: unused-import
+
+== one import used and one not
+(symbols A (key 1) (imports) (exports (f 0)))
+(symbols B (key 2) (imports) (exports (g 0)))
+(module M (import A B) (define x A.f))
+--
+Brl error 1: unused-import

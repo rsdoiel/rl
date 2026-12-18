@@ -356,6 +356,7 @@
       (let ((program (c:analyze-program (c:revappend (c:reverse defs) init))))
         (c:check-set c:assigned own used)
         (c:check-globals (car (cdr program)) own used)
+        (c:check-used used (car (cdr program)))
         (let ((entries (c:map (lambda (e) (c:export-entry e defs)) exports)))
           (list (quote module) name
                 (list (quote key) (c:interface-key name entries))
@@ -478,6 +479,18 @@
           ((c:imported? (car names) files)
            (c:check-globals (cdr names) own files))
           (else (c:fail (car names) (quote unknown-name)))))
+
+; An import the code never references is an error (DR-0046). A reference is a
+; global named Module.export; a name in a quoted form is data and not one.
+(define (c:check-used files names)
+  (c:cond ((null? files) #t)
+          ((c:uses? (car files) names) (c:check-used (cdr files) names))
+          (else (c:fail (car (car files)) (quote unused-import)))))
+
+(define (c:uses? file names)
+  (c:cond ((null? names) #f)
+          ((c:imported? (car names) (list file)) #t)
+          (else (c:uses? file (cdr names)))))
 
 ; The interface key (DR-0041): a hash of the bytes of (name entry ...) as write
 ; shows it. rl cannot write into a bytevector, so the bytes are taken one piece
