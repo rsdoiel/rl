@@ -13,7 +13,7 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} compile Name.rl
 
-{app_name} build FILE.rl
+{app_name} build [-o DIR] Name.rl
 
 {app_name} run Name
 
@@ -42,7 +42,13 @@ directory or the nearest one above it, says where its files are:
 
 A relative path is relative to the directory holding rl.imports.
 
-**build** takes a program and writes FILE.wasm beside it without running it.
+**build** takes a module that has a main and writes an application directory:
+the module's Name.wasm and Name.symb, the files of every module it imports, and
+an rl.imports that maps each module to the directory itself and names the entry
+module in an (app ...) form, with the rl version and the time built. -o gives
+the directory; without it the directory is named for the source, in the current
+directory. A directory that **build** did not make, and that is not empty, is
+refused. A bare program is run with {app_name} FILE.rl and cannot be built.
 
 **run** takes the name of a compiled module, with or without .rl, .wasm or
 .symb, and runs its main without compiling anything. It loads Name.symb and

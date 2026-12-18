@@ -199,3 +199,27 @@ func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.
 	}
 	return nil
 }
+
+/** HasMain says whether a compiled module exports a main (DR-0042).
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the compile
+ *   wasm ([]byte) — a module from CompileModule
+ *
+ * Returns:
+ *   bool — the module exports _main
+ *   error — wazero could not read the module
+ *
+ * Example:
+ *   ok, err := HasMain(ctx, wasm)
+ */
+func HasMain(ctx context.Context, wasm []byte) (bool, error) {
+	rt := wazero.NewRuntime(ctx)
+	defer rt.Close(ctx)
+	compiled, err := rt.CompileModule(ctx, wasm)
+	if err != nil {
+		return false, err
+	}
+	_, ok := compiled.ExportedFunctions()["_main"]
+	return ok, nil
+}

@@ -74,6 +74,9 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build" || rest[0] == "run") {
 		verb, rest = rest[0], rest[1:]
 	}
+	if verb == "build" {
+		return buildApplication(appName, rest, fail)
+	}
 	if len(rest) != 1 {
 		if verb == "" {
 			return fail(exitUsage, "usage: %s [compile|build|run] FILE.rl", appName)
@@ -100,15 +103,6 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	switch verb {
 	case "compile":
 		return compileModule(ctx, name, base, source, fail, refuse)
-	case "build":
-		module, err := host.Compile(ctx, source)
-		if err != nil {
-			return refuse(err)
-		}
-		if err := os.WriteFile(base+".wasm", module, 0o644); err != nil {
-			return fail(exitInternal, "%v", err)
-		}
-		return exitOK
 	}
 	module, err := host.Compile(ctx, source)
 	if err != nil {
@@ -133,19 +127,9 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 // The file's name must be the module's name, in the same case (DS-0001).
 func compileModule(ctx context.Context, name, base string, source []byte,
 	fail func(int, string, ...any) int, refuse func(error) int) int {
-	ahead, err := imports.Symbols(source, filepath.Dir(name))
-	if err != nil {
-		return fail(exitData, "%s: %v", name, err)
-	}
-	module, symbols, wasm, err := host.CompileModule(ctx, ahead, source)
-	if err != nil {
-		return refuse(err)
-	}
-	if stem := filepath.Base(base); stem != module {
-		if strings.EqualFold(stem, module) {
-			return fail(exitData, "%s: the file name differs from module %s only in case", name, module)
-		}
-		return fail(exitData, "%s: the file must be named %s.rl for module %s", name, module, module)
+	_, symbols, wasm, code := compileNamed(ctx, name, base, source, fail, refuse)
+	if code != exitOK {
+		return code
 	}
 	if err := os.WriteFile(base+".wasm", wasm, 0o644); err != nil {
 		return fail(exitInternal, "%v", err)
@@ -154,6 +138,27 @@ func compileModule(ctx context.Context, name, base string, source []byte,
 		return fail(exitInternal, "%v", err)
 	}
 	return exitOK
+}
+
+// compileNamed compiles a module with its imports' symbols and checks that the
+// file's name is the module's. code is the exit code on failure.
+func compileNamed(ctx context.Context, name, base string, source []byte,
+	fail func(int, string, ...any) int, refuse func(error) int) (module string, symbols, wasm []byte, code int) {
+	ahead, err := imports.Symbols(source, filepath.Dir(name))
+	if err != nil {
+		return "", nil, nil, fail(exitData, "%s: %v", name, err)
+	}
+	module, symbols, wasm, err = host.CompileModule(ctx, ahead, source)
+	if err != nil {
+		return "", nil, nil, refuse(err)
+	}
+	if stem := filepath.Base(base); stem != module {
+		if strings.EqualFold(stem, module) {
+			return "", nil, nil, fail(exitData, "%s: the file name differs from module %s only in case", name, module)
+		}
+		return "", nil, nil, fail(exitData, "%s: the file must be named %s.rl for module %s", name, module, module)
+	}
+	return module, symbols, wasm, exitOK
 }
 
 // runModule loads a compiled module and its imports, which rl.imports finds,

@@ -59,8 +59,10 @@ A module's symbol form comes first and the module starts at the first
 `00 61 73 6D`, so the output must be split before it is a `.wasm` file. A
 module may define a private `main`; the compiler then exports `_main`.
 `rl compile Name.rl` does that split and writes `Name.wasm` and `Name.symb`
-(the file must be named for its module, same case); `rl build FILE.rl` writes
-`FILE.wasm` without running it. `rl compile` reads the module's `(import ...)`
+(the file must be named for its module, same case); `rl build [-o DIR] Name.rl`
+writes an application directory (DR-0047, DR-0048): the module, the closure of its
+imports copied in flat, and an `rl.imports` with an `(app (entry Name) ...)` form
+(`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `rl compile` reads the module's `(import ...)`
 clause, finds `rl.imports` by walking up from the source (DR-0043), and puts each
 import's `Name.symb` ahead of the source on the compiler's input, so compile
 imports first. The standard library is built into `rl`, none is built yet

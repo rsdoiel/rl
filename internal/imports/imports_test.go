@@ -66,6 +66,8 @@ func TestReadMapErrors(t *testing.T) {
 		`(imports (Std "x"))`:       "standard module",
 		`(imports (A x))`:           "an entry is",
 		`(other)`:                   "want one",
+		`(imports) (imports)`:       "want one",
+		`(app (entry A))`:           "want one",
 		`(imports`:                  "not closed",
 	} {
 		path := filepath.Join(t.TempDir(), "rl.imports")
@@ -103,5 +105,47 @@ func TestSymbols(t *testing.T) {
 	// no map at all
 	if _, err := Symbols([]byte("(module A (import B))"), t.TempDir()); err == nil && Find(os.TempDir()) == "" {
 		t.Error("no map was accepted")
+	}
+}
+
+func TestReadApp(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rl.imports")
+	write(t, path, `(imports (B "lib/B"))
+; the application
+(app
+  (entry myapp)
+  (rl-version "0.0.33")
+  (git-dirty true)
+  (future-key "kept"))`)
+	app, err := ReadApp(path)
+	want := map[string]string{"entry": "myapp", "rl-version": "0.0.33", "git-dirty": "true", "future-key": "kept"}
+	if err != nil || app == nil || app.Entry != "myapp" || !reflect.DeepEqual(app.Fields, want) {
+		t.Fatalf("ReadApp gave %+v, %v", app, err)
+	}
+	if m, err := ReadMap(path); err != nil || len(m) != 1 {
+		t.Errorf("ReadMap with an app form gave %v, %v", m, err)
+	}
+	// no app form
+	write(t, path, `(imports)`)
+	if app, err := ReadApp(path); app != nil || err != nil {
+		t.Errorf("no app form gave %+v, %v", app, err)
+	}
+	// an app form with no entry is a hand-written tree's
+	write(t, path, `(imports) (app (rl-version "1"))`)
+	if app, err := ReadApp(path); err != nil || app == nil || app.Entry != "" {
+		t.Errorf("no entry gave %+v, %v", app, err)
+	}
+	for text, want := range map[string]string{
+		`(imports) (app (entry A) (entry B))`: "twice",
+		`(imports) (app (entry "A"))`:         "module name",
+		`(imports) (app entry)`:               "(key value)",
+		`(imports) (app (entry))`:             "(key value)",
+		`(imports) (app (entry (A)))`:         "(key value)",
+		`(imports) (app) (app)`:               "want one",
+	} {
+		write(t, path, text)
+		if _, err := ReadApp(path); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", text, err, want)
+		}
 	}
 }

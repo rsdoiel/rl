@@ -46,6 +46,16 @@ func Find(dir string) string {
 	}
 }
 
+// App is the (app ...) form of an import map (DR-0047, DR-0048): facts about an
+// application directory. Every field is one atom or string.
+type App struct {
+	// Entry is the module that holds main; "" if the form has no (entry Name).
+	Entry string
+	// Fields holds every field of the form by key, Entry's included. A key this
+	// rl does not know is kept, not an error, so an older rl reads a newer map.
+	Fields map[string]string
+}
+
 /** ReadMap reads an import map.
  *
  * Parameters:
@@ -54,43 +64,113 @@ func Find(dir string) string {
  * Returns:
  *   map[string]string — each module name to its directory, made absolute
  *     against the directory of the map file
- *   error — the file is unreadable, is not (imports (Name "dir") ...), names a
- *     module twice, or shadows a standard module
+ *   error — the file is unreadable, is not one (imports (Name "dir") ...) form
+ *     with at most one (app ...) form, names a module twice, or shadows a
+ *     standard module
  *
  * Example:
  *   m, err := ReadMap("/home/me/app/rl.imports")
  */
 func ReadMap(path string) (map[string]string, error) {
+	m, _, err := ReadFile(path)
+	return m, err
+}
+
+/** ReadApp reads the (app ...) form of an import map.
+ *
+ * Parameters:
+ *   path (string) — an rl.imports file
+ *
+ * Returns:
+ *   *App — the form's fields; nil if the map has no (app ...) form
+ *   error — as ReadMap, or the form has a field that is not (key value), names
+ *     a key twice, or its (entry ...) is not a symbol
+ *
+ * Example:
+ *   app, err := ReadApp("/home/me/app/rl.imports")
+ */
+func ReadApp(path string) (*App, error) {
+	_, app, err := ReadFile(path)
+	return app, err
+}
+
+/** ReadFile reads an import map whole: the modules and the (app ...) form.
+ *
+ * Parameters:
+ *   path (string) — an rl.imports file
+ *
+ * Returns:
+ *   map[string]string — as ReadMap
+ *   *App — as ReadApp
+ *   error — as ReadMap and ReadApp
+ *
+ * Example:
+ *   m, app, err := ReadFile("/home/me/app/rl.imports")
+ */
+func ReadFile(path string) (map[string]string, *App, error) {
 	text, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	forms, err := read(string(text))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
 	}
-	if len(forms) != 1 || !isHead(forms[0], "imports") {
-		return nil, fmt.Errorf("%s: want one (imports (Name \"dir\") ...) form", path)
+	const shape = "%s: want one (imports (Name \"dir\") ...) form and at most one (app ...) form"
+	var imp, app *datum
+	for i := range forms {
+		switch {
+		case isHead(forms[i], "imports") && imp == nil:
+			imp = &forms[i]
+		case isHead(forms[i], "app") && app == nil:
+			app = &forms[i]
+		default:
+			return nil, nil, fmt.Errorf(shape, path)
+		}
+	}
+	if imp == nil {
+		return nil, nil, fmt.Errorf(shape, path)
 	}
 	base := filepath.Dir(path)
 	out := map[string]string{}
-	for _, entry := range forms[0].list[1:] {
+	for _, entry := range imp.list[1:] {
 		if len(entry.list) != 2 || entry.list[0].atom == "" || !entry.list[1].isString {
-			return nil, fmt.Errorf("%s: an entry is (Name \"dir\")", path)
+			return nil, nil, fmt.Errorf("%s: an entry is (Name \"dir\")", path)
 		}
 		name, dir := entry.list[0].atom, entry.list[1].atom
 		switch {
 		case Standard[name]:
-			return nil, fmt.Errorf("%s: %s is a standard module and cannot be shadowed", path, name)
+			return nil, nil, fmt.Errorf("%s: %s is a standard module and cannot be shadowed", path, name)
 		case out[name] != "":
-			return nil, fmt.Errorf("%s: %s is named twice", path, name)
+			return nil, nil, fmt.Errorf("%s: %s is named twice", path, name)
 		}
 		if !filepath.IsAbs(dir) {
 			dir = filepath.Join(base, dir)
 		}
 		out[name] = dir
 	}
-	return out, nil
+	if app == nil {
+		return out, nil, nil
+	}
+	result := &App{Fields: map[string]string{}}
+	for _, field := range app.list[1:] {
+		if len(field.list) != 2 || field.list[0].atom == "" || field.list[0].isString ||
+			field.list[1].isList || field.list[1].atom == "" && !field.list[1].isString {
+			return nil, nil, fmt.Errorf("%s: a field of (app ...) is (key value)", path)
+		}
+		key := field.list[0].atom
+		if _, dup := result.Fields[key]; dup {
+			return nil, nil, fmt.Errorf("%s: (app ...) has %s twice", path, key)
+		}
+		result.Fields[key] = field.list[1].atom
+		if key == "entry" {
+			if field.list[1].isString {
+				return nil, nil, fmt.Errorf("%s: (entry ...) is a module name, not a string", path)
+			}
+			result.Entry = field.list[1].atom
+		}
+	}
+	return out, result, nil
 }
 
 /** Names gives the modules a source imports: the (import ...) clause of its

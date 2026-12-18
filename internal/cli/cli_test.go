@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"github.com/rsdoiel/rl/internal/imports"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,14 +87,85 @@ func TestCompileAndBuildVerbs(t *testing.T) {
 	if code := do("compile", write("P.rl", "(write 1)")); code != 65 {
 		t.Errorf("a program given to compile: %d %s", code, errs.String())
 	}
-	if code := do("build", write("P.rl", "(write 1)")); code != 0 {
-		t.Fatalf("build: %d %s", code, errs.String())
-	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "P.wasm")); !bytes.HasPrefix(b, []byte("\x00asm")) {
-		t.Error("build wrote no module")
-	}
 	if code := do("build"); code != 2 {
 		t.Errorf("build with no file: %d", code)
+	}
+}
+
+func TestBuildApplication(t *testing.T) {
+	root := t.TempDir()
+	app, lib := filepath.Join(root, "app"), filepath.Join(root, "lib")
+	for _, d := range []string{app, lib} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errs bytes.Buffer
+	do := func(args ...string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", args, strings.NewReader(""), &out, &errs)
+	}
+	write(filepath.Join(root, "rl.imports"), `(imports (Lib "lib"))`)
+	write(filepath.Join(lib, "Lib.rl"), "(module Lib (export f) (define (f) 41))")
+	if code := do("compile", filepath.Join(lib, "Lib.rl")); code != 0 {
+		t.Fatalf("compile Lib: %d %s", code, errs.String())
+	}
+	write(filepath.Join(app, "Hello.rl"), "(module Hello (import Lib) (define (main) (write (+ 1 (Lib.f)))))")
+	dest := filepath.Join(root, "dest", "Hello.app")
+	if code := do("build", "-o", dest, filepath.Join(app, "Hello.rl")); code != 0 {
+		t.Fatalf("build: %d %s", code, errs.String())
+	}
+	for _, f := range []string{"Hello.wasm", "Hello.symb", "Lib.wasm", "Lib.symb", "rl.imports"} {
+		if _, err := os.Stat(filepath.Join(dest, f)); err != nil {
+			t.Errorf("missing %s", f)
+		}
+	}
+	mapped, err := imports.ReadMap(filepath.Join(dest, "rl.imports"))
+	if err != nil || mapped["Lib"] != dest || len(mapped) != 1 {
+		t.Errorf("map %v, %v", mapped, err)
+	}
+	info, err := imports.ReadApp(filepath.Join(dest, "rl.imports"))
+	if err != nil || info == nil || info.Entry != "Hello" || info.Fields["rl-version"] == "" || info.Fields["date-built"] == "" {
+		t.Errorf("app %+v, %v", info, err)
+	}
+	// a second build over its own output is allowed
+	if code := do("build", "-o", dest, filepath.Join(app, "Hello.rl")); code != 0 {
+		t.Errorf("rebuild: %d %s", code, errs.String())
+	}
+	// a directory build did not make is refused
+	other := filepath.Join(root, "other")
+	if err := os.MkdirAll(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(other, "notes.txt"), "mine")
+	if code := do("build", "-o", other, filepath.Join(app, "Hello.rl")); code != 65 || !strings.Contains(errs.String(), "did not make") {
+		t.Errorf("foreign directory: %d %s", code, errs.String())
+	}
+	// no main, a bare program, an import with no compiled files
+	write(filepath.Join(app, "Nomain.rl"), "(module Nomain (export f) (define (f) 1))")
+	if code := do("build", "-o", filepath.Join(root, "nm"), filepath.Join(app, "Nomain.rl")); code != 65 || !strings.Contains(errs.String(), "has no main") {
+		t.Errorf("no main: %d %s", code, errs.String())
+	}
+	write(filepath.Join(app, "P.rl"), "(write 1)")
+	if code := do("build", "-o", filepath.Join(root, "p"), filepath.Join(app, "P.rl")); code != 65 {
+		t.Errorf("bare program: %d %s", code, errs.String())
+	}
+	if code := do("build", "-o", filepath.Join(root, "x")); code != 2 {
+		t.Errorf("no source: %d", code)
+	}
+	// the default directory is named after the stem, in the working directory
+	t.Chdir(root)
+	if code := do("build", filepath.Join("app", "Hello.rl")); code != 0 {
+		t.Fatalf("default dir: %d %s", code, errs.String())
+	}
+	if _, err := os.Stat(filepath.Join(root, "Hello", "Hello.wasm")); err != nil {
+		t.Error("the default directory was not Hello")
 	}
 }
 
