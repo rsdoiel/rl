@@ -1,0 +1,107 @@
+package imports
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNames(t *testing.T) {
+	for _, c := range []struct {
+		source string
+		want   []string
+	}{
+		{"(module A (import B C) (export f))", []string{"B", "C"}},
+		{"; note\n(module A (import B) (import B C))", []string{"B", "C"}},
+		{"(module A (export f))", nil},
+		{"(write 1)", nil},
+		{"", nil},
+	} {
+		got, err := Names([]byte(c.source))
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q gave %v, %v; want %v", c.source, got, err, c.want)
+		}
+	}
+	if _, err := Names([]byte("(module A")); err == nil {
+		t.Error("an open list was accepted")
+	}
+}
+
+func TestFindAndReadMap(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "rl.imports"), "; libs\n(imports (Text \"lib/Text\") (Calc \"/abs/Calc\"))")
+	write(t, filepath.Join(root, "a", "b", "x.rl"), "")
+	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "rl.imports") {
+		t.Errorf("Find gave %q", got)
+	}
+	// the nearest map wins
+	write(t, filepath.Join(root, "a", "rl.imports"), "(imports)")
+	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "a", "rl.imports") {
+		t.Errorf("Find gave %q", got)
+	}
+	m, err := ReadMap(filepath.Join(root, "rl.imports"))
+	want := map[string]string{"Text": filepath.Join(root, "lib/Text"), "Calc": "/abs/Calc"}
+	if err != nil || !reflect.DeepEqual(m, want) {
+		t.Errorf("ReadMap gave %v, %v", m, err)
+	}
+}
+
+func TestReadMapErrors(t *testing.T) {
+	Standard["Std"] = true
+	defer delete(Standard, "Std")
+	for text, want := range map[string]string{
+		`(imports (A "x") (A "y"))`: "twice",
+		`(imports (Std "x"))`:       "standard module",
+		`(imports (A x))`:           "an entry is",
+		`(other)`:                   "want one",
+		`(imports`:                  "not closed",
+	} {
+		path := filepath.Join(t.TempDir(), "rl.imports")
+		write(t, path, text)
+		if _, err := ReadMap(path); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v, want %q", text, err, want)
+		}
+	}
+}
+
+func TestSymbols(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, "rl.imports"), `(imports (B "lib/B") (C "lib/C"))`)
+	write(t, filepath.Join(root, "lib/B/B.symb"), "(symbols B (key 1))\n")
+	write(t, filepath.Join(root, "lib/C/C.symb"), "(symbols C (key 2))")
+	src := filepath.Join(root, "app")
+	got, err := Symbols([]byte("(module A (import B C))"), src)
+	if want := "(symbols B (key 1))\n(symbols C (key 2))\n"; err != nil || string(got) != want {
+		t.Errorf("gave %q, %v", got, err)
+	}
+	for source, want := range map[string]string{
+		"(module A (import D))": "D is not in",
+		"(module A)":            "",
+	} {
+		got, err := Symbols([]byte(source), src)
+		if want == "" && (err != nil || len(got) != 0) || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s: %q, %v", source, got, err)
+		}
+	}
+	// a map entry whose files are missing
+	write(t, filepath.Join(root, "rl.imports"), `(imports (E "nowhere"))`)
+	if _, err := Symbols([]byte("(module A (import E))"), src); err == nil || !strings.Contains(err.Error(), "compile it first") {
+		t.Errorf("missing file: %v", err)
+	}
+	// no map at all
+	if _, err := Symbols([]byte("(module A (import B))"), t.TempDir()); err == nil && Find(os.TempDir()) == "" {
+		t.Error("no map was accepted")
+	}
+}

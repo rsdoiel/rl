@@ -109,6 +109,7 @@ func Compile(ctx context.Context, source []byte) ([]byte, error) {
  *
  * Parameters:
  *   ctx (context.Context) — cancels the run
+ *   imports ([]byte) — the symbol forms of the module's imports, or nil
  *   source ([]byte) — the whole module
  *
  * Returns:
@@ -118,10 +119,10 @@ func Compile(ctx context.Context, source []byte) ([]byte, error) {
  *   error — a *CompileError if the compiler refused the source
  *
  * Example:
- *   name, symbols, module, err := CompileModule(ctx, []byte("(module A (export f) (define (f) 1))"))
+ *   name, symbols, module, err := CompileModule(ctx, nil, []byte("(module A (export f) (define (f) 1))"))
  */
-func CompileModule(ctx context.Context, source []byte) (name string, symbols, module []byte, err error) {
-	out, err := compileIn(ctx, "compile", source)
+func CompileModule(ctx context.Context, imports, source []byte) (name string, symbols, module []byte, err error) {
+	out, err := compileIn(ctx, "compile", append(append([]byte{}, imports...), source...))
 	if err != nil {
 		return "", nil, nil, err
 	}

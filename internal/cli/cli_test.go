@@ -96,3 +96,47 @@ func TestCompileAndBuildVerbs(t *testing.T) {
 		t.Errorf("build with no file: %d", code)
 	}
 }
+
+func TestCompileWithImports(t *testing.T) {
+	root := t.TempDir()
+	app := filepath.Join(root, "app")
+	lib := filepath.Join(root, "lib")
+	for _, d := range []string{app, lib} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(root, "rl.imports"), `(imports (Base "lib"))`)
+	write(filepath.Join(lib, "Base.rl"), "(module Base (export twice) (define (twice n) (* 2 n)))")
+	write(filepath.Join(app, "Top.rl"), "(module Top (import Base) (export run) (define (run) (Base.twice 4)))")
+	var out, errs bytes.Buffer
+	do := func(file string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", []string{"compile", file}, strings.NewReader(""), &out, &errs)
+	}
+	// without the import's symbol file the importer cannot compile
+	if code := do(filepath.Join(app, "Top.rl")); code != 65 || !strings.Contains(errs.String(), "compile it first") {
+		t.Errorf("before: %d %s", code, errs.String())
+	}
+	if code := do(filepath.Join(lib, "Base.rl")); code != 0 {
+		t.Fatalf("Base: %d %s", code, errs.String())
+	}
+	if code := do(filepath.Join(app, "Top.rl")); code != 0 {
+		t.Fatalf("Top: %d %s", code, errs.String())
+	}
+	symb, _ := os.ReadFile(filepath.Join(app, "Top.symb"))
+	if !strings.Contains(string(symb), "(imports (Base ") {
+		t.Errorf("Top.symb %q", symb)
+	}
+	// a name the map lacks
+	write(filepath.Join(app, "Lost.rl"), "(module Lost (import Gone) (define x 1))")
+	if code := do(filepath.Join(app, "Lost.rl")); code != 65 || !strings.Contains(errs.String(), "Gone is not in") {
+		t.Errorf("Lost: %d %s", code, errs.String())
+	}
+}

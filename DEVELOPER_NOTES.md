@@ -60,8 +60,11 @@ A module's symbol form comes first and the module starts at the first
 module may define a private `main`; the compiler then exports `_main`.
 `rl compile Name.rl` does that split and writes `Name.wasm` and `Name.symb`
 (the file must be named for its module, same case); `rl build FILE.rl` writes
-`FILE.wasm` without running it. Neither reads `rl.imports` yet, the import map
-(DR-0043), so a module with imports cannot be compiled by them.
+`FILE.wasm` without running it. `rl compile` reads the module's `(import ...)`
+clause, finds `rl.imports` by walking up from the source (DR-0043), and puts each
+import's `Name.symb` ahead of the source on the compiler's input, so compile
+imports first. The standard library is built into `rl`, none is built yet
+(`imports.Standard`). The host does not yet load imports or compare keys.
 
 The tests build the expanded compiler once per run, which takes about 100 s on
 a Raspberry Pi 5. That is why the first test to need it is slow, and why

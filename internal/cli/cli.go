@@ -13,6 +13,7 @@ import (
 
 	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/host"
+	"github.com/rsdoiel/rl/internal/imports"
 )
 
 // Exit codes: the workspace convention (workspace DR-0003).
@@ -128,7 +129,11 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 // The file's name must be the module's name, in the same case (DS-0001).
 func compileModule(ctx context.Context, name, base string, source []byte,
 	fail func(int, string, ...any) int, refuse func(error) int) int {
-	module, symbols, wasm, err := host.CompileModule(ctx, source)
+	ahead, err := imports.Symbols(source, filepath.Dir(name))
+	if err != nil {
+		return fail(exitData, "%s: %v", name, err)
+	}
+	module, symbols, wasm, err := host.CompileModule(ctx, ahead, source)
 	if err != nil {
 		return refuse(err)
 	}

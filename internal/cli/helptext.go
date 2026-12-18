@@ -32,7 +32,13 @@ not wait.
 
 **compile** takes a source holding one module, (module Name ...), and writes
 Name.wasm and Name.symb beside it. The file must be named for its module, in
-the same case. The symbol file lists the module's imports and exports.
+the same case. The symbol file lists the module's imports and exports. Each
+imported module must be compiled first, and rl.imports, found in the source's
+directory or the nearest one above it, says where its files are:
+
+    (imports (Text "lib/Text") (Calc "vendor/Calc"))
+
+A relative path is relative to the directory holding rl.imports.
 
 **build** takes a program and writes FILE.wasm beside it without running it.
 
