@@ -144,3 +144,193 @@ func TestSessionRunMain(t *testing.T) {
 		t.Error("RunMain of an unloaded module succeeded")
 	}
 }
+
+// Reload checks everything before it unloads (DR-0045).
+func TestSessionReload(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	files := compileFor(t, `(module Files (export read) (define (read n) (+ n 1)))`)
+	text := compileFor(t, `(module Text (import Files) (export count) (define (count n) (Files.read n)))`, files)
+	mustLoad(t, s, files)
+	mustLoad(t, s, text)
+	reload := func(name string, c compiled) ([]Stale, error) {
+		return s.Reload(name, []byte(c.symb), []byte(c.wasm))
+	}
+
+	if _, err := reload("Nope", files); err == nil || !strings.Contains(err.Error(), "not loaded") {
+		t.Errorf("reloading an unloaded module gave %v", err)
+	}
+	if _, err := reload("Files", text); err == nil || !strings.Contains(err.Error(), "for Text") {
+		t.Errorf("reloading Files with Text's files gave %v", err)
+	}
+	// the .symb and .wasm of different versions: refused, Files unchanged
+	other := compileFor(t, `(module Files (export read write) (define (read n) (* n 10)) (define (write n) n))`)
+	if _, err := s.Reload("Files", []byte(other.symb), []byte(files.wasm)); err == nil ||
+		!strings.Contains(err.Error(), "out of step") {
+		t.Errorf("mismatched files gave %v", err)
+	}
+	evalIs(t, s, "after a refused reload", "(Files.read 1)", "2")
+	// an import loaded with another key: refused, Text unchanged
+	text2 := compileFor(t, `(module Text (import Files) (export count) (define (count n) (Files.read n)))`, other)
+	if _, err := reload("Text", text2); err == nil || !strings.Contains(err.Error(), "compile Text again") {
+		t.Errorf("Text against another Files gave %v", err)
+	}
+	evalIs(t, s, "Text after a refused reload", "(Text.count 1)", "2")
+
+	// same interface, new code
+	same := compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`)
+	stale, err := reload("Files", same)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stale) != 1 || stale[0] != (Stale{"Text", "Files", false}) {
+		t.Errorf("Reload reported %v", stale)
+	}
+	evalIs(t, s, "reloaded", "(Files.read 1)", "10")
+	evalIs(t, s, "importer still old", "(Text.count 1)", "2")
+
+	// a trap in _init leaves the module unloaded
+	good := compileFor(t, `(module Bad (export x) (define x 1))`)
+	bad := compileFor(t, `(module Bad (export x) (define x 2) (begin (car 1)))`)
+	mustLoad(t, s, good)
+	if _, err := reload("Bad", bad); err == nil || !strings.Contains(err.Error(), "Bad is now unloaded") {
+		t.Errorf("a trapping reload gave %v", err)
+	}
+	if got := strings.Join(s.Loaded(), " "); got != "Files Text" {
+		t.Errorf("Loaded() = %q", got)
+	}
+	evalIs(t, s, "after a trap", "Bad.x", "trap")
+}
+
+// ReloadStale loads importers again in dependency order and cascades (DR-0045).
+func TestSessionReloadStale(t *testing.T) {
+	files := compileFor(t, `(module Files (export read) (define (read n) (+ n 1)))`)
+	text := compileFor(t, `(module Text (import Files) (export count) (define (count n) (Files.read n)))`, files)
+	top := compileFor(t, `(module Top (import Text) (export go) (define (go n) (Text.count n)))`, text)
+	other := compileFor(t, `(module Other (import Files) (export go) (define (go n) (Files.read n)))`, files)
+	all := map[string]compiled{"Text": text, "Top": top, "Other": other}
+
+	// setup loads the four modules, then loads a new Files (reload by Reload)
+	setup := func(t *testing.T, newFiles compiled) *Session {
+		t.Helper()
+		s, err := NewSession(context.Background(), nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(s.Close)
+		for _, c := range []compiled{files, text, top, other} {
+			mustLoad(t, s, c)
+		}
+		if _, err := s.Reload("Files", []byte(newFiles.symb), []byte(newFiles.wasm)); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	var asked []string
+	source := func(missing string) func(string) ([]byte, []byte, error) {
+		return func(m string) ([]byte, []byte, error) {
+			asked = append(asked, m)
+			if m == missing {
+				return nil, nil, errors.New("no such file")
+			}
+			return []byte(all[m].symb), []byte(all[m].wasm), nil
+		}
+	}
+	names := func(sk []Skipped) string {
+		var p []string
+		for _, k := range sk {
+			p = append(p, k.Module+":"+k.Reason.String())
+		}
+		return strings.Join(p, " ")
+	}
+
+	t.Run("same key cascades", func(t *testing.T) {
+		s := setup(t, compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`))
+		evalIs(t, s, "importers are old", "(Top.go 3)", "4")
+		asked = nil
+		res, err := s.ReloadStale("Files", source(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Text before Top; Other is independent
+		if got := strings.Join(res.Reloaded, " "); got != "Other Text Top" || len(res.Skipped) != 0 {
+			t.Errorf("Reloaded = %q, Skipped = %v", got, res.Skipped)
+		}
+		evalIs(t, s, "Top", "(Top.go 3)", "30")
+		evalIs(t, s, "Other", "(Other.go 3)", "30")
+		// nothing is stale now
+		asked = nil
+		res, _ = s.ReloadStale("Files", source(""))
+		if len(res.Reloaded) != 0 || len(res.Skipped) != 0 || len(asked) != 0 {
+			t.Errorf("a second ReloadStale did %v, asked %v", res, asked)
+		}
+	})
+
+	t.Run("changed key is compile again, its importers wait", func(t *testing.T) {
+		s := setup(t, compileFor(t, `(module Files (export read write) (define (read n) (* n 10)) (define (write n) n))`))
+		asked = nil
+		res, err := s.ReloadStale("Files", source(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := names(res.Skipped); got != "Other:compile again Text:compile again Top:waiting on a skipped import" ||
+			len(res.Reloaded) != 0 || len(asked) != 0 {
+			t.Errorf("Skipped = %q, Reloaded = %v, asked %v", got, res.Reloaded, asked)
+		}
+		evalIs(t, s, "Top keeps old code", "(Top.go 3)", "4")
+	})
+
+	t.Run("a source error skips that module only", func(t *testing.T) {
+		s := setup(t, compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`))
+		res, err := s.ReloadStale("Files", source("Text"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(res.Reloaded, " "); got != "Other" {
+			t.Errorf("Reloaded = %q", got)
+		}
+		if got := names(res.Skipped); got != "Text:source failed Top:waiting on a skipped import" {
+			t.Errorf("Skipped = %q", got)
+		}
+		if res.Skipped[0].Err == nil || !strings.Contains(res.Skipped[0].Err.Error(), "no such file") {
+			t.Errorf("Err = %v", res.Skipped[0].Err)
+		}
+		evalIs(t, s, "Other is new", "(Other.go 3)", "30")
+		evalIs(t, s, "Top is old", "(Top.go 3)", "4")
+	})
+
+	t.Run("a failed load is skipped", func(t *testing.T) {
+		s := setup(t, compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`))
+		wrong := func(m string) ([]byte, []byte, error) { // Text's .symb with Other's .wasm
+			if m == "Text" {
+				return []byte(text.symb), []byte(other.wasm), nil
+			}
+			return []byte(all[m].symb), []byte(all[m].wasm), nil
+		}
+		res, err := s.ReloadStale("Files", wrong)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := names(res.Skipped); got != "Text:load failed Top:waiting on a skipped import" {
+			t.Errorf("Skipped = %q", got)
+		}
+		evalIs(t, s, "Text still loaded, old", "(Text.count 3)", "4")
+	})
+
+	t.Run("errors", func(t *testing.T) {
+		s := setup(t, files2(t))
+		if _, err := s.ReloadStale("Nope", source("")); err == nil {
+			t.Error("an unloaded name was accepted")
+		}
+		if _, err := s.ReloadStale("Files", nil); err == nil {
+			t.Error("a nil source was accepted")
+		}
+	})
+}
+
+func files2(t *testing.T) compiled {
+	return compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`)
+}

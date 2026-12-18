@@ -47,4 +47,4 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] Add publish.bash and publish.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Add release.bash and release.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Add the macOS and Windows install notes. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
-- [ ] A command that loads importers again after a reload (DR-0044); `rl run` loads once and never reloads
+- [x] Host calls that load importers again after a reload (DR-0045): `Session.Reload`, `Session.ReloadStale`; a front end that calls them does not exist yet, and `rl run` loads once and never reloads

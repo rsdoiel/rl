@@ -155,14 +155,25 @@ func (s *Session) Load(symbols, module []byte) ([]Stale, error) {
 	if _, ok := s.loaded[form.Name]; ok {
 		return nil, fmt.Errorf("%s is loaded; unload it first", form.Name)
 	}
+	held, mod, err := s.prepare(form, module)
+	if err != nil {
+		return nil, err
+	}
+	return s.start(form, held, mod)
+}
+
+// prepare runs every check of a load that can fail without changing the
+// session, and instantiates the module without running its _init. The caller
+// closes the instance or hands it to start.
+func (s *Session) prepare(form imports.Form, module []byte) (map[string]int, api.Module, error) {
 	held := map[string]int{}
 	for _, im := range form.Imports {
 		have, ok := s.loaded[im.Name]
 		switch {
 		case !ok:
-			return nil, fmt.Errorf("%s imports %s, which is not loaded", form.Name, im.Name)
+			return nil, nil, fmt.Errorf("%s imports %s, which is not loaded", form.Name, im.Name)
 		case have.form.Key != im.Key:
-			return nil, fmt.Errorf("%s was compiled against another %s (key %d, loaded key %d): compile %s again",
+			return nil, nil, fmt.Errorf("%s was compiled against another %s (key %d, loaded key %d): compile %s again",
 				form.Name, im.Name, im.Key, have.form.Key, form.Name)
 		}
 		held[im.Name] = have.gen
@@ -171,12 +182,17 @@ func (s *Session) Load(symbols, module []byte) ([]Stale, error) {
 	mod, err := s.rt.InstantiateWithConfig(s.ctx, module, wazero.NewModuleConfig().
 		WithName("module-"+strconv.Itoa(s.count)).WithStartFunctions())
 	if err != nil {
-		return nil, fmt.Errorf("loading %s: %w", form.Name, err)
+		return nil, nil, fmt.Errorf("loading %s: %w", form.Name, err)
 	}
 	if g := mod.ExportedGlobal("_key"); g == nil || int32(g.Get()) != form.Key {
 		mod.Close(s.ctx)
-		return nil, fmt.Errorf("%s: the .wasm file and the .symb file are out of step (the key differs)", form.Name)
+		return nil, nil, fmt.Errorf("%s: the .wasm file and the .symb file are out of step (the key differs)", form.Name)
 	}
+	return held, mod, nil
+}
+
+// start runs _init of a prepared module and records it as loaded.
+func (s *Session) start(form imports.Form, held map[string]int, mod api.Module) ([]Stale, error) {
 	if err := s.guarded(func() error {
 		_, err := mod.ExportedFunction("_init").Call(s.ctx)
 		return err
@@ -186,16 +202,218 @@ func (s *Session) Load(symbols, module []byte) ([]Stale, error) {
 	}
 	s.gens[form.Name]++
 	s.loaded[form.Name] = &loadedModule{form: form, mod: mod, gen: s.gens[form.Name], held: held}
+	return s.staleOf(form.Name), nil
+}
+
+// staleOf lists the loaded modules that import name and hold a cell of an
+// older load of it.
+func (s *Session) staleOf(name string) []Stale {
+	cur, ok := s.loaded[name]
+	if !ok {
+		return nil
+	}
 	var stale []Stale
 	for _, other := range s.Loaded() {
 		o := s.loaded[other]
 		for _, im := range o.form.Imports {
-			if im.Name == form.Name && o.held[im.Name] != s.gens[form.Name] {
-				stale = append(stale, Stale{Module: other, Import: form.Name, KeyChanged: im.Key != form.Key})
+			if im.Name == name && o.held[name] != cur.gen {
+				stale = append(stale, Stale{Module: other, Import: name, KeyChanged: im.Key != cur.form.Key})
 			}
 		}
 	}
+	return stale
+}
+
+/** Reload replaces a loaded module with a new version (DR-0045). Every check
+ * that can fail runs before anything is unloaded, so a refused reload leaves
+ * the session as it was. Only a trap in _init can fail after the unload; the
+ * module is then not loaded. Importers keep the old code and are reported as
+ * Load reports them.
+ *
+ * Parameters:
+ *   name (string) — the loaded module
+ *   symbols ([]byte) — the new Name.symb
+ *   module ([]byte) — the new Name.wasm
+ *
+ * Returns:
+ *   []Stale — loaded modules that import the name and run the old code
+ *   error — the module is not loaded, the files are for another module or out
+ *     of step, an import is missing or has another key, or _init trapped
+ *
+ * Example:
+ *   stale, err := s.Reload("Files", symb, wasm)
+ */
+func (s *Session) Reload(name string, symbols, module []byte) ([]Stale, error) {
+	if _, ok := s.loaded[name]; !ok {
+		return nil, fmt.Errorf("%s is not loaded", name)
+	}
+	form, err := imports.ParseForm(symbols)
+	if err != nil {
+		return nil, err
+	}
+	if form.Name != name {
+		return nil, fmt.Errorf("reloading %s: the .symb file is for %s", name, form.Name)
+	}
+	held, mod, err := s.prepare(form, module)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Unload(name); err != nil {
+		mod.Close(s.ctx)
+		return nil, err
+	}
+	stale, err := s.start(form, held, mod)
+	if err != nil {
+		return nil, fmt.Errorf("%w (%s is now unloaded)", err, name)
+	}
 	return stale, nil
+}
+
+// SkipReason says why ReloadStale did not load a module again.
+type SkipReason int
+
+const (
+	CompileAgain SkipReason = iota + 1 // the import's key changed (DR-0044)
+	SourceFailed                       // source gave an error
+	LoadFailed                         // a Reload check failed or _init trapped
+	WaitingOn                          // it imports a module that was skipped
+)
+
+func (r SkipReason) String() string {
+	switch r {
+	case CompileAgain:
+		return "compile again"
+	case SourceFailed:
+		return "source failed"
+	case LoadFailed:
+		return "load failed"
+	case WaitingOn:
+		return "waiting on a skipped import"
+	}
+	return "unknown"
+}
+
+// Skipped is a module ReloadStale left on its old code.
+type Skipped struct {
+	Module string
+	Reason SkipReason
+	Err    error // the detail
+}
+
+// Result is what ReloadStale did.
+type Result struct {
+	Reloaded []string  // in the order they were loaded
+	Skipped  []Skipped // in the same order they were met
+}
+
+/** ReloadStale loads the stale importers of a reloaded module again, in
+ * dependency order, and goes on to their importers (DR-0045). A module whose
+ * recorded import key changed is skipped as CompileAgain; one whose source
+ * fails or that does not load is skipped; the modules that import a skipped
+ * module wait. Nothing prompts.
+ *
+ * Parameters:
+ *   name (string) — the module that was loaded again
+ *   source (func) — gives a module's Name.symb and Name.wasm bytes
+ *
+ * Returns:
+ *   Result — what was reloaded and what was skipped
+ *   error — the module is not loaded or source is nil
+ *
+ * Example:
+ *   res, err := s.ReloadStale("Files", source)
+ */
+func (s *Session) ReloadStale(name string, source func(module string) (symbols, wasm []byte, err error)) (Result, error) {
+	var res Result
+	if _, ok := s.loaded[name]; !ok {
+		return res, fmt.Errorf("%s is not loaded", name)
+	}
+	if source == nil {
+		return res, errors.New("ReloadStale needs a source")
+	}
+	// the modules that import name, directly or not, in dependency order
+	reach := map[string]bool{name: true}
+	for grew := true; grew; {
+		grew = false
+		for _, n := range s.Loaded() {
+			if reach[n] {
+				continue
+			}
+			for _, im := range s.loaded[n].form.Imports {
+				if reach[im.Name] {
+					reach[n], grew = true, true
+					break
+				}
+			}
+		}
+	}
+	var order []string
+	seen := map[string]bool{}
+	var visit func(n string)
+	visit = func(n string) {
+		if seen[n] {
+			return
+		}
+		seen[n] = true
+		for _, im := range s.loaded[n].form.Imports {
+			if reach[im.Name] {
+				visit(im.Name)
+			}
+		}
+		order = append(order, n)
+	}
+	for _, n := range s.Loaded() {
+		if reach[n] {
+			visit(n)
+		}
+	}
+	skipped := map[string]bool{}
+	skip := func(m string, r SkipReason, err error) {
+		skipped[m] = true
+		res.Skipped = append(res.Skipped, Skipped{m, r, err})
+	}
+	for _, m := range order {
+		if m == name {
+			continue
+		}
+		mm, ok := s.loaded[m]
+		if !ok {
+			skip(m, WaitingOn, fmt.Errorf("%s is no longer loaded", m))
+			continue
+		}
+		var waiting, changed, stale string
+		for _, im := range mm.form.Imports {
+			cur, ok := s.loaded[im.Name]
+			switch {
+			case skipped[im.Name] || !ok:
+				waiting = im.Name
+			case cur.form.Key != im.Key:
+				changed = im.Name
+			case mm.held[im.Name] != cur.gen:
+				stale = im.Name
+			}
+		}
+		switch {
+		case waiting != "":
+			skip(m, WaitingOn, fmt.Errorf("%s imports %s, which was skipped", m, waiting))
+		case changed != "":
+			skip(m, CompileAgain, fmt.Errorf("%s was compiled against another %s: compile %s again", m, changed, m))
+		case stale == "":
+			// already current
+		default:
+			symb, wasm, err := source(m)
+			if err != nil {
+				skip(m, SourceFailed, err)
+				continue
+			}
+			if _, err := s.Reload(m, symb, wasm); err != nil {
+				skip(m, LoadFailed, err)
+				continue
+			}
+			res.Reloaded = append(res.Reloaded, m)
+		}
+	}
+	return res, nil
 }
 
 /** Unload takes a module's exports out of the global environment (DR-0034).
