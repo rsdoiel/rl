@@ -11,6 +11,10 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} FILE.rl
 
+{app_name} compile Name.rl
+
+{app_name} build FILE.rl
+
 {app_name} -h | -v | -l
 
 # DESCRIPTION
@@ -25,6 +29,12 @@ not wait.
 
 (write VALUE) and (write-bytevector BYTES) go to standard output;
 (write-error VALUE) goes to standard error.
+
+**compile** takes a source holding one module, (module Name ...), and writes
+Name.wasm and Name.symb beside it. The file must be named for its module, in
+the same case. The symbol file lists the module's imports and exports.
+
+**build** takes a program and writes FILE.wasm beside it without running it.
 
 # EXIT STATUS
 

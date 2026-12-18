@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/host"
@@ -65,22 +67,47 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		fmt.Fprintln(stdout, "GNU Affero General Public License, version 3. See the LICENSE file.")
 		return exitOK
 	}
-	if flags.NArg() != 1 {
-		return fail(exitUsage, "usage: %s FILE.rl", appName)
+	verb := "run"
+	rest := flags.Args()
+	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build") {
+		verb, rest = rest[0], rest[1:]
 	}
-	name := flags.Arg(0)
+	if len(rest) != 1 {
+		if verb == "run" {
+			return fail(exitUsage, "usage: %s [compile|build] FILE.rl", appName)
+		}
+		return fail(exitUsage, "usage: %s %s FILE.rl", appName, verb)
+	}
+	name := rest[0]
 	source, err := os.ReadFile(name)
 	if err != nil {
 		return fail(exitNoInput, "%v", err)
 	}
 	ctx := context.Background()
-	module, err := host.Compile(ctx, source)
 	var refused *host.CompileError
-	switch {
-	case errors.As(err, &refused):
-		return fail(exitData, "%s: %s", name, compileMessage(source, refused.Message))
-	case err != nil:
+	refuse := func(err error) int {
+		if errors.As(err, &refused) {
+			return fail(exitData, "%s: %s", name, compileMessage(source, refused.Message))
+		}
 		return fail(exitData, "%s: %v", name, err)
+	}
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	switch verb {
+	case "compile":
+		return compileModule(ctx, name, base, source, fail, refuse)
+	case "build":
+		module, err := host.Compile(ctx, source)
+		if err != nil {
+			return refuse(err)
+		}
+		if err := os.WriteFile(base+".wasm", module, 0o644); err != nil {
+			return fail(exitInternal, "%v", err)
+		}
+		return exitOK
+	}
+	module, err := host.Compile(ctx, source)
+	if err != nil {
+		return refuse(err)
 	}
 	err = host.Run(ctx, module, stdin, stdout, stderr)
 	var trap *host.TrapError
@@ -95,4 +122,27 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		return exitTrapped
 	}
 	return fail(exitInternal, "%s: %v", name, err)
+}
+
+// compileModule writes Name.wasm and Name.symb beside the source (DR-0042).
+// The file's name must be the module's name, in the same case (DS-0001).
+func compileModule(ctx context.Context, name, base string, source []byte,
+	fail func(int, string, ...any) int, refuse func(error) int) int {
+	module, symbols, wasm, err := host.CompileModule(ctx, source)
+	if err != nil {
+		return refuse(err)
+	}
+	if stem := filepath.Base(base); stem != module {
+		if strings.EqualFold(stem, module) {
+			return fail(exitData, "%s: the file name differs from module %s only in case", name, module)
+		}
+		return fail(exitData, "%s: the file must be named %s.rl for module %s", name, module, module)
+	}
+	if err := os.WriteFile(base+".wasm", wasm, 0o644); err != nil {
+		return fail(exitInternal, "%v", err)
+	}
+	if err := os.WriteFile(base+".symb", append(symbols, '\n'), 0o644); err != nil {
+		return fail(exitInternal, "%v", err)
+	}
+	return exitOK
 }

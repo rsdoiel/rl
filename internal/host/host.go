@@ -101,9 +101,54 @@ func (e *TrapError) Unwrap() error { return e.Err }
  *   module, err := Compile(ctx, []byte("(write 42)"))
  */
 func Compile(ctx context.Context, source []byte) ([]byte, error) {
+	return compileIn(ctx, "build", source)
+}
+
+/** CompileModule compiles rl source holding one module (DR-0042). The
+ * compiler writes the symbol form and then the Wasm module (DR-0040).
+ *
+ * Parameters:
+ *   ctx (context.Context) — cancels the run
+ *   source ([]byte) — the whole module
+ *
+ * Returns:
+ *   name (string) — the module's name, from the symbol form
+ *   symbols ([]byte) — the symbol form, without a trailing newline
+ *   module ([]byte) — the Wasm module
+ *   error — a *CompileError if the compiler refused the source
+ *
+ * Example:
+ *   name, symbols, module, err := CompileModule(ctx, []byte("(module A (export f) (define (f) 1))"))
+ */
+func CompileModule(ctx context.Context, source []byte) (name string, symbols, module []byte, err error) {
+	out, err := compileIn(ctx, "compile", source)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	form, wasm, found := bytes.Cut(out, wasmMagic)
+	if !found {
+		return "", nil, nil, &CompileError{Message: "the compiler wrote no module"}
+	}
+	symbols = bytes.TrimSpace(form)
+	rest, ok := bytes.CutPrefix(symbols, []byte("(symbols "))
+	if !ok {
+		return "", nil, nil, &CompileError{Message: "the compiler wrote no symbol form"}
+	}
+	end := bytes.IndexAny(rest, " \t\r\n()")
+	if end <= 0 {
+		return "", nil, nil, &CompileError{Message: "the symbol form has no module name"}
+	}
+	return string(rest[:end]), symbols, append(append([]byte{}, wasmMagic...), wasm...), nil
+}
+
+// wasmMagic begins every Wasm module, so it ends the symbol form.
+var wasmMagic = []byte("\x00asm")
+
+// compileIn runs the compiler in a mode; the first datum says what the source
+// is (DR-0042).
+func compileIn(ctx context.Context, mode string, source []byte) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
-	// the first datum says what the source is (DR-0042)
-	err := Run(ctx, compilerWasm, io.MultiReader(strings.NewReader("build\n"), bytes.NewReader(source)), &stdout, &stderr)
+	err := Run(ctx, compilerWasm, io.MultiReader(strings.NewReader(mode+"\n"), bytes.NewReader(source)), &stdout, &stderr)
 	if err != nil {
 		if stderr.Len() == 0 {
 			return nil, &CompileError{Message: err.Error()}

@@ -50,3 +50,49 @@ func TestRun(t *testing.T) {
 		})
 	}
 }
+
+func TestCompileAndBuildVerbs(t *testing.T) {
+	dir := t.TempDir()
+	write := func(file, text string) string {
+		path := filepath.Join(dir, file)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	var out, errs bytes.Buffer
+	do := func(args ...string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", args, strings.NewReader(""), &out, &errs)
+	}
+	good := write("Hello.rl", "(module Hello (export f) (define (f) 1))")
+	if code := do("compile", good); code != 0 {
+		t.Fatalf("compile: %d %s", code, errs.String())
+	}
+	wasm, _ := os.ReadFile(filepath.Join(dir, "Hello.wasm"))
+	symb, _ := os.ReadFile(filepath.Join(dir, "Hello.symb"))
+	if !bytes.HasPrefix(wasm, []byte("\x00asm")) || !strings.HasPrefix(string(symb), "(symbols Hello ") {
+		t.Errorf("wasm %q symb %q", wasm[:min(8, len(wasm))], symb)
+	}
+	for _, c := range []struct{ file, want string }{
+		{"Other.rl", "must be named Hello.rl"},
+		{"hello.rl", "only in case"},
+	} {
+		if code := do("compile", write(c.file, "(module Hello (export f) (define (f) 1))")); code != 65 || !strings.Contains(errs.String(), c.want) {
+			t.Errorf("%s: %d %s", c.file, code, errs.String())
+		}
+	}
+	if code := do("compile", write("P.rl", "(write 1)")); code != 65 {
+		t.Errorf("a program given to compile: %d %s", code, errs.String())
+	}
+	if code := do("build", write("P.rl", "(write 1)")); code != 0 {
+		t.Fatalf("build: %d %s", code, errs.String())
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "P.wasm")); !bytes.HasPrefix(b, []byte("\x00asm")) {
+		t.Error("build wrote no module")
+	}
+	if code := do("build"); code != 2 {
+		t.Errorf("build with no file: %d", code)
+	}
+}

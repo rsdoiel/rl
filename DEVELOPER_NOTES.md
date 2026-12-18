@@ -58,8 +58,10 @@ Programs by hand:
 A module's symbol form comes first and the module starts at the first
 `00 61 73 6D`, so the output must be split before it is a `.wasm` file. A
 module may define a private `main`; the compiler then exports `_main`.
-`rl.imports`, the import map (DR-0043), and the `rl compile` and `rl build`
-verbs are not built yet.
+`rl compile Name.rl` does that split and writes `Name.wasm` and `Name.symb`
+(the file must be named for its module, same case); `rl build FILE.rl` writes
+`FILE.wasm` without running it. Neither reads `rl.imports` yet, the import map
+(DR-0043), so a module with imports cannot be compiled by them.
 
 The tests build the expanded compiler once per run, which takes about 100 s on
 a Raspberry Pi 5. That is why the first test to need it is slow, and why
