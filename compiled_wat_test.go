@@ -159,12 +159,14 @@ func moduleWat(t *testing.T, parts []sexp) string {
 				}
 			}
 			w.WriteString("\")\n")
-		case "func", "start", "init":
+		case "func", "start", "init", "main":
 			if head == "func" {
 				fmt.Fprintf(&w, "(func $p%d (type $proc)\n", nprocs)
 				nprocs++
 			} else if head == "init" {
 				w.WriteString("(func (export \"_init\")\n")
+			} else if head == "main" {
+				w.WriteString("(func (export \"_main\")\n")
 			} else {
 				w.WriteString("(func (export \"_start\")\n")
 			}

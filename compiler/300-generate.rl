@@ -513,11 +513,13 @@
 
 ; A module. (c:generate-module analyzed) takes what c:analyze-module gives and
 ; returns
-;   (loadable nglobals names key exports funcs init)
+;   (loadable nglobals names key exports funcs init main)
 ; Global 1 holds the first of the table slots the module reserves, an i32; the
 ; cells and constants follow. exports are the globals of the cells to publish,
-; and init is (nlocals instruction ...), as funcs are. A module starts no
-; runtime: the host has, once for the session.
+; and init is (nlocals instruction ...), as funcs are. main is #f, or for a
+; module that defines main (DR-0042) a function of the same shape that calls it
+; and drops the value. A module starts no runtime: the host has, once for the
+; session.
 
 (define (c:generate-module module)
   (let ((name (car (cdr module)))
@@ -548,7 +550,21 @@
                   key
                   (c:map c:cell exports)
                   funcs
-                  init)))))))
+                  init
+                  (c:gen-main own))))))))
+
+; _main calls the procedure main, which takes no arguments
+(define (c:gen-main own)
+  (if (c:memq (quote main) own)
+      (begin
+        (set! c:base 0)
+        (set! c:next 0)
+        (set! c:depth 0)
+        (set! c:boxed (quote ()))
+        (let ((code (c:gen (list (quote call) (list (quote global) (quote main)))
+                           #f)))
+          (cons c:next (append code (c:op (quote drop))))))
+      #f))
 
 (define (c:add-each names)
   (if (null? names)

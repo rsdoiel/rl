@@ -164,6 +164,11 @@ func TestCompilerAnalyzeModule(t *testing.T) {
 		"(write (c:analyze-module (c:read-all)))")
 }
 
+func TestCompilerSymbolForm(t *testing.T) {
+	runPassCases(t, "compiler/tests/200-symbol-form.cases",
+		"(write (c:symbol-form (c:analyze-module (c:read-all))))")
+}
+
 func TestCompilerGenerate(t *testing.T) {
 	runPassCases(t, "compiler/tests/300-generate.cases",
 		"(write (c:generate (c:analyze-program (c:expand-program (c:read-all)))))")
@@ -184,7 +189,7 @@ func encodeDriver(t *testing.T) string {
 // byte for byte with want, which wat2wasm made from pass 3's result.
 func checkEncoded(t *testing.T, seed []byte, compiler, source string, want []byte) {
 	t.Helper()
-	got, stderr, _, err := runSeedBytes(t, seed, compiler+encodeDriver(t)+source+"\n")
+	got, stderr, _, err := runSeedBytes(t, seed, compiler+encodeDriver(t)+"build\n"+source+"\n")
 	if err != nil {
 		t.Fatalf("encoding: %v (stderr ends %q)", err, stderr[max(0, len(stderr)-300):])
 	}
@@ -230,6 +235,7 @@ func runPassCases(t *testing.T, path, driver string) {
 	src := expandCompiler(t, seed)
 	for _, c := range readPassCases(t, path) {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			got, _, err := runSeed(t, seed,
 				src+driver+"\n"+c.source+"\n")
 			rejected := strings.Contains(c.want, "rl error ")
@@ -260,7 +266,7 @@ func TestCompilerCost(t *testing.T) {
 		{"analyze", "(define c:result (c:analyze-program (c:expand-program (c:read-all))))"},
 		{"generate", "(define c:result (c:generate (c:analyze-program (c:expand-program (c:read-all)))))"},
 		{"encode", "(define c:result (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all))))))"},
-		{"emit", encodeDriver(t)},
+		{"emit", encodeDriver(t) + "\nbuild"},
 	} {
 		start := time.Now()
 		got, heap, err := runSeed(t, seed, expanded+stage.driver+"\n"+src)

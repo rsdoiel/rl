@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/rsdoiel/rl/internal/wat"
@@ -29,7 +30,10 @@ const moduleDriver = `
   (write (list (quote globals) (car (cdr m))))
   (write (cons (quote names) (car (cdr (cdr m)))))
   (c:write-funcs (car (cdr (cdr (cdr (cdr (cdr m)))))))
-  (c:write-func (quote init) (car (cdr (cdr (cdr (cdr (cdr (cdr m)))))))))
+  (c:write-func (quote init) (car (cdr (cdr (cdr (cdr (cdr (cdr m))))))))
+  (if (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr m))))))))
+      (c:write-func (quote main) (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr m)))))))))
+      #f))
 (c:write-loadable (c:generate-module (c:analyze-module (c:read-all))))
 `
 
@@ -198,5 +202,87 @@ func TestEmptyModule(t *testing.T) {
 	s := newSession(t)
 	if _, err := s.load(`(module Empty)`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A module's main is private: _main calls it, and no export or global of the
+// session shows it (DR-0042).
+func TestModuleMain(t *testing.T) {
+	s := newSession(t)
+	mod, err := s.load(`(module Hello (export greet)
+  (define (greet) 1)
+  (define (main) (write (quote ran)) (greet)))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.stdout.String(); got != "" {
+		t.Errorf("loading ran main: %q", got)
+	}
+	if got := s.eval("Hello.main"); got != "trap" {
+		t.Errorf("Hello.main gave %q, but main is private", got)
+	}
+	f := mod.ExportedFunction("_main")
+	if f == nil {
+		t.Fatal("no _main")
+	}
+	if _, err := f.Call(s.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.stdout.String(); got != "ran" {
+		t.Errorf("main wrote %q", got)
+	}
+	if got := s.eval("(Hello.greet)"); got != "1" {
+		t.Errorf("(Hello.greet) gave %q", got)
+	}
+}
+
+func TestModuleWithoutMainHasNoEntry(t *testing.T) {
+	s := newSession(t)
+	mod, err := s.load(`(module Lib (export f) (define (f) 1))`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mod.ExportedFunction("_main") != nil {
+		t.Error("a library exports _main")
+	}
+}
+
+// The compiler's entry takes its mode from the first datum (DR-0042): build
+// writes a Wasm module, compile writes the symbol form and then the module
+// (DR-0040).
+func TestCompilerModes(t *testing.T) {
+	seed := seedModule(t)
+	compiler := expandCompiler(t, seed)
+	entry := encodeDriver(t)
+	const module = `(module App (export run) (define (run) 1) (define (main) (run)))`
+
+	got, _, _, err := runSeedBytes(t, seed, compiler+entry+"compile\n"+module+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, wasm, found := bytes.Cut(got, []byte("\x00asm"))
+	if !found {
+		t.Fatalf("no module in the output: %q", got)
+	}
+	if want := "(symbols App (key 1492570408) (imports) (exports (run 0)))"; string(form) != want {
+		t.Errorf("symbol form %q, want %q", form, want)
+	}
+	// the module is what the separate passes give
+	only, _, _, err := runSeedBytes(t, seed, compiler+encodeModuleDriver+module+"\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(append([]byte("\x00asm"), wasm...), only) {
+		t.Error("the module differs from the passes run one by one")
+	}
+
+	// a program in build mode, and a mode that is neither
+	if out, _, _, err := runSeedBytes(t, seed, compiler+entry+"build\n(write 1)\n"); err != nil ||
+		!bytes.HasPrefix(out, []byte("\x00asm")) {
+		t.Errorf("build gave %q, %v", out, err)
+	}
+	if _, stderr, _, err := runSeedBytes(t, seed, compiler+entry+"run\n(write 1)\n"); err == nil ||
+		!strings.Contains(stderr, "bad-mode") {
+		t.Errorf("an unknown mode gave %q, %v", stderr, err)
 	}
 }

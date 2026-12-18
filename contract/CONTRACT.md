@@ -555,6 +555,31 @@ prologue that sees the wrong `argc` calls `arity_error`.
 **Macros.** In the place of each `define-macro` the module calls `eval` on the
 quoted form.
 
+### Loadable modules (DS-0001, DR-0040 to DR-0043)
+
+A module compiled in `compile` mode (not `build`) is loaded into a running
+session. It does not start the runtime, so it never calls `rt_init`, and it
+exports `_init` in place of `_start`. All of these are fixed by the compiler:
+
+| export | meaning |
+|---|---|
+| `_init` | `() ->`: reserve table slots, make the module's cells, build its constants, run its `begin` body, and last bind its exports as `Module.name` |
+| `_main` | `() ->`, only for a module that defines `main`: call `main` and drop the value. The engine calls it to run the module as a program (DR-0042) |
+| `_key` | an `i32` global, the interface key (DR-0041) |
+
+The export order is `_init`, `_main` when there is one, `_key`. `main` is
+private: it is not exported by name, is not in the symbol form and does not
+change the key. Exporting it, or defining it as anything but a procedure of no
+arguments, is a compile error (`main-exported`, `bad-main`). A module that
+imports the names below is a module in this sense; the table slots it reserves
+come from `slots_reserve` and it binds exports with `global_bind`.
+
+The compiler writes to standard output the symbol form and then the Wasm module
+(DR-0040). The form is `(symbols name (key k) (imports (name key) ...)
+(exports entry ...))`; the Go command splits the stream at the first
+`00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
+of its own module, found through `rl.imports` (DR-0043).
+
 ### What a module may import
 
 A compiled module imports from `rl` only the names below (DR-0019). Signatures

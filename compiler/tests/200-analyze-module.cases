@@ -100,3 +100,25 @@ Files.readrl error 1: dot-in-definition
 (module M (import Files))
 --
 Filesrl error 1: no-symbol-file
+
+== a private main of no arguments is one of the module's own definitions
+(module App (export run)
+  (define (run) 1)
+  (define (main) (run)))
+--
+(module App (key 1492570408) (imports) (exports (run 0)) (own run main) (program (run main) () ((0 #f 0 () 0 (imm 1)) (0 #f 0 () 0 (call (global run)))) (0 () (define run (closure 0)) (define main (closure 1)))))
+
+== main may not be exported
+(module M (export main) (define (main) 1))
+--
+mainrl error 1: main-exported
+
+== main takes no arguments
+(module M (define (main x) x))
+--
+mainrl error 1: bad-main
+
+== main is a procedure
+(module M (define main 5))
+--
+mainrl error 1: bad-main

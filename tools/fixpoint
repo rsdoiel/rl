@@ -12,24 +12,24 @@ wt="$(command -v wasmtime || true)"
 tools/build-compiler || exit 1
 for f in compiler/*.rl; do cat "$f"; echo; done > build/compiler.rl
 rm -f build/compiler.wasm build/compiler2.wasm
-cat build/compiler-expanded.rl build/compiler.rl |
+{ cat build/compiler-expanded.rl; echo build; cat build/compiler.rl; } |
     "$wt" run build/seed.wasm > build/compiler.wasm ||
     { echo "error: the seed could not compile the compiler"; exit 1; }
 "$wt" run --preload rl=build/runtime.wasm \
-    build/compiler.wasm < build/compiler.rl > build/compiler2.wasm ||
+    build/compiler.wasm < <(echo build; cat build/compiler.rl) > build/compiler2.wasm ||
     { echo "error: the compiled compiler could not compile itself"; exit 1; }
 cmp build/compiler.wasm build/compiler2.wasm ||
     { echo "error: build/compiler.wasm and build/compiler2.wasm differ"; exit 1; }
 # A long source must compile at the default stack: the compiler loops along
 # lists and recurses only on nesting.
-seq 5000 | sed 's/.*/(write &)/' > build/long.rl
+{ echo build; seq 5000 | sed 's/.*/(write &)/'; } > build/long.rl
 "$wt" run --preload rl=build/runtime.wasm build/compiler.wasm \
     < build/long.rl > build/long.wasm ||
     { echo "error: the compiled compiler could not compile 5000 forms"; exit 1; }
 # The same for the other places a source can be long.
 many() { seq 5000 | sed "s/.*/$1/" | tr '\n' ' '; }
 long() {
-    echo "$2" > build/long.rl
+    { echo build; echo "$2"; } > build/long.rl
     "$wt" run --preload rl=build/runtime.wasm build/compiler.wasm \
         < build/long.rl > build/long.wasm ||
         { echo "error: the compiled compiler could not compile $1"; exit 1; }

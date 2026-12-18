@@ -39,6 +39,32 @@ The scripts in `tools/` look on `PATH` first and then in that directory.
     wasmtime --version
     make && make test && make fixpoint
 
+## Running the compiler directly
+
+The compiler reads standard input. The first datum says what the source is
+(DR-0042) and the source follows:
+
+| first datum | the source is | the output is |
+|---|---|---|
+| `build` | a program | the Wasm module |
+| `compile` | a module | its symbol form, then the Wasm module (DR-0040) |
+
+Anything else, or empty input, fails with `bad-mode`. The `rl` command sends
+`build` itself; the scripts in `tools/` write the datum before the source.
+Programs by hand:
+
+    (echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm > x.wasm
+
+A module's symbol form comes first and the module starts at the first
+`00 61 73 6D`, so the output must be split before it is a `.wasm` file. A
+module may define a private `main`; the compiler then exports `_main`.
+`rl.imports`, the import map (DR-0043), and the `rl compile` and `rl build`
+verbs are not built yet.
+
+The tests build the expanded compiler once per run, which takes about 100 s on
+a Raspberry Pi 5. That is why the first test to need it is slow, and why
+running tests in parallel helps little.
+
 ## What happens when a tool is missing
 
 - Without `wat2wasm` or `wasmtime`, `make` cannot build `bin/rl`.

@@ -10,7 +10,7 @@ wt="$(command -v wasmtime || true)"
 [ -n "$wt" ] || { echo "error: wasmtime is not installed"; exit 1; }
 tools/build-compiler || exit 1
 for f in compiler/*.rl; do cat "$f"; echo; done > build/compiler.rl
-cat build/compiler-expanded.rl build/compiler.rl |
+{ cat build/compiler-expanded.rl; echo build; cat build/compiler.rl; } |
     "$wt" run build/seed.wasm > build/compiler.wasm ||
     { echo "error: the seed could not compile the compiler"; exit 1; }
 mkdir -p internal/host/wasm

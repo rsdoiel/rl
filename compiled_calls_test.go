@@ -104,6 +104,7 @@ func TestCompiledCalls(t *testing.T) {
 		{"a macro the module installed", "(write (seven))", "7"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			got, depth, err := runCalls(t, c.program)
 			if err != nil {
 				t.Fatalf("%v (stderr %q)", err, got)
@@ -127,6 +128,7 @@ func TestCompiledErrors(t *testing.T) {
 		{"too many arguments", "(add1 1 2)", "rl error 7: (1 2)\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			got, _, err := runCalls(t, c.program)
 			if err == nil || got != c.want {
 				t.Errorf("stderr %q, err %v, want %q", got, err, c.want)

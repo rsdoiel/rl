@@ -331,7 +331,8 @@
 ;   (module name (key k) (imports (name key) ...) (exports entry ...)
 ;     (own name ...) program)
 ; An entry is (name), (name n) or (name n rest): a variable, or a procedure of n
-; arguments, at least n with rest. own is what the module defines; the other
+; arguments, at least n with rest. main, if the module defines it, is private
+; and a procedure of no arguments (DR-0042). own is what the module defines; the other
 ; globals of program are primitives and imports.
 
 (define (c:analyze-module forms) (c:module-symbols forms (quote ())))
@@ -351,6 +352,7 @@
     (let ((own (c:map (lambda (d) (car (cdr d))) defs))
           (used (c:map (lambda (i) (c:symbol-file i files)) imports)))
       (c:check-definitions own)
+      (c:check-main own exports defs)
       (let ((program (c:analyze-program (c:revappend (c:reverse defs) init))))
         (c:check-set c:assigned own used)
         (c:check-globals (car (cdr program)) own used)
@@ -361,6 +363,16 @@
                 (cons (quote exports) entries)
                 (cons (quote own) own)
                 program))))))
+
+; The symbol form of an analyzed module (DS-0001, DR-0040): what an importer's
+; pass 2 reads ahead of its own module. It is
+;   (symbols name (key k) (imports (name key) ...) (exports entry ...))
+(define (c:symbol-form module)
+  (list (quote symbols)
+        (car (cdr module))
+        (car (cdr (cdr module)))
+        (car (cdr (cdr (cdr module))))
+        (car (cdr (cdr (cdr (cdr module)))))))
 
 (define (c:symbol-file name files)
   (c:cond ((null? files) (c:fail name (quote no-symbol-file)))
@@ -382,6 +394,23 @@
          (if (c:rest? params)
              (list name (c:required params) (quote rest))
              (list name (c:required params))))))))
+
+; main is private and takes no arguments (DR-0042)
+(define (c:check-main own exports defs)
+  (if (c:memq (quote main) own)
+      (begin
+        (if (c:memq (quote main) exports)
+            (c:fail (quote main) (quote main-exported))
+            #f)
+        (c:check-main-form (car (cdr (cdr (c:definition (quote main) defs))))))
+      #f))
+
+(define (c:check-main-form value)
+  (if (c:and (pair? value)
+             (c:and (eq? (car value) (quote lambda))
+                    (null? (car (cdr value)))))
+      #t
+      (c:fail (quote main) (quote bad-main))))
 
 (define (c:definition name defs)
   (if (eq? name (car (cdr (car defs))))

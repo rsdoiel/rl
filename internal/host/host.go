@@ -102,7 +102,8 @@ func (e *TrapError) Unwrap() error { return e.Err }
  */
 func Compile(ctx context.Context, source []byte) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
-	err := Run(ctx, compilerWasm, bytes.NewReader(source), &stdout, &stderr)
+	// the first datum says what the source is (DR-0042)
+	err := Run(ctx, compilerWasm, io.MultiReader(strings.NewReader("build\n"), bytes.NewReader(source)), &stdout, &stderr)
 	if err != nil {
 		if stderr.Len() == 0 {
 			return nil, &CompileError{Message: err.Error()}

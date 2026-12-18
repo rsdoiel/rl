@@ -11,7 +11,13 @@ No order is agreed.
 - [ ] `(read)` takes input as it arrives, so that it returns when one item is complete; today the first `(read)` reads all of standard input. To be decided with the TUI's commands
 - [ ] Line numbers on every compile error: the reader records positions and the compiler carries them. Today `rl` gives a line only for unmatched parentheses. Type errors will need this
 - [ ] A garbage collector (DR-0006, DR-0016), with a test of rooting: today a value missing from the explicit stack fails no test
-- [ ] Oberon-07-like modules (DR-0004)
+- [ ] Oberon-07-like modules (DR-0004): the compiler compiles them (DS-0001 steps 2 and 3); the loader is next
+- [ ] `rl compile` and `rl build` verbs (DR-0042): `compile` writes `Name.wasm` and `Name.symb`, splitting the compiler's output at the first Wasm magic number
+- [ ] `rl.imports`, found by walking up from the source (DR-0043): reader, shadowing check, and `.symb` and `.wasm` lookup
+- [ ] Run a module's `main` through `_main` from the command line
+- [ ] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads
+- [ ] The tests rebuild the expanded compiler each run (about 100 s); read `build/compiler-expanded.rl` when it is fresh
+- [ ] Run the independent cases of the tests in parallel; `t.Parallel()` is in the case loops but gained little, since the expanded compiler is built serially first
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
 - [ ] Have a small local model write rl, gated on the compiled result (replaces the "forgiving intermediate form" idea). No calls to commercially hosted models
 - [x] Explore using the AI HAT+ 2 and hailo-ollama to generate WAT from a prompt (1 pass in 120, see agents/projects/rl/notes/hailo-sampling-20261215.md)

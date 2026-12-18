@@ -111,6 +111,7 @@ func TestCompiledPrograms(t *testing.T) {
 		name, rest, _ := strings.Cut(block, "\n")
 		source, input, _ := strings.Cut(rest, "\n--\n")
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			text, lists := compileToWat(t, seed, compiler, source)
 			module, err := wat.Assemble(text, "--enable-tail-call")
 			if err != nil {

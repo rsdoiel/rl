@@ -51,9 +51,11 @@ work, since `make` first has to build the two modules the command embeds.
     make gate N=30     # the gate for one unit (and the ones below it)
     make fixpoint      # the compiler compiles itself (needs wasmtime)
 
-After `make fixpoint`, compile and run a program:
+After `make fixpoint`, compile and run a program. The compiler takes its mode
+as the first datum on standard input (`build` for a program, `compile` for a
+module; see `DEVELOPER_NOTES.md`):
 
-    wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm < x.rl > x.wasm
+    (echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm > x.wasm
     wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # the first (read) reads all of it
 
 A case file looks like this (the grammar is in `harness/harness.go`):

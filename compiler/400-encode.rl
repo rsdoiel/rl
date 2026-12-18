@@ -192,9 +192,10 @@
 
 ; Sections
 
-; n functions of type 0, then _start
-(define (c:function-types n start-type)
-  (c:revappend (c:map (lambda (i) 0) (c:range 0 n)) (list start-type)))
+; n functions of type 0, then k of type last-type
+(define (c:function-types n k last-type)
+  (c:revappend (c:map (lambda (i) 0) (c:range 0 n))
+               (c:map (lambda (i) last-type) (c:range 0 k))))
 
 (define (c:global-entries n)
   (c:append-map (lambda (i) (list 126 1 66 0 11)) (c:range 0 n)))
@@ -210,21 +211,22 @@
 
 (define (c:name-bytes names) (c:append-map c:name-bytes-of names))
 
-; the sections both kinds of module start with; n procedures, then one
-; function of no arguments and no results
-(define (c:head-sections n)
+; the sections every module starts with; n procedures, then k functions of no
+; arguments and no results
+(define (c:head-sections n k)
   (list
     (cons 1 (c:vector (length c:types) (c:type-entries c:types)))
     (cons 2 (c:import-section))
-    (cons 3 (c:vector (+ n 1)
+    (cons 3 (c:vector (+ n k)
                       (c:function-types
-                        n (c:type-index (quote (() ())) c:types 0))))))
+                        n k (c:type-index (quote (() ())) c:types 0))))))
 
-; the code, and the symbol names at 0x100
-(define (c:tail-sections funcs last names)
+; the code, and the symbol names at 0x100; lasts are the functions after the
+; procedures
+(define (c:tail-sections funcs lasts names)
   (list
-    (cons 10 (c:vector (+ (length funcs) 1)
-                       (append (c:code-entries funcs) (c:code-entry last))))
+    (cons 10 (c:vector (+ (length funcs) (length lasts))
+                       (append (c:code-entries funcs) (c:code-entries lasts))))
     (cons 11 (append (list 1 0 65) (c:sleb 256) (list 11)
                      (c:sized (c:name-bytes names))))))
 
@@ -241,7 +243,7 @@
     (let ((nimports (length c:imports))
           (nprocs (length funcs)))
       (append
-        (c:head-sections nprocs)
+        (c:head-sections nprocs 1)
         (if (= nglobals 0)
             (quote ())
             (list (cons 6 (c:vector nglobals (c:global-entries nglobals)))))
@@ -254,7 +256,7 @@
             (list (cons 9 (append (list 1 0 35 0 11)
                                   (c:vector nprocs
                                             (c:indices nimports nprocs))))))
-        (c:tail-sections funcs start names)))))
+        (c:tail-sections funcs (list start) names)))))
 
 ; A loadable module (DS-0001) exports _init in place of _start and its
 ; interface key as the i32 global _key. Its procedures are in a passive element
@@ -267,9 +269,13 @@
           (append (list 127 0 65) (c:sleb key) (list 11))))
 
 ; _key comes after the imported code_base and the n globals of the module
-(define (c:loadable-exports init n)
-  (append (list 2)
+; and _main, when there is one, is the function after _init
+(define (c:loadable-exports init n main)
+  (append (list (if main 3 2))
           (c:name (quote _init)) (cons 0 (c:uleb init))
+          (if main
+              (append (c:name (quote _main)) (cons 0 (c:uleb (+ init 1))))
+              (quote ()))
           (c:name (quote _key)) (cons 3 (c:uleb (+ n 1)))))
 
 (define (c:encode-loadable module)
@@ -277,20 +283,21 @@
         (names (car (cdr (cdr module))))
         (key (car (cdr (cdr (cdr module)))))
         (funcs (car (cdr (cdr (cdr (cdr (cdr module)))))))
-        (init (car (cdr (cdr (cdr (cdr (cdr (cdr module)))))))))
+        (init (car (cdr (cdr (cdr (cdr (cdr (cdr module))))))))
+        (main (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr module))))))))))
     (let ((nimports (length c:imports))
           (nprocs (length funcs)))
       (append
-        (c:head-sections nprocs)
+        (c:head-sections nprocs (if main 2 1))
         (list (cons 6 (c:vector (+ nglobals 1)
                                 (c:loadable-globals nglobals key)))
-              (cons 7 (c:loadable-exports (+ nimports nprocs) nglobals)))
+              (cons 7 (c:loadable-exports (+ nimports nprocs) nglobals main)))
         (if (= nprocs 0)
             (quote ())
             (list (cons 9 (append (list 1 1 0)
                                   (c:vector nprocs
                                             (c:indices nimports nprocs))))))
-        (c:tail-sections funcs init names)))))
+        (c:tail-sections funcs (if main (list init main) (list init)) names)))))
 
 ; Output
 
