@@ -50,12 +50,21 @@ the directory; without it the directory is named for the source, in the current
 directory. A directory that **build** did not make, and that is not empty, is
 refused. A bare program is run with {app_name} FILE.rl and cannot be built.
 
-**run** takes the name of a compiled module, with or without .rl, .wasm or
-.symb, and runs its main without compiling anything. It loads Name.symb and
-Name.wasm, then loads each import first, found through rl.imports as for
-**compile**, and calls main, which takes no arguments. A module without main is
-an error. A changed module must be compiled again first; a file that is out of
-step with its symbol file is refused.
+**run** takes the name of an application directory or of a compiled module and
+runs its main without compiling anything. A module may be given with or without
+.rl, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
+found through rl.imports as for **compile**, and calls main, which takes no
+arguments. A module without main is an error. A changed module must be compiled
+again first; a file that is out of step with its symbol file is refused.
+
+An application directory is one **build** wrote, or a hand-written one holding
+Name.wasm and Name.symb for its own name. Its rl.imports (in the directory
+itself, never searched for above it) names the entry module. An argument with a
+path separator, or . or .., is used as given. A bare name is tried as a compiled
+module in the current directory, then as a directory in the current directory,
+then as a directory in each absolute directory of PATH; none found exits 66 and
+names where it looked. A directory built by a newer {app_name} than this one is
+refused.
 
 # EXIT STATUS
 

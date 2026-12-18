@@ -62,7 +62,10 @@ module may define a private `main`; the compiler then exports `_main`.
 (the file must be named for its module, same case); `rl build [-o DIR] Name.rl`
 writes an application directory (DR-0047, DR-0048): the module, the closure of its
 imports copied in flat, and an `rl.imports` with an `(app (entry Name) ...)` form
-(`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `rl compile` reads the module's `(import ...)`
+(`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `rl run`
+takes a directory or a name (`resolve.go`): a path as given; a bare name as a
+module in the working directory, a directory there, then a directory in each
+absolute `PATH` entry; the `rl-version` check is in `openApplication`. `rl compile` reads the module's `(import ...)`
 clause, finds `rl.imports` by walking up from the source (DR-0043), and puts each
 import's `Name.symb` ahead of the source on the compiler's input, so compile
 imports first. The standard library is built into `rl`, none is built yet

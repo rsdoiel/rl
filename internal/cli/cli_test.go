@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/imports"
 	"os"
 	"path/filepath"
@@ -263,5 +264,94 @@ func TestRunVerb(t *testing.T) {
 	}
 	if code := do("run", ""); code != 2 && code != 66 {
 		t.Errorf("empty: %d", code)
+	}
+}
+
+func TestRunApplication(t *testing.T) {
+	root := t.TempDir()
+	src, lib := filepath.Join(root, "src"), filepath.Join(root, "lib")
+	for _, d := range []string{src, lib} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errs bytes.Buffer
+	do := func(args ...string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", args, strings.NewReader(""), &out, &errs)
+	}
+	write(filepath.Join(root, "rl.imports"), `(imports (Lib "lib"))`)
+	write(filepath.Join(lib, "Lib.rl"), "(module Lib (export f) (define (f) 41))")
+	write(filepath.Join(src, "Hello.rl"), "(module Hello (import Lib) (define (main) (write (+ 1 (Lib.f)))))")
+	if code := do("compile", filepath.Join(lib, "Lib.rl")); code != 0 {
+		t.Fatal(errs.String())
+	}
+	apps := filepath.Join(root, "apps")
+	dest := filepath.Join(apps, "Hello.app")
+	if code := do("build", "-o", dest, filepath.Join(src, "Hello.rl")); code != 0 {
+		t.Fatal(errs.String())
+	}
+	// remove the sources' map and the library: the directory runs alone
+	if err := os.RemoveAll(lib); err != nil {
+		t.Fatal(err)
+	}
+	if code := do("run", dest); code != 0 || out.String() != "42" {
+		t.Errorf("run by path: %d %q %s", code, out.String(), errs.String())
+	}
+	// a bare name: in the working directory, then in PATH
+	t.Chdir(apps)
+	if code := do("run", "Hello.app"); code != 0 || out.String() != "42" {
+		t.Errorf("run in cwd: %d %q %s", code, out.String(), errs.String())
+	}
+	t.Chdir(root)
+	t.Setenv("PATH", strings.Join([]string{"", "relative", apps}, string(os.PathListSeparator)))
+	if code := do("run", "Hello.app"); code != 0 || out.String() != "42" {
+		t.Errorf("run on PATH: %d %q %s", code, out.String(), errs.String())
+	}
+	t.Setenv("PATH", "relative")
+	if code := do("run", "Hello.app"); code != 66 || !strings.Contains(errs.String(), "looked in") {
+		t.Errorf("not found: %d %s", code, errs.String())
+	}
+	// a newer rl-version is refused; the same one runs (an older one is covered by TestVersionBefore)
+	mapPath := filepath.Join(dest, "rl.imports")
+	text, _ := os.ReadFile(mapPath)
+	good := string(text)
+	write(mapPath, strings.Replace(good, `(rl-version "`+rl.Version+`")`, `(rl-version "999.0.0")`, 1))
+	if code := do("run", dest); code != 65 || !strings.Contains(errs.String(), "999.0.0") {
+		t.Errorf("newer app: %d %s", code, errs.String())
+	}
+	write(mapPath, good)
+	if code := do("run", dest); code != 0 {
+		t.Errorf("same version: %d %s", code, errs.String())
+	}
+	// a missing entry file
+	if err := os.Remove(filepath.Join(dest, "Hello.wasm")); err != nil {
+		t.Fatal(err)
+	}
+	if code := do("run", dest); code != 66 || !strings.Contains(errs.String(), "Hello.wasm") {
+		t.Errorf("missing entry: %d %s", code, errs.String())
+	}
+}
+
+func TestVersionBefore(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		want bool
+	}{
+		{"0.0.33", "0.0.34", true}, {"0.0.34", "0.0.33", false}, {"0.0.33", "0.0.33", false},
+		{"0.1", "0.0.9", false}, {"1.0", "1.0.1", true}, {"0.0.9", "0.0.10", true}, {"v0.0.1-dev", "0.0.1", false},
+	} {
+		if got, err := versionBefore(c.a, c.b); err != nil || got != c.want {
+			t.Errorf("%s < %s: %v, %v", c.a, c.b, got, err)
+		}
+	}
+	if _, err := versionBefore("x", "1"); err == nil {
+		t.Error("a bad version was accepted")
 	}
 }

@@ -161,12 +161,20 @@ func compileNamed(ctx context.Context, name, base string, source []byte,
 	return module, symbols, wasm, exitOK
 }
 
-// runModule loads a compiled module and its imports, which rl.imports finds,
-// and runs the module's main (DR-0042). It does not compile.
+// runModule runs what name says (DR-0042, DR-0047, DR-0048): an application
+// directory, or a compiled module with the imports rl.imports finds. It does
+// not compile.
 func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 	fail func(int, string, ...any) int) int {
-	base := strings.TrimSuffix(name, filepath.Ext(name))
-	dir := filepath.Dir(base)
+	target, err := resolveRun(name)
+	if err != nil {
+		var miss *notFound
+		if errors.As(err, &miss) {
+			return fail(exitNoInput, "%v", err)
+		}
+		return fail(exitData, "%v", err)
+	}
+	base := target.stem
 	ctx := context.Background()
 	s, err := host.NewSession(ctx, stdin, stdout, stderr)
 	if err != nil {
@@ -174,8 +182,8 @@ func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 	}
 	defer s.Close()
 	var places map[string]string
-	if path := imports.Find(dir); path != "" {
-		if places, err = imports.ReadMap(path); err != nil {
+	if target.mapFile != "" {
+		if places, err = imports.ReadMap(target.mapFile); err != nil {
 			return fail(exitData, "%v", err)
 		}
 	}
