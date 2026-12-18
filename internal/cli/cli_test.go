@@ -140,3 +140,56 @@ func TestCompileWithImports(t *testing.T) {
 		t.Errorf("Lost: %d %s", code, errs.String())
 	}
 }
+
+func TestRunVerb(t *testing.T) {
+	root := t.TempDir()
+	app, lib := filepath.Join(root, "app"), filepath.Join(root, "lib")
+	for _, d := range []string{app, lib} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(root, "rl.imports"), `(imports (Base "lib"))`)
+	write(filepath.Join(lib, "Base.rl"), "(module Base (export twice) (define (twice n) (* 2 n)))")
+	write(filepath.Join(app, "Top.rl"), "(module Top (import Base) (define (main) (write (Base.twice 4))))")
+	write(filepath.Join(app, "Quiet.rl"), "(module Quiet (export f) (define (f) 1))")
+	write(filepath.Join(app, "Boom.rl"), "(module Boom (define (main) (car 5)))")
+	var out, errs bytes.Buffer
+	do := func(verb, file string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", []string{verb, file}, strings.NewReader(""), &out, &errs)
+	}
+	if code := do("run", filepath.Join(app, "Top")); code != 66 || !strings.Contains(errs.String(), "compile it first") {
+		t.Errorf("uncompiled: %d %s", code, errs.String())
+	}
+	for _, f := range []string{"lib/Base", "app/Top", "app/Quiet", "app/Boom"} {
+		if code := do("compile", filepath.Join(root, f+".rl")); code != 0 {
+			t.Fatalf("compile %s: %d %s", f, code, errs.String())
+		}
+	}
+	for _, spelling := range []string{"Top", "Top.rl", "Top.wasm"} {
+		if code := do("run", filepath.Join(app, spelling)); code != 0 || out.String() != "8" {
+			t.Errorf("run %s: %d %q %s", spelling, code, out.String(), errs.String())
+		}
+	}
+	if code := do("run", filepath.Join(app, "Quiet")); code != 65 || !strings.Contains(errs.String(), "no main") {
+		t.Errorf("no main: %d %s", code, errs.String())
+	}
+	if code := do("run", filepath.Join(app, "Boom")); code != 1 {
+		t.Errorf("trap: %d %s", code, errs.String())
+	}
+	// an import the map lacks
+	write(filepath.Join(root, "rl.imports"), `(imports)`)
+	if code := do("run", filepath.Join(app, "Top")); code != 65 || !strings.Contains(errs.String(), "Base, which is not in") {
+		t.Errorf("no map entry: %d %s", code, errs.String())
+	}
+	if code := do("run", ""); code != 2 && code != 66 {
+		t.Errorf("empty: %d", code)
+	}
+}

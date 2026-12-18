@@ -11,13 +11,13 @@ No order is agreed.
 - [ ] `(read)` takes input as it arrives, so that it returns when one item is complete; today the first `(read)` reads all of standard input. To be decided with the TUI's commands
 - [ ] Line numbers on every compile error: the reader records positions and the compiler carries them. Today `rl` gives a line only for unmatched parentheses. Type errors will need this
 - [ ] A garbage collector (DR-0006, DR-0016), with a test of rooting: today a value missing from the explicit stack fails no test
-- [ ] Oberon-07-like modules (DR-0004): the compiler compiles them (DS-0001 steps 2 and 3); the loader is next
+- [ ] Oberon-07-like modules (DR-0004): the compiler compiles them (DS-0001 steps 2 and 3); the loader is built (`host.Session`), `rl run` uses it
 - [x] `rl compile` and `rl build` verbs (DR-0042): `compile` writes `Name.wasm` and `Name.symb`, splitting the compiler's output at the first Wasm magic number (41f7183)
 - [x] `rl.imports`, found by walking up from the source (DR-0043): reader, shadowing check, and `.symb` lookup for the compiler (c586001); the host loading each import's `.wasm` and comparing `_key` waits for the loader
 - [ ] An unused import is a compile error, as in Go ("imported and not used"), so the import list stays clean. Today pass 2 accepts every declared import (`used` in `c:analyze-parts` is the declared list, not the used one) and records it in the symbol form. The error should name the module and the import. Needs a DR: what counts as a use (a name inside a quoted form or `eval`), and the exit code (65)
 - [ ] Run a module's `main` through `_main` from the command line
 - [x] DS-0001 step 4: a Go test that loads two modules, calls across them, unloads and reloads (`TestUnloadAndReload`)
-- [ ] The loader (DS-0001, after step 4): refuse two different modules of one name, load imports first from the symbol files, compare `_key` with the keys in the `.symb` files, unbind a module's exports on unload
+- [x] The loader (DS-0001, after step 4; `host.Session` and `rl run`): refuse two different modules of one name, load imports first from the symbol files, compare `_key` with the keys in the `.symb` files, unbind a module's exports on unload
 - [ ] The tests rebuild the expanded compiler each run (about 100 s); read `build/compiler-expanded.rl` when it is fresh
 - [ ] Run the independent cases of the tests in parallel; `t.Parallel()` is in the case loops but gained little, since the expanded compiler is built serially first
 - [ ] Ship the compiler so the user installs no other programs (now needs `wasmtime` to run and `wabt` to build)
@@ -47,3 +47,4 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] Add publish.bash and publish.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Add release.bash and release.ps1. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Add the macOS and Windows install notes. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
+- [ ] A command that loads importers again after a reload (DR-0044); `rl run` loads once and never reloads

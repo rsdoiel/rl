@@ -15,6 +15,8 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} build FILE.rl
 
+{app_name} run Name
+
 {app_name} -h | -v | -l
 
 # DESCRIPTION
@@ -42,6 +44,13 @@ A relative path is relative to the directory holding rl.imports.
 
 **build** takes a program and writes FILE.wasm beside it without running it.
 
+**run** takes the name of a compiled module, with or without .rl, .wasm or
+.symb, and runs its main without compiling anything. It loads Name.symb and
+Name.wasm, then loads each import first, found through rl.imports as for
+**compile**, and calls main, which takes no arguments. A module without main is
+an error. A changed module must be compiled again first; a file that is out of
+step with its symbol file is refused.
+
 # EXIT STATUS
 
 0
@@ -54,10 +63,11 @@ A relative path is relative to the directory holding rl.imports.
 : the command line is wrong
 
 65
-: the compiler refused the source
+: the compiler refused the source, or a module could not be loaded: an import is
+  missing, its files are out of step, or the module has no main
 
 66
-: FILE.rl is missing or unreadable
+: FILE.rl, or a compiled file for **run**, is missing or unreadable
 
 70
 : the compiled program could not be loaded

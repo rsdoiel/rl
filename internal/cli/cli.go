@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/rsdoiel/rl"
@@ -68,18 +69,21 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		fmt.Fprintln(stdout, "GNU Affero General Public License, version 3. See the LICENSE file.")
 		return exitOK
 	}
-	verb := "run"
+	verb := ""
 	rest := flags.Args()
-	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build") {
+	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build" || rest[0] == "run") {
 		verb, rest = rest[0], rest[1:]
 	}
 	if len(rest) != 1 {
-		if verb == "run" {
-			return fail(exitUsage, "usage: %s [compile|build] FILE.rl", appName)
+		if verb == "" {
+			return fail(exitUsage, "usage: %s [compile|build|run] FILE.rl", appName)
 		}
 		return fail(exitUsage, "usage: %s %s FILE.rl", appName, verb)
 	}
 	name := rest[0]
+	if verb == "run" {
+		return runModule(name, stdin, stdout, stderr, fail)
+	}
 	source, err := os.ReadFile(name)
 	if err != nil {
 		return fail(exitNoInput, "%v", err)
@@ -150,4 +154,82 @@ func compileModule(ctx context.Context, name, base string, source []byte,
 		return fail(exitInternal, "%v", err)
 	}
 	return exitOK
+}
+
+// runModule loads a compiled module and its imports, which rl.imports finds,
+// and runs the module's main (DR-0042). It does not compile.
+func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
+	fail func(int, string, ...any) int) int {
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	dir := filepath.Dir(base)
+	ctx := context.Background()
+	s, err := host.NewSession(ctx, stdin, stdout, stderr)
+	if err != nil {
+		return fail(exitInternal, "%v", err)
+	}
+	defer s.Close()
+	var places map[string]string
+	if path := imports.Find(dir); path != "" {
+		if places, err = imports.ReadMap(path); err != nil {
+			return fail(exitData, "%v", err)
+		}
+	}
+	loading := map[string]bool{}
+	// load gives the loaded module's name; code is the exit code on failure
+	var load func(stem string) (string, int)
+	load = func(stem string) (string, int) {
+		symb, err := os.ReadFile(stem + ".symb")
+		if err != nil {
+			return "", fail(exitNoInput, "%v (compile it first)", err)
+		}
+		wasm, err := os.ReadFile(stem + ".wasm")
+		if err != nil {
+			return "", fail(exitNoInput, "%v (compile it first)", err)
+		}
+		form, err := imports.ParseForm(symb)
+		if err != nil {
+			return "", fail(exitData, "%s.symb: %v", stem, err)
+		}
+		if loading[form.Name] {
+			return "", fail(exitData, "%s imports itself through a cycle", form.Name)
+		}
+		loading[form.Name] = true
+		defer delete(loading, form.Name)
+		for _, im := range form.Imports {
+			if slices.Contains(s.Loaded(), im.Name) {
+				continue
+			}
+			where, ok := places[im.Name]
+			if !ok {
+				return "", fail(exitData, "%s imports %s, which is not in %s", form.Name, im.Name, imports.MapFile)
+			}
+			if _, code := load(filepath.Join(where, im.Name)); code != exitOK {
+				return "", code
+			}
+		}
+		if _, err := s.Load(symb, wasm); err != nil {
+			var trap *host.TrapError
+			if errors.As(err, &trap) && trap.Reported {
+				return "", exitTrapped
+			}
+			return "", fail(exitData, "%s: %v", stem, err)
+		}
+		return form.Name, exitOK
+	}
+	module, code := load(base)
+	if code != exitOK {
+		return code
+	}
+	err = s.RunMain(module)
+	var trap *host.TrapError
+	switch {
+	case err == nil:
+		return exitOK
+	case errors.As(err, &trap):
+		if !trap.Reported {
+			return fail(exitTrapped, "%s: %v", name, trap)
+		}
+		return exitTrapped
+	}
+	return fail(exitData, "%s: %v", name, err)
 }
