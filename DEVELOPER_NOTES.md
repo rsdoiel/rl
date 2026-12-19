@@ -88,3 +88,14 @@ running tests in parallel helps little.
 `go test -race ./...` does not run on a Raspberry Pi 5 with Raspberry Pi OS
 (ThreadSanitizer reports "unsupported VMA range"). Run it on another machine.
 It checks the Go code only, not the WebAssembly.
+
+## Strings (DR-0049)
+
+A string is heap type 4: a header `(length << 8) | 4` and the bytes, always well-formed UTF-8, immutable;
+`length` is the byte count. Unit 042 holds `utf8_valid`, `make_string` and the rest; the reader (`read_string`)
+decodes `"..."` with the escapes in the contract and ends a symbol at a quote; the printer writes `"..."` so the
+reader reads it back; primitives 37 to 43 are `string?`, `string-length`, `string-byte-ref`, `string-append`,
+`string->bytevector`, `bytevector->string` and `write-string`. In compiled code a string constant's bytes sit with
+the symbol names (the 16 KiB names area) and `_init` calls `make_string` on them; each is also kept on the explicit
+stack like a quoted list. The import list gains the eight functions in `c:imports` and in `compiled_wat_test.go`,
+and the test's `readSexps` reads strings. After changing the seed or the compiler run `make`, then `go test .`.
