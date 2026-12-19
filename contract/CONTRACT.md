@@ -669,7 +669,7 @@ The compiler writes to standard output the symbol form and then the Wasm module
 `00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
 of its own module, found through `rl.imports` (DR-0043).
 
-### Records, methods and interfaces (DR-0051; the runtime is built, the compiler forms are not)
+### Records, methods and interfaces (DR-0051; built through pass 3)
 
 These are fixed by the compiler when it learns the forms; unit 046 gives the runtime.
 
@@ -689,13 +689,18 @@ These are fixed by the compiler when it learns the forms; unit 046 gives the run
   the symbol `G.m`, the descriptor of `Type` and the procedure. It is top level only, like `define`, and it
   defines no name: it cannot be exported. Compile errors: `method-receiver` (`Type` is not a record of this
   module), `unknown-method` (`G.m` is not a generic of an import or of this module), `method-arity` (the
-  parameter count differs from the interface's argument count, the receiver counted; a rest parameter is
-  refused), `duplicate-method` (two methods of one generic for one type).
+  parameter count differs from the interface's argument count, the receiver counted), `duplicate-method`
+  (two methods of one generic for one type), and `bad-form` for a rest parameter or no receiver. Pass 1
+  writes the install expression as `(%method-define (quote G.m) Type%type (lambda ...))` first in the
+  module's `init`; pass 2 qualifies a bare `G` as `Module.G`. `interface` defines each method as a
+  procedure of exactly `argc` arguments, `a1` to `an`, and `Name?`; the checks are `unknown-method`
+  and `method-arity` in pass 2, and `method-receiver` in pass 1.
 - **Unloading** a module calls `method_remove_type` with the name of each of its types. A reload runs
   `_init` again, and `method_define` replaces the entries whose type is the same.
 - **The symbol form** gains `(types (Name (key k) (fields f ...)) ...)` and
   `(interfaces (Name (method argc) ...) ...)` after `exports`, in module order; the exact written
-  form, which the interface key hashes (DR-0041), is fixed when the compiler writes it. The methods a
+  form, which the interface key hashes (DR-0041), is as written by `c:symbol-form`: each clause only when
+  it has entries, `types` before `interfaces`, a record's `(key k)` the hash of its field names. The methods a
   module defines for its own types are not in the form and do not change the key.
 
 ### What a module may import
