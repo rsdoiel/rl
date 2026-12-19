@@ -99,3 +99,20 @@ reader reads it back; primitives 37 to 43 are `string?`, `string-length`, `strin
 the symbol names (the 16 KiB names area) and `_init` calls `make_string` on them; each is also kept on the explicit
 stack like a quoted list. The import list gains the eight functions in `c:imports` and in `compiled_wat_test.go`,
 and the test's `readSexps` reads strings. After changing the seed or the compiler run `make`, then `go test .`.
+
+## Records, methods and interfaces (DR-0051)
+
+A record is heap type 5: header `(n << 8) | 5`, the type descriptor at `address + 8` (a pair of the interned
+qualified name and a fixnum layout key), fields from `address + 16`. Unit 046 holds the descriptor, the checked
+`record_ref` and `record_set`, and the method table `$methods`, a list of `(generic . ((type . procedure) ...))`.
+`(record Name field ...)` is expanded by pass 1 into `Name%type`, `make-Name`, `Name?`, `Name-f` and `set-Name-f!`
+over the intrinsics `%type`, `%make-record`, `%record-ref`, `%record-set!` and `%record-is`; pass 2 turns `(%type
+(quote Name))` into a call of `make_type` with `Module.Name` and the layout key (a hash of the field names), and the
+symbol form gains a `(types ...)` clause that the interface key hashes. `(interface Name (m argc) ...)` defines each
+`m` as a procedure of exactly `argc` arguments that calls `((%method-find (quote m) a1) a1 ...)`, and `Name?`.
+`(method Type (G p arg ...) body ...)` is an install expression, `%method-define` of the qualified generic, run first
+in the module's `init`. Names that start with `%` are reserved, and pass 1 builds names with `bytevector->symbol`
+(primitive 44, `c:sym`). The loader (`host.Session`) removes a module's methods on unload with `method_remove_type`.
+Names are staged in the output buffer, not the input buffer, when the loader interns them: Reload has a new module
+instantiated, not started, whose names fill the input buffer.
+
