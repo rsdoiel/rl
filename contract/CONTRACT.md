@@ -415,6 +415,7 @@ Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
 | `bytevector_length` `bytevector_ref` `bytevector_set` | `(bv)` `(bv i)` `(bv i byte)` | as the primitives |
 | `bit_and` `bit_or` `bit_xor` `arithmetic_shift` | `(a b) -> v` | the fixnum result |
 | `symbol_bytes` | `(sym) -> bv` | a new bytevector of the name; trap unless symbol |
+| `bytevector_to_symbol` | `(bv) -> sym` | the interned symbol whose name is the bytes (DR-0051); trap with error 11 unless a bytevector, error 12 if it is empty. Any bytes are a name, as `intern` takes them |
 | `list_append` | `(args) -> v` | `args` is the list of lists |
 | `apply_spread` | `(args) -> l` | `(a b (c d))` to `(a b c d)`; trap unless non-empty and ending in a proper list |
 
@@ -462,6 +463,12 @@ name table at 0x7F00 holds them too, the whole table staying under its 512 bytes
 | 41 | `string->bytevector` | 1 | a new bytevector with the bytes |
 | 42 | `bytevector->string` | 1 | a new string; error 13 unless UTF-8 |
 | 43 | `write-string` | 1 | the bytes to standard output, no quotes (`write_bytes` of the bytes); error 11 unless a string |
+
+One more (DR-0051; ids 44, after `write-string`, the name table about 440 of its 512 bytes):
+
+| id | name | args | meaning |
+|---|---|---|---|
+| 44 | `bytevector->symbol` | 1 | the interned symbol with those bytes (`bytevector_to_symbol`), the mirror of `symbol->bytevector`; error 11 unless a bytevector, error 12 if it is empty |
 
 A string evaluates to itself. `write-bytevector` still takes only a bytevector. `eq?` on
 strings is identity.
@@ -707,7 +714,7 @@ are in the tables above.
 | numbers | `fix` `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` `num_eq` `num_lt` `num_gt` `bit_and` `bit_or` `bit_xor` `arithmetic_shift` |
 | predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
-| bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
+| bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` `bytevector_to_symbol` |
 | strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
 | input and output | `read_datum` `write_bytes` `write_string` `write_value` `write_error` |
 | loading a module (DS-0001) | `global_bind` `slots_reserve` |

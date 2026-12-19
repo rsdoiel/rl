@@ -11,17 +11,17 @@
   (define (count name) (twice (Files.read name)))
   (begin (set! table 0)))
 --
-(module Text (Files) (count) ((define table #f) (define count (lambda (name) (+ (Files.read name) (Files.read name))))) ((set! table 0)))
+(module Text (Files) (count) ((define table #f) (define count (lambda (name) (+ (Files.read name) (Files.read name))))) ((set! table 0)) ())
 
 == every part may be left out
 (module Empty)
 --
-(module Empty () () () ())
+(module Empty () () () () ())
 
 == several imports and exports
 (module M (import A B) (export x y) (define x 1) (define y 2))
 --
-(module M (A B) (x y) ((define x 1) (define y 2)) ())
+(module M (A B) (x y) ((define x 1) (define y 2)) () ())
 
 == a macro may expand to several definitions, begins nested
 (module M
@@ -30,17 +30,17 @@
           (list (quote begin) (list (quote define) b 2))))
   (def2 p q))
 --
-(module M () () ((define p 1) (define q 2)) ())
+(module M () () ((define p 1) (define q 2)) () ())
 
 == a macro may expand to a definition that comes last
 (module M (define-macro (def a) (list (quote define) a 1)) (def p))
 --
-(module M () () ((define p 1)) ())
+(module M () () ((define p 1)) () ())
 
 == macros are expanded in the begin body
 (module M (define-macro (one) 1) (define x 0) (begin (set! x (one))))
 --
-(module M () () ((define x 0)) ((set! x 1)))
+(module M () () ((define x 0)) ((set! x 1)) ())
 
 == an expression is not allowed
 (module M (f))
@@ -116,3 +116,63 @@ mrl error 1: export-undefined
 (module M) (write 1)
 --
 (write 1)rl error 1: after-module
+
+== a record becomes definitions and is listed (DR-0051)
+(module Geo (export make-Point Point? Point-x set-Point-x!) (record Point x y))
+--
+(module Geo () (make-Point Point? Point-x set-Point-x!) ((define Point%type (%type (quote Point))) (define make-Point (lambda (x y) (let ((Point%r (%make-record Point%type 2))) (begin (%record-set! Point%r Point%type 0 x) (%record-set! Point%r Point%type 1 y) Point%r)))) (define Point? (lambda (v) (%record-is v Point%type))) (define Point-x (lambda (r) (%record-ref r Point%type 0))) (define set-Point-x! (lambda (r v) (%record-set! r Point%type 0 v))) (define Point-y (lambda (r) (%record-ref r Point%type 1))) (define set-Point-y! (lambda (r v) (%record-set! r Point%type 1 v)))) () ((Point (x y))))
+
+== a record with no fields
+(module M (record Unit))
+--
+(module M () () ((define Unit%type (%type (quote Unit))) (define make-Unit (lambda () (let ((Unit%r (%make-record Unit%type 0))) (begin Unit%r)))) (define Unit? (lambda (v) (%record-is v Unit%type)))) () ((Unit ())))
+
+== records and definitions mix, and the records come in source order
+(module M (define a 1) (record P x) (define b 2) (record Q))
+--
+(module M () () ((define a 1) (define P%type (%type (quote P))) (define make-P (lambda (x) (let ((P%r (%make-record P%type 1))) (begin (%record-set! P%r P%type 0 x) P%r)))) (define P? (lambda (v) (%record-is v P%type))) (define P-x (lambda (r) (%record-ref r P%type 0))) (define set-P-x! (lambda (r v) (%record-set! r P%type 0 v))) (define b 2) (define Q%type (%type (quote Q))) (define make-Q (lambda () (let ((Q%r (%make-record Q%type 0))) (begin Q%r)))) (define Q? (lambda (v) (%record-is v Q%type)))) () ((P (x)) (Q ())))
+
+== a macro may expand to a record
+(module M (define-macro (rec n) (list (quote record) n (quote a))) (rec R))
+--
+(module M () () ((define R%type (%type (quote R))) (define make-R (lambda (a) (let ((R%r (%make-record R%type 1))) (begin (%record-set! R%r R%type 0 a) R%r)))) (define R? (lambda (v) (%record-is v R%type))) (define R-a (lambda (r) (%record-ref r R%type 0))) (define set-R-a! (lambda (r v) (%record-set! r R%type 0 v)))) () ((R (a))))
+
+== a record without a name
+(module M (record))
+--
+(record)rl error 1: bad-form
+
+== a record name or field that is not a symbol
+(module M (record 1))
+--
+(record 1)rl error 1: bad-form
+
+== a field named twice
+(module M (record P x y x))
+--
+(P x y x)rl error 1: named-twice
+
+== a dot or a % in a record or field name
+(module M (record A.B x))
+--
+(record A.B x)rl error 1: bad-record-name
+
+== a % in a field name
+(module M (record P a%b))
+--
+(record P a%b)rl error 1: bad-record-name
+
+== a name that starts with % is reserved
+(module M (define %x 1))
+--
+(define %x 1)rl error 1: reserved-name
+
+== the record's procedures are defined twice
+(module M (define make-P 1) (record P))
+--
+make-Prl error 1: defined-twice
+
+== a record below the top level
+(module M (define x 0) (begin (record P)))
+--
+(record P)rl error 1: record-below-top-level

@@ -43,6 +43,10 @@
 (write (list (bytevector-length b) (bytevector-u8-ref b 1) (bytevector? b) b (make-bytevector 2 7)))
 (write (symbol->bytevector (quote ab)))
 
+== bytevector->symbol interns the bytes (DR-0051)
+(define s (bytevector->symbol (symbol->bytevector (quote ab))))
+(write (list s (eq? s (quote ab)) (eq? (bytevector->symbol (symbol->bytevector (quote cd))) (quote ab))))
+
 == standard output
 (write-bytevector (symbol->bytevector (quote hello))) (write (quote done))
 

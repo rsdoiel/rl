@@ -30,7 +30,7 @@
           (write-bytevector 1 1) (write 1 1) (write-error 1 1)
           (string? 1 1) (string-length 1 1) (string-byte-ref 2 2)
           (string-append 0 -1) (string->bytevector 1 1)
-          (bytevector->string 1 1) (write-string 1 1))))
+          (bytevector->string 1 1) (write-string 1 1) (bytevector->symbol 1 1))))
 
 ; Globals, constants
 

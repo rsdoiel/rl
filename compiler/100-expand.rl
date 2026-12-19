@@ -7,6 +7,7 @@
 (define c:macros (quote ()))    ; (name . expander)
 (define c:seen (quote ()))      ; globals used, defined or set! so far
 (define c:assigned (quote ()))  ; globals the source defines or sets (DR-0015)
+(define c:records (quote ()))   ; (name (field ...)) of the module's records, newest first
 
 (define c:primitive-names
   (quote (+ - * quotient remainder = < > cons eq? car cdr null? pair? number?
@@ -14,7 +15,7 @@
           bytevector-u8-set! bitwise-and bitwise-or bitwise-xor arithmetic-shift
           list length append apply bytevector? symbol->bytevector read
           eof-object? write-bytevector write eval
-          write-error)))
+          write-error bytevector->symbol)))
 
 (define (c:note name)
   (if (c:memq name c:seen)
@@ -38,8 +39,16 @@
           ((c:and (> max 0) (> (length form) max)) (c:fail form (quote bad-form)))
           (else #t)))
 
+; a name starting with % is reserved for what the compiler writes (DR-0051)
 (define (c:check-name name form)
-  (if (symbol? name) name (c:fail form (quote bad-form))))
+  (c:cond ((not (symbol? name)) (c:fail form (quote bad-form)))
+          ((c:reserved? name) (c:fail form (quote reserved-name)))
+          (else name)))
+
+(define (c:reserved? name)
+  (let ((bytes (symbol->bytevector name)))
+    (c:and (> (bytevector-length bytes) 0)
+           (= (bytevector-u8-ref bytes 0) 37))))
 
 ; the names a parameter list binds, added to scope
 (define (c:param-scope params scope form)
@@ -83,6 +92,7 @@
     ((eq? head (quote set!)) (c:expand-set form scope))
     ((c:or (eq? head (quote define)) (eq? head (quote define-macro)))
      (c:fail form (quote define-below-top-level)))
+    ((eq? head (quote record)) (c:fail form (quote record-below-top-level)))
     (else (c:expand-use form (c:macro head scope) scope))))
 
 ; a macro use or a call
@@ -130,6 +140,7 @@
     ((not (pair? form)) (list (c:expand form (quote ()))))
     ((eq? (car form) (quote define-macro)) (c:top-macro form))
     ((eq? (car form) (quote define)) (c:top-define form))
+    ((eq? (car form) (quote record)) (c:fail form (quote record-outside-module)))
     ((eq? (car form) (quote begin))
      (c:check form 1 0)
      (c:expand-program (cdr form)))
@@ -194,6 +205,7 @@
   (c:module (car forms)))
 
 (define (c:module form)
+  (set! c:records (quote ()))
   (c:check form 2 0)
   (let ((name (c:check-name (car (cdr form)) form)))
     (c:module-imports name (cdr (cdr form)))))
@@ -251,7 +263,8 @@
 
 (define (c:module-result name imports exports done names init)
   (c:check-exports exports names)
-  (list (quote module) name imports exports (c:reverse done) init))
+  (list (quote module) name imports exports (c:reverse done) init
+        (c:reverse c:records)))
 
 (define (c:check-exports exports names)
   (c:cond ((null? exports) #t)
@@ -264,6 +277,7 @@
     ((not (pair? form)) (c:fail form (quote not-a-definition)))
     ((eq? (car form) (quote define)) (c:top-define form))
     ((eq? (car form) (quote define-macro)) (c:top-macro form) (quote ()))
+    ((eq? (car form) (quote record)) (c:record form))
     (else (c:defining-use form (c:macro (car form) (quote ()))))))
 
 (define (c:defining-use form macro)
@@ -279,3 +293,96 @@
      (c:check form 1 0)
      (c:append-map c:spliced (cdr form)))
     (else (c:definitions form))))
+;
+; Records (DR-0051). (record Name field ...) stands for ordinary definitions that
+; call the intrinsics %type, %make-record, %record-ref, %record-set! and
+; %record-is, which pass 2 and pass 3 know. Name has the type's descriptor in
+; Name%type; the other names are make-Name, Name?, Name-f and set-Name-f!. Pass 1
+; does not hash the layout: %type gives the name, and pass 2 adds the module's
+; name and the key. The record is also listed, as (Name (field ...)), in the
+; seventh part of the module.
+
+(define (c:record form)
+  (c:check form 2 0)
+  (let ((name (c:check-record-part (car (cdr form)) form))
+        (fields (cdr (cdr form))))
+    (c:check-names fields (quote ()) form)
+    (c:map (lambda (f) (c:check-record-part f form)) fields)
+    (set! c:records (cons (list name fields) c:records))
+    (c:append-map c:top-define (c:record-defs name fields))))
+
+; a record or field name has no dot (that would read as a module's name) and no %
+(define (c:check-record-part name form)
+  (c:check-name name form)
+  (if (c:or (c:has-byte? (symbol->bytevector name) 0 46)
+            (c:has-byte? (symbol->bytevector name) 0 37))
+      (c:fail form (quote bad-record-name))
+      name))
+
+(define (c:has-byte? bytes i byte)
+  (c:cond ((= i (bytevector-length bytes)) #f)
+          ((= (bytevector-u8-ref bytes i) byte) #t)
+          (else (c:has-byte? bytes (+ i 1) byte))))
+
+; the symbol whose name is the parts joined, each a symbol or a string
+(define (c:sym . parts)
+  (bytevector->symbol (c:join (c:map c:part-bytes parts))))
+
+(define (c:part-bytes part)
+  (if (symbol? part) (symbol->bytevector part) (string->bytevector part)))
+
+(define (c:join parts)
+  (c:join-copy parts (make-bytevector (c:join-length parts 0)) 0))
+
+(define (c:join-length parts n)
+  (if (null? parts)
+      n
+      (c:join-length (cdr parts) (+ n (bytevector-length (car parts))))))
+
+(define (c:join-copy parts out at)
+  (if (null? parts)
+      out
+      (begin
+        (c:copy-bytes (car parts) out at 0)
+        (c:join-copy (cdr parts) out (+ at (bytevector-length (car parts)))))))
+
+(define (c:copy-bytes from out at i)
+  (if (< i (bytevector-length from))
+      (begin
+        (bytevector-u8-set! out (+ at i) (bytevector-u8-ref from i))
+        (c:copy-bytes from out at (+ i 1)))
+      #f))
+
+; the definitions, as source for c:top-define
+(define (c:record-defs name fields)
+  (let ((type (c:sym name "%type")))
+    (cons (list (quote define) type (list (quote %type) (list (quote quote) name)))
+          (cons (c:make-def name fields type)
+                (cons (list (quote define) (list (c:sym name "?") (quote v))
+                            (list (quote %record-is) (quote v) type))
+                      (c:accessor-defs name fields type 0))))))
+
+(define (c:make-def name fields type)
+  (let ((temp (c:sym name "%r")))
+    (list (quote define) (cons (c:sym "make-" name) fields)
+          (list (quote let)
+                (list (list temp (list (quote %make-record) type (length fields))))
+                (cons (quote begin)
+                      (append (c:field-sets temp type fields 0) (list temp)))))))
+
+(define (c:field-sets temp type fields i)
+  (if (null? fields)
+      (quote ())
+      (cons (list (quote %record-set!) temp type i (car fields))
+            (c:field-sets temp type (cdr fields) (+ i 1)))))
+
+; Name-f and set-Name-f! for each field, in order
+(define (c:accessor-defs name fields type i)
+  (if (null? fields)
+      (quote ())
+      (cons (list (quote define) (list (c:sym name "-" (car fields)) (quote r))
+                  (list (quote %record-ref) (quote r) type i))
+            (cons (list (quote define)
+                        (list (c:sym "set-" name "-" (car fields) "!") (quote r) (quote v))
+                        (list (quote %record-set!) (quote r) type i (quote v)))
+                  (c:accessor-defs name (cdr fields) type (+ i 1))))))

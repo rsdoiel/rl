@@ -273,6 +273,7 @@
           (string->bytevector . string_to_bytevector)
           (bytevector->string . bytevector_to_string)
           (write-string . write_string)
+          (bytevector->symbol . bytevector_to_symbol)
           (eval . eval))))
 
 ; those that give 0 or 1, made into #f or #t

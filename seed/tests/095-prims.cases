@@ -398,3 +398,34 @@ put 0x100 "write-string"
 call intern 0x100 12 => $ws
 call env_lookup $ws nil => $b3
 call cdr $b3 => 0x2B42
+
+== bytevector->symbol is 44 and interns the bytes (DR-0051)
+put 0x100 "Point"
+call intern 0x100 5 => $p
+call symbol_bytes $p => $bv
+call cons $bv nil => $a
+call call_prim 44 $a => $s
+call eq $s $p => 1
+put 0x100 "a b"
+call make_bytevector fix(3) fix(0) => $x
+call cons $x nil => $xa
+call call_prim 44 $xa => $odd
+call is_symbol $odd => 1
+call call_prim 44 $p => trap
+call call_prim 44 nil => trap
+call cons fix(1) nil => $notbv
+call call_prim 44 $notbv => trap
+call err_code => 11
+call make_bytevector fix(0) fix(0) => $empty
+call cons $empty nil => $ea
+call call_prim 44 $ea => trap
+call err_code => 12
+call cons $bv $a => $two
+call call_prim 44 $two => trap
+
+== bind_primitives defines bytevector->symbol with id 44
+call bind_primitives =>
+put 0x100 "bytevector->symbol"
+call intern 0x100 18 => $n
+call env_lookup $n nil => $b
+call cdr $b => 0x2C42

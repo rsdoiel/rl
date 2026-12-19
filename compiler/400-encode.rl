@@ -72,7 +72,8 @@
           (is_string (i64) (i32)) (make_string (i32 i32) (i64))
           (string_length (i64) (i64)) (string_ref (i64 i64) (i64))
           (string_append (i64) (i64)) (string_to_bytevector (i64) (i64))
-          (bytevector_to_string (i64) (i64)) (write_string (i64) (i64)))))
+          (bytevector_to_string (i64) (i64)) (write_string (i64) (i64))
+          (bytevector_to_symbol (i64) (i64)))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))

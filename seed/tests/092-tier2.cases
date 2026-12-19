@@ -156,3 +156,15 @@ call car $r => fix(3)
 call cons fix(1) nil => $args
 call apply_spread $args => trap
 call apply_spread nil => trap
+
+== bytevector_to_symbol interns the bytes (DR-0051)
+put 0x100 "ab"
+call intern 0x100 2 => $s
+call symbol_bytes $s => $bv
+call bytevector_to_symbol $bv => $t
+call eq $t $s => 1
+call bytevector_to_symbol fix(1) => trap
+call err_code => 11
+call make_bytevector fix(0) fix(0) => $e
+call bytevector_to_symbol $e => trap
+call err_code => 12

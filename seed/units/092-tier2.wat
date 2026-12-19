@@ -72,6 +72,15 @@
           (i32.add (i32.wrap_i64 (local.get $bv)) (i32.const 4))))
   (local.get $bv))
 
+;; bytevector_to_symbol(b) -> the symbol whose name is the bytes of b (interned).
+;; Error 11 unless a bytevector, 12 if it is empty (DR-0051)
+(func $bytevector_to_symbol (export "bytevector_to_symbol") (param $b i64) (result i64)
+  (drop (call $check_bytevector (local.get $b)))
+  (if (i32.eqz (call $obj_len (local.get $b)))
+    (then (call $fail (i32.const 12) (i64.const 34))))
+  (call $intern (i32.add (i32.wrap_i64 (local.get $b)) (i32.const 4))
+                (call $obj_len (local.get $b))))
+
 ;; bytevector_length(b) -> the number of bytes, as a fixnum
 (func $bytevector_length (export "bytevector_length") (param $b i64) (result i64)
   (call $fix (call $obj_len (call $check_bytevector (local.get $b)))))
