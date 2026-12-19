@@ -203,3 +203,38 @@ one (two 3) 4
 
 == both streams
 (write 1) (write-error 2) (define w write-error) (w (quote (a b))) (apply write (list 3))
+
+== strings (DR-0049)
+(write "hello")
+(write (list "a" "b c" (quote x) 7))
+(write (string-length "h\u{e9}"))
+(write (string-byte-ref "abc" 1))
+(write (string? "x")) (write (string? 1)) (write (string? (quote x)))
+(write (string-append "foo" "-" "bar"))
+(write (string-append))
+(write (string->bytevector "ab"))
+(write (bytevector->string (string->bytevector "ok")))
+(write-string "plain\n")
+(write "q\"b\\n\n\t")
+(write (quote ("in" ("a list" "of") strings)))
+
+== a string constant is the same object each time it is evaluated
+(define (s) "x")
+(write (eq? (s) (s)))
+
+== strings in procedures and closures
+(define (greet name) (string-append "hello, " name))
+(define (twice f x) (f (f x)))
+(write (greet "world"))
+(write (twice (lambda (s) (string-append s "!")) "hey"))
+(define (len s) (string-length s))
+(write (len "\u{20ac}\u{1F600}"))
+
+== a string where a string is wanted
+(write (string-length 5))
+
+== string-byte-ref out of range traps
+(write (string-byte-ref "abc" 3))
+
+== a bad UTF-8 conversion traps
+(write (bytevector->string (make-bytevector 1 255)))

@@ -46,11 +46,14 @@
 
 ; Symbol names
 
-; A name is a symbol, or (module export), whose bytes are "module.export".
+; A name is a symbol, or (module export), whose bytes are "module.export", or
+; a string, whose bytes are its own (DR-0049); strings sit with the names, and
+; the module makes each with make_string.
 (define (c:name-length s)
-  (if (pair? s)
-      (+ (c:name-length (car s)) (+ 1 (c:name-length (car (cdr s)))))
-      (bytevector-length (symbol->bytevector s))))
+  (c:cond ((pair? s)
+           (+ (c:name-length (car s)) (+ 1 (c:name-length (car (cdr s))))))
+          ((string? s) (string-length s))
+          (else (bytevector-length (symbol->bytevector s)))))
 
 (define (c:add-name s)
   (if (c:memq s c:names)
@@ -59,6 +62,7 @@
 
 (define (c:add-names datum)
   (c:cond ((symbol? datum) (c:add-name datum))
+          ((string? datum) (c:add-name datum))
           ((pair? datum)
            (c:add-names (car datum))
            (c:add-names (cdr datum)))
@@ -83,9 +87,15 @@
 
 ; Values
 
+(define (c:make-string s)
+  (append (c:const (c:name-offset s c:names 256))
+          (c:const (c:name-length s))
+          (c:call (quote make_string))))
+
 (define (c:atom v)
   (c:cond ((number? v) (c:op1 (quote i64.fix) v))
           ((symbol? v) (c:intern v))
+          ((string? v) (c:make-string v))
           ((null? v) (c:value 2))
           ((eq? v #t) (c:value 18))
           (else (c:value 10))))
@@ -259,13 +269,17 @@
           (symbol->bytevector . symbol_bytes) (read . read_datum)
           (write-bytevector . write_bytes) (write . write_value)
           (write-error . write_error)
+          (string-length . string_length) (string-byte-ref . string_ref)
+          (string->bytevector . string_to_bytevector)
+          (bytevector->string . bytevector_to_string)
+          (write-string . write_string)
           (eval . eval))))
 
 ; those that give 0 or 1, made into #f or #t
 (define c:predicate-names
   (quote ((eq? . eq) (null? . is_nil) (pair? . is_pair) (number? . is_fix)
           (symbol? . is_symbol) (bytevector? . is_bytevector)
-          (eof-object? . is_eof))))
+          (string? . is_string) (eof-object? . is_eof))))
 
 (define (c:conses n)
   (c:append-map (lambda (i) (c:call (quote cons))) (c:range 0 n)))
@@ -275,6 +289,8 @@
     ((eq? name (quote list)) (append gets (c:value 2) (c:conses argc)))
     ((eq? name (quote append))
      (append gets (c:value 2) (c:conses argc) (c:call (quote list_append))))
+    ((eq? name (quote string-append))
+     (append gets (c:value 2) (c:conses argc) (c:call (quote string_append))))
     ((eq? name (quote length))
      (append gets (c:call (quote list_length)) (c:call (quote fix))))
     ((eq? name (quote not))
@@ -459,7 +475,7 @@
         (let ((value (c:gen-datum datum)))
           (append value
                   (c:op1 (quote global.set) n)
-                  (if (pair? datum)
+                  (if (c:or (pair? datum) (string? datum))
                       (append (c:op1 (quote global.get) n) c:push)
                       (quote ()))))))
     (c:numbered constants)))

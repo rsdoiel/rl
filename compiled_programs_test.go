@@ -16,14 +16,14 @@ import (
 )
 
 // generateDriver writes pass 3's result in parts, since write holds at most
-// 15872 bytes, and then the number of quoted lists.
+// 15872 bytes, and then the number of quoted lists and strings.
 const generateDriver = `
 (define (c:write-each l) (if (null? l) #t (begin (write (car l)) (c:write-each (cdr l)))))
 (define (c:write-func kind f)
   (write (list kind (car f))) (c:write-each (cdr f)) (write (quote (end))))
 (define (c:write-funcs l)
   (if (null? l) #t (begin (c:write-func (quote func) (car l)) (c:write-funcs (cdr l)))))
-(define (c:pairs l) (if (null? l) 0 (+ (if (pair? (car l)) 1 0) (c:pairs (cdr l)))))
+(define (c:pairs l) (if (null? l) 0 (+ (if (pair? (car l)) 1 (if (string? (car l)) 1 0)) (c:pairs (cdr l)))))
 (define (c:write-module m)
   (write (list (quote globals) (car (cdr m))))
   (write (cons (quote names) (car (cdr (cdr m)))))

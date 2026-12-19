@@ -27,7 +27,10 @@
           (bitwise-or 2 2) (bitwise-xor 2 2) (arithmetic-shift 2 2)
           (list 0 -1) (length 1 1) (append 0 -1) (bytevector? 1 1)
           (symbol->bytevector 1 1) (read 0 0) (eof-object? 1 1)
-          (write-bytevector 1 1) (write 1 1) (write-error 1 1))))
+          (write-bytevector 1 1) (write 1 1) (write-error 1 1)
+          (string? 1 1) (string-length 1 1) (string-byte-ref 2 2)
+          (string-append 0 -1) (string->bytevector 1 1)
+          (bytevector->string 1 1) (write-string 1 1))))
 
 ; Globals, constants
 
@@ -59,6 +62,7 @@
 (define (c:data? v)
   (c:cond ((number? v) #t)
           ((symbol? v) #t)
+          ((string? v) #t)
           ((pair? v) (c:and (c:data? (car v)) (c:data? (cdr v))))
           (else (c:boolean-or-nil? v))))
 

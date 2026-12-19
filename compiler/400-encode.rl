@@ -68,7 +68,11 @@
           (bytevector_set (i64 i64 i64) (i64)) (symbol_bytes (i64) (i64))
           (read_datum () (i64)) (write_bytes (i64) (i64))
           (write_value (i64) (i64)) (write_error (i64) (i64))
-          (global_bind (i64) ()) (slots_reserve (i32) (i32)))))
+          (global_bind (i64) ()) (slots_reserve (i32) (i32))
+          (is_string (i64) (i32)) (make_string (i32 i32) (i64))
+          (string_length (i64) (i64)) (string_ref (i64 i64) (i64))
+          (string_append (i64) (i64)) (string_to_bytevector (i64) (i64))
+          (bytevector_to_string (i64) (i64)) (write_string (i64) (i64)))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))
@@ -207,7 +211,10 @@
   (if (pair? name)
       (append (c:name-bytes-of (car name))
               (cons 46 (c:name-bytes-of (car (cdr name)))))
-      (c:bytes-of (symbol->bytevector name) 0)))
+      (c:bytes-of (if (string? name)
+                      (string->bytevector name)
+                      (symbol->bytevector name))
+                  0)))
 
 (define (c:name-bytes names) (c:append-map c:name-bytes-of names))
 

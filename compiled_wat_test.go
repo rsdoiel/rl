@@ -16,24 +16,65 @@ type sexp struct {
 	list []sexp
 }
 
-// readSexps reads every list in what rl's write printed.
+// readSexps reads every list in what rl's write printed. A string is read into
+// an atom holding its bytes, with the escapes write prints undone (DR-0049).
 func readSexps(t *testing.T, text string) []sexp {
 	t.Helper()
-	tokens := strings.Fields(strings.NewReplacer("(", " ( ", ")", " ) ").Replace(text))
 	stack := [][]sexp{nil}
-	for _, tok := range tokens {
+	for i := 0; i < len(text); {
 		top := len(stack) - 1
-		switch tok {
-		case "(":
+		switch c := text[i]; {
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r':
+			i++
+		case c == '(':
 			stack = append(stack, nil)
-		case ")":
+			i++
+		case c == ')':
 			if top == 0 {
 				t.Fatalf("unbalanced: %s", text)
 			}
 			stack[top-1] = append(stack[top-1], sexp{list: stack[top]})
 			stack = stack[:top]
+			i++
+		case c == '"':
+			var b []byte
+			i++
+			for ; i < len(text) && text[i] != '"'; i++ {
+				if text[i] != '\\' {
+					b = append(b, text[i])
+					continue
+				}
+				i++
+				switch e := text[i]; e {
+				case 'n':
+					b = append(b, '\n')
+				case 't':
+					b = append(b, '\t')
+				case 'r':
+					b = append(b, '\r')
+				case 'x':
+					v, err := strconv.ParseUint(text[i+1:i+3], 16, 8)
+					if err != nil {
+						t.Fatalf("bad escape in %s", text)
+					}
+					b = append(b, byte(v))
+					i += 2
+				default:
+					b = append(b, e)
+				}
+			}
+			if i >= len(text) {
+				t.Fatalf("unclosed string: %s", text)
+			}
+			i++
+			stack[top] = append(stack[top], sexp{atom: string(b)})
 		default:
-			stack[top] = append(stack[top], sexp{atom: tok})
+			j := i
+			for j < len(text) && !strings.ContainsRune(" \t\n\r()\"", rune(text[j])) {
+				j++
+			}
+			stack[top] = append(stack[top], sexp{atom: text[i:j]})
+			i = j
 		}
 	}
 	if len(stack) != 1 {
@@ -53,7 +94,9 @@ num_lt vv v, num_gt vv v, bit_and vv v, bit_or vv v, bit_xor vv v, arithmetic_sh
 is_nil v w, is_pair v w, is_fix v w, is_symbol v w, is_bytevector v w, is_eof v w,
 make_bool w v, list_length v w, list_append v v, make_bytevector vv v, bytevector_length v v,
 bytevector_ref vv v, bytevector_set vvv v, symbol_bytes v v, read_datum - v, write_bytes v v,
-write_value v v, write_error v v, global_bind v -, slots_reserve w w`
+write_value v v, write_error v v, global_bind v -, slots_reserve w w, is_string v w,
+make_string ww v, string_length v v, string_ref vv v, string_append v v, string_to_bytevector v v,
+bytevector_to_string v v, write_string v v`
 
 // watTypes spells out the letters of an entry in imports.
 func watTypes(letters string) string {
