@@ -334,3 +334,29 @@ func TestSessionReloadStale(t *testing.T) {
 func files2(t *testing.T) compiled {
 	return compileFor(t, `(module Files (export read) (define (read n) (* n 10)))`)
 }
+
+// A record is made, read and written by the procedures its module defines, and a
+// record of another type is refused (DR-0051).
+func TestSessionRecords(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	geo := compileFor(t, `(module Geo (export make-Point Point? Point-x Point-y set-Point-x!)
+  (record Point x y))`)
+	box := compileFor(t, `(module Box (export make-Box) (record Box item))`)
+	mustLoad(t, s, geo)
+	mustLoad(t, s, box)
+	evalIs(t, s, "make", "(Geo.make-Point 1 2)", "#<Geo.Point 1 2>")
+	evalIs(t, s, "type test", "(Geo.Point? (Geo.make-Point 1 2))", "#t")
+	evalIs(t, s, "other value", "(Geo.Point? 5)", "#f")
+	evalIs(t, s, "other record", "(Geo.Point? (Box.make-Box 1))", "#f")
+	evalIs(t, s, "field", "(Geo.Point-y (Geo.make-Point 3 4))", "4")
+	evalIs(t, s, "define", "(define p (Geo.make-Point 5 6))", "")
+	evalIs(t, s, "set", "(Geo.set-Point-x! p 9)", "")
+	evalIs(t, s, "set sticks", "(Geo.Point-x p)", "9")
+	evalIs(t, s, "not a record", "(Geo.Point-x 5)", "trap")
+	evalIs(t, s, "other type", "(Geo.Point-x (Box.make-Box 1))", "trap")
+	evalIs(t, s, "arity", "(Geo.make-Point 1)", "trap")
+}

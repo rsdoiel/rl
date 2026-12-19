@@ -714,6 +714,7 @@ are in the tables above.
 | numbers | `fix` `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` `num_eq` `num_lt` `num_gt` `bit_and` `bit_or` `bit_xor` `arithmetic_shift` |
 | predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
+| records (DR-0051) | `make_type` `make_record` `record_ref` `record_set` `record_is` |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` `bytevector_to_symbol` |
 | strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
 | input and output | `read_datum` `write_bytes` `write_string` `write_value` `write_error` |

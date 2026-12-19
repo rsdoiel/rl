@@ -15,6 +15,8 @@
 (define c:nlocals 0)            ; of the procedure being analyzed
 (define c:boxed (quote ()))     ; its locals that are held in a box
 (define c:unspecified (if #f #f))
+(define c:module-name #f)       ; of the module being analyzed
+(define c:record-types (quote ())) ; its (Name (key k) (fields f ...)), see c:type-entry
 
 ; the primitives that may be called directly: (name least most), where -1 is
 ; any number. apply and eval are always ordinary calls (DR-0019).
@@ -28,6 +30,7 @@
           (list 0 -1) (length 1 1) (append 0 -1) (bytevector? 1 1)
           (symbol->bytevector 1 1) (read 0 0) (eof-object? 1 1)
           (write-bytevector 1 1) (write 1 1) (write-error 1 1)
+          (%make-record 2 2) (%record-ref 3 3) (%record-set! 4 4) (%record-is 2 2)
           (string? 1 1) (string-length 1 1) (string-byte-ref 2 2)
           (string-append 0 -1) (string->bytevector 1 1)
           (bytevector->string 1 1) (write-string 1 1) (bytevector->symbol 1 1))))
@@ -231,9 +234,28 @@
         (c:pair-loop (cdr entries) (cdr values) (cons pair done)))))
 
 (define (c:application form head env)
-  (if (c:direct? head (length (cdr form)) env)
-      (cons (quote prim) (cons head (c:analyze-list (cdr form) env)))
-      (cons (quote call) (c:analyze-list form env))))
+  (c:cond
+    ((eq? head (quote %type)) (c:analyze-type form))
+    ((c:direct? head (length (cdr form)) env)
+     (cons (quote prim) (cons head (c:analyze-list (cdr form) env))))
+    (else (cons (quote call) (c:analyze-list form env)))))
+
+; (%type (quote Name)), which pass 1 wrote for (record Name ...) (DR-0051), is the
+; call of make_type on the qualified name Module.Name and the layout key
+(define (c:analyze-type form)
+  (let ((name (car (cdr (car (cdr form))))))
+    (let ((entry (c:assq name c:record-types)))
+      (if entry
+          (list (quote prim) (quote %type)
+                (c:literal (c:sym c:module-name "." name) form)
+                (list (quote imm) (car (cdr (car (cdr entry))))))
+          (c:fail form (quote no-such-record))))))
+
+; a record's entry in the symbol form: its layout key hashes the field names
+(define (c:type-entry record)
+  (list (car record)
+        (list (quote key) (c:hash-datum 0 (car (cdr record))))
+        (cons (quote fields) (car (cdr record)))))
 
 ; DR-0015
 (define (c:direct? head argc env)
@@ -333,7 +355,7 @@
 ; imports, each a (symbols name (key k) (imports ...) (exports entry ...)), and
 ; then the module. It gives
 ;   (module name (key k) (imports (name key) ...) (exports entry ...)
-;     (own name ...) program)
+;     (own name ...) program types)
 ; An entry is (name), (name n) or (name n rest): a variable, or a procedure of n
 ; arguments, at least n with rest. main, if the module defines it, is private
 ; and a procedure of no arguments (DR-0042). own is what the module defines; the other
@@ -352,9 +374,13 @@
         (imports (car (cdr parts)))
         (exports (car (cdr (cdr parts))))
         (defs (car (cdr (cdr (cdr parts)))))
-        (init (car (cdr (cdr (cdr (cdr parts)))))))
+        (init (car (cdr (cdr (cdr (cdr parts))))))
+        (records (car (cdr (cdr (cdr (cdr (cdr parts))))))))
     (let ((own (c:map (lambda (d) (car (cdr d))) defs))
-          (used (c:map (lambda (i) (c:symbol-file i files)) imports)))
+          (used (c:map (lambda (i) (c:symbol-file i files)) imports))
+          (types (c:map c:type-entry records)))
+      (set! c:module-name name)
+      (set! c:record-types types)
       (c:check-definitions own)
       (c:check-main own exports defs)
       (let ((program (c:analyze-program (c:revappend (c:reverse defs) init))))
@@ -363,21 +389,29 @@
         (c:check-used used (car (cdr program)))
         (let ((entries (c:map (lambda (e) (c:export-entry e defs)) exports)))
           (list (quote module) name
-                (list (quote key) (c:interface-key name entries))
+                (list (quote key)
+                      (c:interface-key name (append entries (c:types-clause types))))
                 (cons (quote imports) (c:map c:import-key used))
                 (cons (quote exports) entries)
                 (cons (quote own) own)
-                program))))))
+                program
+                types))))))
+
+; the types part of the symbol form, and of what the interface key hashes, when
+; there are any
+(define (c:types-clause types)
+  (if (null? types) (quote ()) (list (cons (quote types) types))))
 
 ; The symbol form of an analyzed module (DS-0001, DR-0040): what an importer's
 ; pass 2 reads ahead of its own module. It is
 ;   (symbols name (key k) (imports (name key) ...) (exports entry ...))
 (define (c:symbol-form module)
-  (list (quote symbols)
-        (car (cdr module))
-        (car (cdr (cdr module)))
-        (car (cdr (cdr (cdr module))))
-        (car (cdr (cdr (cdr (cdr module)))))))
+  (append (list (quote symbols)
+                (car (cdr module))
+                (car (cdr (cdr module)))
+                (car (cdr (cdr (cdr module))))
+                (car (cdr (cdr (cdr (cdr module))))))
+          (c:types-clause (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr module)))))))))))
 
 (define (c:symbol-file name files)
   (c:cond ((null? files) (c:fail name (quote no-symbol-file)))

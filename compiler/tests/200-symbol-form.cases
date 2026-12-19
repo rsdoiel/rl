@@ -2,7 +2,7 @@
 # it. Each case is what pass 2 over a module takes, a line holding -- and what
 #   (write (c:symbol-form (c:analyze-module (c:read-all))))
 # puts on standard error:
-#   (symbols name (key k) (imports (name key) ...) (exports entry ...))
+#   (symbols name (key k) (imports (name key) ...) (exports entry ...) [(types ...)])
 # main is private and so is not in it (DR-0042).
 
 == an empty module
@@ -20,3 +20,13 @@
 (module Text (import Files) (export count) (define (count n) (Files.read n)))
 --
 (symbols Text (key 3021880) (imports (Files 90211734)) (exports (count 1)))
+
+== a record adds a types clause and changes the key (DR-0051)
+(module Geo (export make-Point Point-x) (record Point x y))
+--
+(symbols Geo (key 1542505097) (imports) (exports (make-Point 2) (Point-x 1)) (types (Point (key 444252852) (fields x y))))
+
+== a module with no records has no types clause
+(module Geo (export f) (define (f) 1))
+--
+(symbols Geo (key 2025622949) (imports) (exports (f 0)))

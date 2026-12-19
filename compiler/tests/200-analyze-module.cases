@@ -3,7 +3,7 @@
 #   (write (c:analyze-module (c:read-all)))
 # puts on standard error:
 #   (module name (key k) (imports (name key) ...) (exports entry ...)
-#     (own name ...) program)
+#     (own name ...) program types)
 # The keys were computed outside rl: h = (h * 257 + byte) mod 2147483647 over
 # the written form (name entry ...) (DR-0041).
 
@@ -17,35 +17,35 @@
   (define (count name) (twice (Files.read name)))
   (begin (set! table 0)))
 --
-(module Text (key 3021880) (imports (Files 90211734)) (exports (count 1)) (own table count) (program (table count Files.read) () ((1 #f 1 () 0 (prim + (call (global Files.read) (local 0)) (call (global Files.read) (local 0))))) (0 () (define table (imm #f)) (define count (closure 0)) (set-global table (imm 0)))))
+(module Text (key 3021880) (imports (Files 90211734)) (exports (count 1)) (own table count) (program (table count Files.read) () ((1 #f 1 () 0 (prim + (call (global Files.read) (local 0)) (call (global Files.read) (local 0))))) (0 () (define table (imm #f)) (define count (closure 0)) (set-global table (imm 0)))) ())
 
 == an empty module
 (module Empty)
 --
-(module Empty (key 2142577323) (imports) (exports) (own) (program () () () (0 ())))
+(module Empty (key 2142577323) (imports) (exports) (own) (program () () () (0 ())) ())
 
 == the export entries: arguments, a rest parameter, a variable
 (module M (export a b c d v)
   (define (a) 1) (define (b x . y) x) (define (c . y) y)
   (define d (lambda (x y) x)) (define v 5))
 --
-(module M (key 1248829727) (imports) (exports (a 0) (b 1 rest) (c 0 rest) (d 2) (v)) (own a b c d v) (program (a b c d v) () ((0 #f 0 () 0 (imm 1)) (1 #t 2 () 0 (local 0)) (0 #t 1 () 0 (local 0)) (2 #f 2 () 0 (local 0))) (0 () (define a (closure 0)) (define b (closure 1)) (define c (closure 2)) (define d (closure 3)) (define v (imm 5)))))
+(module M (key 1248829727) (imports) (exports (a 0) (b 1 rest) (c 0 rest) (d 2) (v)) (own a b c d v) (program (a b c d v) () ((0 #f 0 () 0 (imm 1)) (1 #t 2 () 0 (local 0)) (0 #t 1 () 0 (local 0)) (2 #f 2 () 0 (local 0))) (0 () (define a (closure 0)) (define b (closure 1)) (define c (closure 2)) (define d (closure 3)) (define v (imm 5)))) ())
 
 == locals and primitives need no definition
 (module M (define (f car) (cons car (cdr car))) (define g car))
 --
-(module M (key 2661790) (imports) (exports) (own f g) (program (f g car) () ((1 #f 1 () 0 (prim cons (local 0) (prim cdr (local 0))))) (0 () (define f (closure 0)) (define g (global car)))))
+(module M (key 2661790) (imports) (exports) (own f g) (program (f g car) () ((1 #f 1 () 0 (prim cons (local 0) (prim cdr (local 0))))) (0 () (define f (closure 0)) (define g (global car)))) ())
 
 == a module may define a primitive's name and set! it
 (module M (define (car x) x) (begin (set! car cdr) (car 1)))
 --
-(module M (key 2661790) (imports) (exports) (own car) (program (car cdr) () ((1 #f 1 () 0 (local 0))) (0 () (define car (closure 0)) (set-global car (global cdr)) (call (global car) (imm 1)))))
+(module M (key 2661790) (imports) (exports) (own car) (program (car cdr) () ((1 #f 1 () 0 (local 0))) (0 () (define car (closure 0)) (set-global car (global cdr)) (call (global car) (imm 1)))) ())
 
 == a symbol file for a module not imported is ignored
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M)
 --
-(module M (key 2661790) (imports) (exports) (own) (program () () () (0 ())))
+(module M (key 2661790) (imports) (exports) (own) (program () () () (0 ())) ())
 
 == a name that is nowhere
 (module M (define x y))
@@ -106,7 +106,7 @@ Filesrl error 1: no-symbol-file
   (define (run) 1)
   (define (main) (run)))
 --
-(module App (key 1492570408) (imports) (exports (run 0)) (own run main) (program (run main) () ((0 #f 0 () 0 (imm 1)) (0 #f 0 () 0 (call (global run)))) (0 () (define run (closure 0)) (define main (closure 1)))))
+(module App (key 1492570408) (imports) (exports (run 0)) (own run main) (program (run main) () ((0 #f 0 () 0 (imm 1)) (0 #f 0 () 0 (call (global run)))) (0 () (define run (closure 0)) (define main (closure 1)))) ())
 
 == main may not be exported
 (module M (export main) (define (main) 1))
@@ -148,3 +148,8 @@ Arl error 1: unused-import
 (module M (import A B) (define x A.f))
 --
 Brl error 1: unused-import
+
+== a record (DR-0051): the descriptor is made from the qualified name and the layout key
+(module Geo (export make-Point) (record Point x y))
+--
+(module Geo (key 156860127) (imports) (exports (make-Point 2)) (own Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (program (Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (Geo.Point) ((2 #f 3 () 0 (let ((2 (prim %make-record (global Point%type) (imm 2)))) (seq (prim %record-set! (local 2) (global Point%type) (imm 0) (local 0)) (prim %record-set! (local 2) (global Point%type) (imm 1) (local 1)) (local 2)))) (1 #f 1 () 0 (prim %record-is (local 0) (global Point%type))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 0))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 0) (local 1))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 1))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 1) (local 1)))) (0 () (define Point%type (prim %type (constant 0) (imm 444252852))) (define make-Point (closure 0)) (define Point? (closure 1)) (define Point-x (closure 2)) (define set-Point-x! (closure 3)) (define Point-y (closure 4)) (define set-Point-y! (closure 5)))) ((Point (key 444252852) (fields x y))))
