@@ -63,9 +63,9 @@ stack exhaustion) writes nothing.
 | 8 | a special form or primitive with the wrong number of parts | the list whose length is wrong |
 | 9 | not a name, in a parameter list, `define` or `set!` | the value |
 | 10 | not a proper list | the whole list |
-| 11 | wrong type of object (symbol, bytevector, closure, primitive) | the value |
+| 11 | wrong type of object (symbol, bytevector, string, closure, primitive) | the value |
 | 12 | index, byte or length out of range | the fixnum, or unspecified |
-| 13 | bad input text | unspecified |
+| 13 | bad input text; a string literal that is not closed, has an unknown escape or is not UTF-8; `make_string` or `bytevector->string` given bytes that are not UTF-8 (DR-0049) | unspecified |
 | 14 | `define` or `define-macro` below top level | the form |
 | 15 | evaluator stack full or empty | unspecified |
 | 16 | out of memory | unspecified |
@@ -79,9 +79,12 @@ stack exhaustion) writes nothing.
 
 Every heap object starts with a 4-byte header: `(length << 8) | type`.
 `type` 1 is a symbol; `type` 2 is a bytevector; `type` 3 is a compiled
-procedure (DR-0009). For a symbol or bytevector the name bytes (or the
-bytevector's bytes) follow the header at `address + 4`, and the object's size is
-`align8(4 + length)`.
+procedure (DR-0009); `type` 4 is a string (DR-0049). For a symbol, bytevector or
+string the name bytes (or the bytevector's or string's bytes) follow the header at
+`address + 4`, and the object's size is `align8(4 + length)`. A string is
+immutable and always well-formed UTF-8 (no overlong form, no surrogate, nothing
+above U+10FFFF); `length` is its byte count, not its rune count. No function
+writes into a string after `make_string` has built it.
 
 A compiled procedure's `length` is the number of values it captured. The index of
 its code in the function table is at `address + 4`, and the captured values
@@ -161,6 +164,22 @@ Unit 040, symbols:
 | `symbol_copy` | `(sym dst) -> len` | copy the name to `dst`; trap unless symbol |
 | `intern` | `(src len) -> sym` | the symbol with that name, creating and recording it in `$symtab` if absent |
 
+Unit 042, strings (DR-0049; **not yet implemented**; `seed/tests/042-strings.cases`).
+It sits after the symbols unit and before the reader, which calls `make_string`.
+`src` is an address, `len` and `i` raw integers:
+
+| function | signature | meaning |
+|---|---|---|
+| `utf8_valid` | `(src len) -> 0/1` | the `len` bytes at `src` are well-formed UTF-8 |
+| `is_string` | `(v) -> 0/1` | heap object of type 4 |
+| `make_string` | `(src len) -> s` | copy `len` bytes from `src` into a new string; trap with error 13 unless `utf8_valid`; trap if `len` > 0xFFFFFF |
+| `string_length` | `(s) -> n` | the byte count; trap with error 11 unless a string |
+| `string_ref` | `(s i) -> byte` | the byte at `i`; trap with error 11 unless a string, error 12 unless `i` < length |
+| `string_copy` | `(s dst) -> len` | copy the bytes to `dst`; trap unless a string |
+| `string_append` | `(args) -> s` | a new string holding the strings of the list `args` one after another, `""` for `()`; trap with error 10 unless a proper list, error 11 on a non-string, error 12 if the result is longer than 0xFFFFFF |
+| `string_to_bytevector` | `(s) -> bv` | a new bytevector with the same bytes; trap unless a string |
+| `bytevector_to_string` | `(bv) -> s` | a new string with the same bytes; trap with error 11 unless a bytevector, error 13 unless UTF-8 |
+
 Unit 045, compiled procedures (`seed/tests/045-compiled.cases`). `code`, `n` and
 `i` are raw integers, not fixnums:
 
@@ -178,11 +197,12 @@ Unit 050, reader. The reader reads from `$rp` to `$re`:
 | `read_init` | `(len) -> ` | `$rp = INBUF`, `$re = INBUF + len` |
 | `peek` | `() -> c` | the next byte, or -1 at the end |
 | `skip_ws` | `() -> ` | skip spaces, tabs, CR, LF and `;` comments to end of line |
-| `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)` or `;` |
+| `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)`, `;` or `"` (DR-0049: a symbol ends at a quote, so `f"x"` is the symbol `f` and a string) |
 | `is_digit` | `(c) -> 0/1` | `0`-`9` |
+| `read_string` | `() -> s` | after the opening `"` has been consumed; reads to the closing `"` and gives a string (DR-0049). Escapes: `\"` `\\` `\n` `\t` `\r` `\0`, `\xHH` (two hex digits, a byte below 0x80), `\u{H...}` (1 to 6 hex digits, a code point that is not a surrogate and is at most 10FFFF, written as its UTF-8). A raw newline and any other byte are kept as they are. Trap with error 13 at the end of input before the closing quote, on any other escape, or if the result is not UTF-8 |
 | `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 63-bit range traps |
 | `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; a lone `.` makes the next form the tail, as in `(a . b)`; trap at end of input, or unless the dot has a form before it and exactly one after it |
-| `read` | `() -> v` | one form; `eof` (26) at end of input; trap on `)` with no `(`, or a lone `.` outside a list. `...` and `.a` are symbols |
+| `read` | `() -> v` | one form, where a `"` starts a string (`read_string`); `eof` (26) at end of input; trap on `)` with no `(`, or a lone `.` outside a list. `...` and `.a` are symbols |
 
 Unit 060, printer. The printer writes to `$op`:
 
@@ -192,7 +212,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), a string as `"..."` with `\"` `\\` `\n` `\t` `\r` for those characters, `\xHH` for any other byte below 0x20 and for 0x7F, and every other byte as it is, so the reader reads it back, `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
 | `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
@@ -383,6 +403,22 @@ value is `(id << 8) | 0x42`; the id is the position of the name in the table at 
 | 7 | `>` | 2 | | | |
 | 8 | `cons` | 2 | | | |
 | 9 | `eq?` | 2 | | | |
+
+The string set (DR-0049; **not yet implemented**; ids 37 to 43, after `write-error`; the
+name table at 0x7F00 holds them too, the whole table staying under its 512 bytes, about 420 used):
+
+| id | name | args | meaning |
+|---|---|---|---|
+| 37 | `string?` | 1 | `#t` for a string |
+| 38 | `string-length` | 1 | the byte count; error 11 unless a string |
+| 39 | `string-byte-ref` | 2 | the byte at an index, a fixnum; error 11, error 12 out of range |
+| 40 | `string-append` | any | a new string (`string_append`); `(string-append)` is `""` |
+| 41 | `string->bytevector` | 1 | a new bytevector with the bytes |
+| 42 | `bytevector->string` | 1 | a new string; error 13 unless UTF-8 |
+| 43 | `write-string` | 1 | the bytes to standard output, no quotes (`write_bytes` of the bytes); error 11 unless a string |
+
+A string evaluates to itself. `write-bytevector` still takes only a bytevector. `eq?` on
+strings is identity.
 
 The tier 2 set:
 
@@ -599,6 +635,8 @@ are in the tables above.
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
 | input and output | `read_datum` `write_bytes` `write_value` `write_error` |
 | loading a module (DS-0001) | `global_bind` `slots_reserve` |
+
+When unit 042 is implemented (DR-0049) a row `strings` is added to the table above with `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string`; the test of this list checks every name against the seed's exports, so it waits for the unit.
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.
