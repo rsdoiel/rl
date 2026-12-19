@@ -675,9 +675,15 @@ These are fixed by the compiler when it learns the forms; unit 046 gives the run
   `M.method` of `argc` arguments, which does `method_find` on its first argument, now under the
   symbol `M.method`, and calls the result with all its arguments. `Name?` is defined as the `and` of
   `method_has` for each method.
-- **`(method (M.m (p Type) arg ...) body ...)`** (the syntax is settled in the compiler) is a
-  procedure, installed at `_init` in the order the forms appear, by `method_define` with the symbol
-  `M.m`, the descriptor of `Type`, and the procedure. It is allowed only for a record of the same module.
+- **`(method Type (G.m p arg ...) body ...)`** (settled 2026-12-18): `Type` is a record of the same module;
+  `G.m` is a generic, an interface method that an imported module exports, or a bare name for a generic of
+  the same module; the parameter list is an ordinary one whose first parameter, `p`, is the receiver by
+  position. It is a procedure, installed at `_init` in the order the forms appear, by `method_define` with
+  the symbol `G.m`, the descriptor of `Type` and the procedure. It is top level only, like `define`, and it
+  defines no name: it cannot be exported. Compile errors: `method-receiver` (`Type` is not a record of this
+  module), `unknown-method` (`G.m` is not a generic of an import or of this module), `method-arity` (the
+  parameter count differs from the interface's argument count, the receiver counted; a rest parameter is
+  refused), `duplicate-method` (two methods of one generic for one type).
 - **Unloading** a module calls `method_remove_type` with the name of each of its types. A reload runs
   `_init` again, and `method_define` replaces the entries whose type is the same.
 - **The symbol form** gains `(types (Name (key k) (fields f ...)) ...)` and
