@@ -197,15 +197,12 @@
   (if (i32.eq (local.get $id) (i32.const 38))
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
-      (return (call $fix (call $string_length (call $car (local.get $args)))))))
+      (return (call $string_length (call $car (local.get $args))))))
   (if (i32.eq (local.get $id) (i32.const 39))               ;; (s i)
     (then
       (call $check_len (local.get $args) (i32.const 2) (i32.const 2))
-      (local.set $fill (call $unfix (call $check_fix (call $arg (local.get $args) (i32.const 1)))))
-      (if (i64.gt_u (local.get $fill) (i64.const 0xFFFFFFFF))
-        (then (call $fail (i32.const 12) (call $arg (local.get $args) (i32.const 1)))))
-      (return (call $fix (call $string_ref (call $car (local.get $args))
-                                           (i32.wrap_i64 (local.get $fill)))))))
+      (return (call $string_ref (call $car (local.get $args))
+                                (call $arg (local.get $args) (i32.const 1))))))
   (if (i32.eq (local.get $id) (i32.const 40))
     (then (return (call $string_append (local.get $args)))))
   (if (i32.eq (local.get $id) (i32.const 41))

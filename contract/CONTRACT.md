@@ -164,17 +164,17 @@ Unit 040, symbols:
 | `symbol_copy` | `(sym dst) -> len` | copy the name to `dst`; trap unless symbol |
 | `intern` | `(src len) -> sym` | the symbol with that name, creating and recording it in `$symtab` if absent |
 
-Unit 042, strings (DR-0049; implemented, 145 assertions in `seed/tests/042-strings.cases`).
+Unit 042, strings (DR-0049; implemented, 148 assertions in `seed/tests/042-strings.cases`).
 It sits after the symbols unit and before the reader, which calls `make_string`.
-`src` is an address, `len` and `i` raw integers:
+`src` is an address and `len` a raw integer; `string_length` and `string_ref` take and give values:
 
 | function | signature | meaning |
 |---|---|---|
 | `utf8_valid` | `(src len) -> 0/1` | the `len` bytes at `src` are well-formed UTF-8 |
 | `is_string` | `(v) -> 0/1` | heap object of type 4 |
 | `make_string` | `(src len) -> s` | copy `len` bytes from `src` into a new string; trap with error 13 unless `utf8_valid`; trap if `len` > 0xFFFFFF |
-| `string_length` | `(s) -> n` | the byte count; trap with error 11 unless a string |
-| `string_ref` | `(s i) -> byte` | the byte at `i`; trap with error 11 unless a string, error 12 unless `i` < length |
+| `string_length` | `(s) -> v` | the byte count as a fixnum; trap with error 11 unless a string |
+| `string_ref` | `(s i) -> v` | the byte at the fixnum `i`, as a fixnum; trap with error 11 unless a string, error 2 unless `i` is a fixnum, error 12 unless `i` is below the length (these two take values, as `bytevector_length` and `bytevector_ref` do, so a compiled module can import them) |
 | `string_copy` | `(s dst) -> len` | copy the bytes to `dst`; trap unless a string |
 | `string_append` | `(args) -> s` | a new string holding the strings of the list `args` one after another, `""` for `()`; trap with error 10 unless a proper list, error 11 on a non-string, error 12 if the result is longer than 0xFFFFFF |
 | `string_to_bytevector` | `(s) -> bv` | a new bytevector with the same bytes; trap unless a string |

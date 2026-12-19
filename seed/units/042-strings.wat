@@ -96,18 +96,28 @@
   (memory.copy (i32.add (local.get $s) (i32.const 4)) (local.get $src) (local.get $len))
   (i64.extend_i32_u (local.get $s)))
 
-;; string_length(s) -> the byte count; traps with error 11 unless a string
-(func $string_length (export "string_length") (param $s i64) (result i32)
+;; str_len(s) -> the byte count, raw; traps with error 11 unless a string
+(func $str_len (param $s i64) (result i32)
   (i32.shr_u (i32.load (call $check_string (local.get $s))) (i32.const 8)))
 
-;; string_ref(s, i) -> the byte at i. Error 11 unless a string, error 12 unless i < length.
-(func $string_ref (export "string_ref") (param $s i64) (param $i i32) (result i32)
+;; string_length(s) -> the byte count, as a fixnum; error 11 unless a string
+(func $string_length (export "string_length") (param $s i64) (result i64)
+  (call $tag (i64.extend_i32_u (call $str_len (local.get $s)))))
+
+;; string_ref(s, i) -> the byte at the fixnum i, as a fixnum. Error 11 unless a
+;; string, error 2 unless i is a fixnum, error 12 unless 0 <= i < length.
+(func $string_ref (export "string_ref") (param $s i64) (param $i i64) (result i64)
   (local $a i32)
+  (local $n i64)
   (local.set $a (call $check_string (local.get $s)))
-  (if (i32.ge_u (local.get $i) (i32.shr_u (i32.load (local.get $a)) (i32.const 8)))
-    (then (call $fail (i32.const 12)
-            (i64.or (i64.shl (i64.extend_i32_u (local.get $i)) (i64.const 1)) (i64.const 1)))))
-  (i32.load8_u (i32.add (i32.add (local.get $a) (i32.const 4)) (local.get $i))))
+  (if (i32.eqz (call $is_fix (local.get $i)))
+    (then (call $fail (i32.const 2) (local.get $i))))
+  (local.set $n (call $unfix (local.get $i)))
+  (if (i64.ge_u (local.get $n)
+                (i64.extend_i32_u (i32.shr_u (i32.load (local.get $a)) (i32.const 8))))
+    (then (call $fail (i32.const 12) (local.get $i))))
+  (call $tag (i64.load8_u
+    (i32.add (i32.add (local.get $a) (i32.const 4)) (i32.wrap_i64 (local.get $n))))))
 
 ;; string_copy(s, dst) -> len; copies the bytes to dst. Traps unless s is a string.
 (func $string_copy (export "string_copy") (param $s i64) (param $dst i32) (result i32)
@@ -136,7 +146,7 @@
         (then (call $fail (i32.const 10) (local.get $args))))
       (local.set $e (call $car (local.get $list)))
       (local.set $total
-        (i32.add (local.get $total) (call $string_length (local.get $e))))
+        (i32.add (local.get $total) (call $str_len (local.get $e))))
       (if (i32.gt_u (local.get $total) (i32.const 0xFFFFFF))
         (then (call $fail (i32.const 12) (i64.const 34))))
       (local.set $list (call $cdr (local.get $list)))

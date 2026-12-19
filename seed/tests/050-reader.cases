@@ -171,7 +171,7 @@ put 0x100 "\"hello\""
 call read_init 7 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 5
+call string_length $s => fix(5)
 call string_copy $s 0x4100 => 5
 get 0x4100 5 => "hello"
 
@@ -180,7 +180,7 @@ put 0x100 "\"\""
 call read_init 2 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 0
+call string_length $s => fix(0)
 call string_copy $s 0x4100 => 0
 
 == a string keeps spaces, parentheses and semicolons
@@ -188,7 +188,7 @@ put 0x100 "\"a (b) ; c\""
 call read_init 11 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 9
+call string_length $s => fix(9)
 call string_copy $s 0x4100 => 9
 get 0x4100 9 => "a (b) ; c"
 
@@ -197,7 +197,7 @@ put 0x100 "\"a\x0ab\""
 call read_init 5 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 3
+call string_length $s => fix(3)
 call string_copy $s 0x4100 => 3
 get 0x4100 3 => "a\x0ab"
 
@@ -206,7 +206,7 @@ put 0x100 "\"a\\\"b\\\\c\""
 call read_init 9 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 5
+call string_length $s => fix(5)
 call string_copy $s 0x4100 => 5
 get 0x4100 5 => "a\"b\\c"
 
@@ -215,7 +215,7 @@ put 0x100 "\"\\n\\t\\r\\0\""
 call read_init 10 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 4
+call string_length $s => fix(4)
 call string_copy $s 0x4100 => 4
 get 0x4100 4 => "\x0a\x09\x0d\x00"
 
@@ -224,7 +224,7 @@ put 0x100 "\"\\x41\\x7f\""
 call read_init 10 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 2
+call string_length $s => fix(2)
 call string_copy $s 0x4100 => 2
 get 0x4100 2 => "A\x7f"
 
@@ -248,7 +248,7 @@ put 0x100 "\"\\u{41}\\u{e9}\\u{20ac}\\u{1F600}\""
 call read_init 31 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 10
+call string_length $s => fix(10)
 call string_copy $s 0x4100 => 10
 get 0x4100 10 => "A\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"
 
@@ -257,7 +257,7 @@ put 0x100 "\"\\u{0}\\u{10FFFF}\""
 call read_init 17 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 5
+call string_length $s => fix(5)
 call string_copy $s 0x4100 => 5
 get 0x4100 5 => "\x00\xf4\x8f\xbf\xbf"
 
@@ -311,7 +311,7 @@ put 0x100 "\"\xc3\xa9\xe2\x82\xac\""
 call read_init 7 =>
 call read => $s
 call is_string $s => 1
-call string_length $s => 5
+call string_length $s => fix(5)
 call string_copy $s 0x4100 => 5
 get 0x4100 5 => "\xc3\xa9\xe2\x82\xac"
 
@@ -330,7 +330,7 @@ call is_symbol $f => 1
 call cdr $l => $r
 call car $r => $s
 call is_string $s => 1
-call string_length $s => 1
+call string_length $s => fix(1)
 call cdr $r => $r2
 call car $r2 => $y
 call is_symbol $y => 1
@@ -340,7 +340,7 @@ call cdr $r2 => nil
 put 0x100 "\"a\" 7"
 call read_init 5 =>
 call read => $s
-call string_length $s => 1
+call string_length $s => fix(1)
 call read => fix(7)
 call read => 26
 
