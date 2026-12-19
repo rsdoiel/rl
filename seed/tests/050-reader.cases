@@ -14,6 +14,7 @@ call is_delim 13 => 1
 call is_delim 40 => 1
 call is_delim 41 => 1
 call is_delim 59 => 1
+call is_delim 34 => 1
 call is_delim 97 => 0
 call is_delim 45 => 0
 
@@ -163,3 +164,190 @@ call read_init 7 =>
 call read => $p
 call cdr $p => $d
 call is_symbol $d => 1
+
+# Strings (DR-0049): a string literal reads as a string; a quote ends a symbol.
+== a string literal reads as a string
+put 0x100 "\"hello\""
+call read_init 7 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 5
+call string_copy $s 0x4100 => 5
+get 0x4100 5 => "hello"
+
+== the empty string
+put 0x100 "\"\""
+call read_init 2 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 0
+call string_copy $s 0x4100 => 0
+
+== a string keeps spaces, parentheses and semicolons
+put 0x100 "\"a (b) ; c\""
+call read_init 11 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 9
+call string_copy $s 0x4100 => 9
+get 0x4100 9 => "a (b) ; c"
+
+== a raw newline is kept
+put 0x100 "\"a\x0ab\""
+call read_init 5 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 3
+call string_copy $s 0x4100 => 3
+get 0x4100 3 => "a\x0ab"
+
+== escaped quote and backslash
+put 0x100 "\"a\\\"b\\\\c\""
+call read_init 9 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 5
+call string_copy $s 0x4100 => 5
+get 0x4100 5 => "a\"b\\c"
+
+== the short escapes
+put 0x100 "\"\\n\\t\\r\\0\""
+call read_init 10 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 4
+call string_copy $s 0x4100 => 4
+get 0x4100 4 => "\x0a\x09\x0d\x00"
+
+== hex escape
+put 0x100 "\"\\x41\\x7f\""
+call read_init 10 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 2
+call string_copy $s 0x4100 => 2
+get 0x4100 2 => "A\x7f"
+
+== hex escape of a byte above 7f is bad
+put 0x100 "\"\\x80\""
+call read_init 6 =>
+call read => trap
+
+== hex escape with a bad digit is bad
+put 0x100 "\"\\xg1\""
+call read_init 6 =>
+call read => trap
+
+== hex escape cut short is bad
+put 0x100 "\"\\x4\""
+call read_init 5 =>
+call read => trap
+
+== code point escapes make UTF-8
+put 0x100 "\"\\u{41}\\u{e9}\\u{20ac}\\u{1F600}\""
+call read_init 31 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 10
+call string_copy $s 0x4100 => 10
+get 0x4100 10 => "A\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"
+
+== code point at the limits
+put 0x100 "\"\\u{0}\\u{10FFFF}\""
+call read_init 17 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 5
+call string_copy $s 0x4100 => 5
+get 0x4100 5 => "\x00\xf4\x8f\xbf\xbf"
+
+== code point above 10FFFF is bad
+put 0x100 "\"\\u{110000}\""
+call read_init 12 =>
+call read => trap
+
+== a surrogate code point is bad
+put 0x100 "\"\\u{D800}\""
+call read_init 10 =>
+call read => trap
+
+== more than six digits is bad
+put 0x100 "\"\\u{0000041}\""
+call read_init 13 =>
+call read => trap
+
+== empty code point is bad
+put 0x100 "\"\\u{}\""
+call read_init 6 =>
+call read => trap
+
+== code point with no brace is bad
+put 0x100 "\"\\u41\""
+call read_init 6 =>
+call read => trap
+
+== code point not closed is bad
+put 0x100 "\"\\u{41\""
+call read_init 7 =>
+call read => trap
+
+== an unknown escape is bad
+put 0x100 "\"\\q\""
+call read_init 4 =>
+call read => trap
+
+== an unclosed string is bad
+put 0x100 "\"abc"
+call read_init 4 =>
+call read => trap
+
+== a lone backslash at the end is bad
+put 0x100 "\"abc\\"
+call read_init 5 =>
+call read => trap
+
+== raw UTF-8 is kept
+put 0x100 "\"\xc3\xa9\xe2\x82\xac\""
+call read_init 7 =>
+call read => $s
+call is_string $s => 1
+call string_length $s => 5
+call string_copy $s 0x4100 => 5
+get 0x4100 5 => "\xc3\xa9\xe2\x82\xac"
+
+== raw bytes that are not UTF-8 are bad
+put 0x100 "\"\xff\""
+call read_init 3 =>
+call read => trap
+
+== a string in a list, and a quote ends a symbol
+put 0x100 "(f\"x\" y)"
+call read_init 8 =>
+call read => $l
+call is_pair $l => 1
+call car $l => $f
+call is_symbol $f => 1
+call cdr $l => $r
+call car $r => $s
+call is_string $s => 1
+call string_length $s => 1
+call cdr $r => $r2
+call car $r2 => $y
+call is_symbol $y => 1
+call cdr $r2 => nil
+
+== after a string the reader goes on
+put 0x100 "\"a\" 7"
+call read_init 5 =>
+call read => $s
+call string_length $s => 1
+call read => fix(7)
+call read => 26
+
+== a dot before a string is a dotted pair
+put 0x100 "(a . \"b\")"
+call read_init 9 =>
+call read => $l
+call cdr $l => $s
+call is_string $s => 1
+

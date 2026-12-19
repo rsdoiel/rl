@@ -18,7 +18,8 @@
 (func $is_digit (export "is_digit") (param $c i32) (result i32)
   (i32.lt_u (i32.sub (local.get $c) (i32.const 48)) (i32.const 10)))
 
-;; is_delim(c) -> 1 for end (-1), space, tab, CR, LF, '(' , ')' and ';'
+;; is_delim(c) -> 1 for end (-1), space, tab, CR, LF, '(' , ')', ';' and '"'
+;; (DR-0049: a symbol ends at a quote)
 (func $is_delim (export "is_delim") (param $c i32) (result i32)
   (i32.or
     (i32.or
@@ -26,7 +27,9 @@
       (i32.or (i32.eq (local.get $c) (i32.const 9)) (i32.eq (local.get $c) (i32.const 10))))
     (i32.or
       (i32.or (i32.eq (local.get $c) (i32.const 13)) (i32.eq (local.get $c) (i32.const 40)))
-      (i32.or (i32.eq (local.get $c) (i32.const 41)) (i32.eq (local.get $c) (i32.const 59))))))
+      (i32.or
+        (i32.or (i32.eq (local.get $c) (i32.const 41)) (i32.eq (local.get $c) (i32.const 59)))
+        (i32.eq (local.get $c) (i32.const 34))))))
 
 ;; skip_ws(): skip spaces, tabs, CR, LF and ';' comments (to end of line)
 (func $skip_ws (export "skip_ws")
@@ -172,6 +175,169 @@
   (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
   (local.get $v))
 
+;; The position after the closing quote of the string str_scan last read
+(global $sq_end (mut i32) (i32.const 0))
+
+;; hex_val(c) -> 0 to 15 for a hex digit, else -1
+(func $hex_val (param $c i32) (result i32)
+  (if (i32.lt_u (i32.sub (local.get $c) (i32.const 48)) (i32.const 10))
+    (then (return (i32.sub (local.get $c) (i32.const 48)))))
+  (if (i32.lt_u (i32.sub (local.get $c) (i32.const 97)) (i32.const 6))
+    (then (return (i32.sub (local.get $c) (i32.const 87)))))
+  (if (i32.lt_u (i32.sub (local.get $c) (i32.const 65)) (i32.const 6))
+    (then (return (i32.sub (local.get $c) (i32.const 55)))))
+  (i32.const -1))
+
+;; put(dst, n, b) -> n + 1; stores b at dst + n unless dst is 0 (counting only)
+(func $put (param $dst i32) (param $n i32) (param $b i32) (result i32)
+  (if (local.get $dst)
+    (then (i32.store8 (i32.add (local.get $dst) (local.get $n)) (local.get $b))))
+  (i32.add (local.get $n) (i32.const 1)))
+
+;; str_scan(dst) -> the byte count of the string literal at $rp, after its
+;; opening quote. With dst 0 it only counts; otherwise it writes the decoded
+;; bytes at dst. It sets $sq_end to the position after the closing quote.
+;; Error 13 at the end of input, on an unknown or bad escape.
+(func $str_scan (param $dst i32) (result i32)
+  (local $i i32)
+  (local $n i32)
+  (local $c i32)
+  (local $h i32)
+  (local $h2 i32)
+  (local $cp i32)
+  (local $digits i32)
+  (local.set $i (global.get $rp))
+  (loop $next
+    (if (i32.ge_u (local.get $i) (global.get $re))
+      (then (call $fail (i32.const 13) (i64.const 34))))
+    (local.set $c (i32.load8_u (local.get $i)))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (if (i32.eq (local.get $c) (i32.const 34))
+      (then
+        (global.set $sq_end (local.get $i))
+        (return (local.get $n))))
+    (if (i32.ne (local.get $c) (i32.const 92))
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (local.get $c)))
+        (br $next)))
+    ;; an escape
+    (if (i32.ge_u (local.get $i) (global.get $re))
+      (then (call $fail (i32.const 13) (i64.const 34))))
+    (local.set $c (i32.load8_u (local.get $i)))
+    (local.set $i (i32.add (local.get $i) (i32.const 1)))
+    (if (i32.or (i32.eq (local.get $c) (i32.const 34)) (i32.eq (local.get $c) (i32.const 92)))
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (local.get $c)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 110))             ;; \n
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (i32.const 10)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 116))             ;; \t
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (i32.const 9)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 114))             ;; \r
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (i32.const 13)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 48))             ;; \0
+      (then
+        (local.set $n (call $put (local.get $dst) (local.get $n) (i32.const 0)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 120))             ;; \xHH, a byte below 0x80
+      (then
+        (if (i32.ge_u (i32.add (local.get $i) (i32.const 1)) (global.get $re))
+          (then (call $fail (i32.const 13) (i64.const 34))))
+        (local.set $h (call $hex_val (i32.load8_u (local.get $i))))
+        (local.set $h2 (call $hex_val (i32.load8_u offset=1 (local.get $i))))
+        (if (i32.or (i32.lt_s (local.get $h) (i32.const 0)) (i32.lt_s (local.get $h2) (i32.const 0)))
+          (then (call $fail (i32.const 13) (i64.const 34))))
+        (local.set $cp (i32.or (i32.shl (local.get $h) (i32.const 4)) (local.get $h2)))
+        (if (i32.ge_u (local.get $cp) (i32.const 0x80))
+          (then (call $fail (i32.const 13) (i64.const 34))))
+        (local.set $n (call $put (local.get $dst) (local.get $n) (local.get $cp)))
+        (local.set $i (i32.add (local.get $i) (i32.const 2)))
+        (br $next)))
+    (if (i32.eq (local.get $c) (i32.const 117))             ;; \u{H...}
+      (then
+        (if (i32.or
+              (i32.ge_u (local.get $i) (global.get $re))
+              (i32.ne (i32.load8_u (local.get $i)) (i32.const 123)))
+          (then (call $fail (i32.const 13) (i64.const 34))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (local.set $cp (i32.const 0))
+        (local.set $digits (i32.const 0))
+        (block $closed
+          (loop $hex
+            (if (i32.ge_u (local.get $i) (global.get $re))
+              (then (call $fail (i32.const 13) (i64.const 34))))
+            (local.set $c (i32.load8_u (local.get $i)))
+            (local.set $i (i32.add (local.get $i) (i32.const 1)))
+            (br_if $closed (i32.eq (local.get $c) (i32.const 125)))
+            (local.set $h (call $hex_val (local.get $c)))
+            (local.set $digits (i32.add (local.get $digits) (i32.const 1)))
+            (if (i32.or (i32.lt_s (local.get $h) (i32.const 0)) (i32.gt_u (local.get $digits) (i32.const 6)))
+              (then (call $fail (i32.const 13) (i64.const 34))))
+            (local.set $cp (i32.or (i32.shl (local.get $cp) (i32.const 4)) (local.get $h)))
+            (br $hex)))
+        (if (i32.or
+              (i32.eqz (local.get $digits))
+              (i32.or
+                (i32.gt_u (local.get $cp) (i32.const 0x10FFFF))
+                (i32.lt_u (i32.sub (local.get $cp) (i32.const 0xD800)) (i32.const 0x800))))
+          (then (call $fail (i32.const 13) (i64.const 34))))
+        (if (i32.lt_u (local.get $cp) (i32.const 0x80))
+          (then
+            (local.set $n (call $put (local.get $dst) (local.get $n) (local.get $cp)))
+            (br $next)))
+        (if (i32.lt_u (local.get $cp) (i32.const 0x800))
+          (then
+            (local.set $n (call $put (local.get $dst) (local.get $n)
+              (i32.or (i32.const 0xC0) (i32.shr_u (local.get $cp) (i32.const 6)))))
+            (local.set $n (call $put (local.get $dst) (local.get $n)
+              (i32.or (i32.const 0x80) (i32.and (local.get $cp) (i32.const 0x3F)))))
+            (br $next)))
+        (if (i32.lt_u (local.get $cp) (i32.const 0x10000))
+          (then
+            (local.set $n (call $put (local.get $dst) (local.get $n)
+              (i32.or (i32.const 0xE0) (i32.shr_u (local.get $cp) (i32.const 12)))))
+            (local.set $n (call $put (local.get $dst) (local.get $n)
+              (i32.or (i32.const 0x80) (i32.and (i32.shr_u (local.get $cp) (i32.const 6)) (i32.const 0x3F)))))
+            (local.set $n (call $put (local.get $dst) (local.get $n)
+              (i32.or (i32.const 0x80) (i32.and (local.get $cp) (i32.const 0x3F)))))
+            (br $next)))
+        (local.set $n (call $put (local.get $dst) (local.get $n)
+          (i32.or (i32.const 0xF0) (i32.shr_u (local.get $cp) (i32.const 18)))))
+        (local.set $n (call $put (local.get $dst) (local.get $n)
+          (i32.or (i32.const 0x80) (i32.and (i32.shr_u (local.get $cp) (i32.const 12)) (i32.const 0x3F)))))
+        (local.set $n (call $put (local.get $dst) (local.get $n)
+          (i32.or (i32.const 0x80) (i32.and (i32.shr_u (local.get $cp) (i32.const 6)) (i32.const 0x3F)))))
+        (local.set $n (call $put (local.get $dst) (local.get $n)
+          (i32.or (i32.const 0x80) (i32.and (local.get $cp) (i32.const 0x3F)))))
+        (br $next)))
+    ;; any other escape
+    (call $fail (i32.const 13) (i64.const 34)))
+  unreachable)
+
+;; read_string() -> the string whose opening quote is already consumed. A first
+;; pass counts the bytes, a second writes them into the new string, which is
+;; then checked as UTF-8. Error 13 on a bad literal.
+(func $read_string (export "read_string") (result i64)
+  (local $len i32)
+  (local $s i32)
+  (local $end i32)
+  (local.set $len (call $str_scan (i32.const 0)))
+  (local.set $end (global.get $sq_end))
+  (local.set $s (call $alloc (i32.add (i32.const 4) (local.get $len))))
+  (i32.store (local.get $s)
+    (i32.or (i32.shl (local.get $len) (i32.const 8)) (i32.const 4)))
+  (drop (call $str_scan (i32.add (local.get $s) (i32.const 4))))
+  (if (i32.eqz (call $utf8_valid (i32.add (local.get $s) (i32.const 4)) (local.get $len)))
+    (then (call $fail (i32.const 13) (i64.const 34))))
+  (global.set $rp (local.get $end))
+  (i64.extend_i32_u (local.get $s)))
+
 ;; read() -> one form; eof (26) at the end of input. Traps on a stray ')'.
 (func $read (export "read") (result i64)
   (local $c i32)
@@ -183,6 +349,10 @@
     (then
       (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
       (return (call $read_list))))
+  (if (i32.eq (local.get $c) (i32.const 34))              ;; a string
+    (then
+      (global.set $rp (i32.add (global.get $rp) (i32.const 1)))
+      (return (call $read_string))))
   (if (i32.eq (local.get $c) (i32.const 41))
     (then (call $fail (i32.const 13) (i64.const 34))))
   (if (call $at_dot)                                        ;; a dot outside a list
