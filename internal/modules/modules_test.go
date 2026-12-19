@@ -95,3 +95,66 @@ func TestRegistry(t *testing.T) {
 		t.Errorf("Modules() = %v", got)
 	}
 }
+
+func typedModule() Module {
+	return Module{Name: "T",
+		Exports:    []Export{{Name: "f", Argc: 1}},
+		Types:      []Type{{Name: "Box", Fields: []string{"a", "b"}}},
+		Interfaces: []Interface{{Name: "Namer", Methods: []Sig{{Name: "name", Argc: 1}}}},
+	}
+}
+
+func TestTypedSymbolsAndKey(t *testing.T) {
+	m := typedModule()
+	want := "(symbols T (key " + strconv.Itoa(int(m.Key())) + ") (imports) (exports (f 1) (name 1)) (types (Box (key " +
+		strconv.Itoa(int(m.Types[0].Key())) + ") (fields a b))) (interfaces (Namer (name 1))))"
+	if got := string(m.Symbols()); got != want {
+		t.Errorf("Symbols:\n got %s\nwant %s", got, want)
+	}
+	base := m.Key()
+	// anything in the interface changes the key
+	for name, change := range map[string]func(*Module){
+		"a field":         func(m *Module) { m.Types[0].Fields = []string{"a", "c"} },
+		"field order":     func(m *Module) { m.Types[0].Fields = []string{"b", "a"} },
+		"a type":          func(m *Module) { m.Types = nil },
+		"a method":        func(m *Module) { m.Interfaces[0].Methods[0].Argc = 2 },
+		"an interface":    func(m *Module) { m.Interfaces = nil },
+		"a method's name": func(m *Module) { m.Interfaces[0].Methods[0].Name = "label" },
+	} {
+		c := typedModule()
+		change(&c)
+		if c.Key() == base {
+			t.Errorf("changing %s does not change the key", name)
+		}
+	}
+	// a Go function is not part of the interface
+	c := typedModule()
+	c.Types[0].Methods = []Method{{Generic: "name", Fn: func(*Call, []Value) (Value, error) { return Value{}, nil }}}
+	if c.Key() != base {
+		t.Error("a method's function changes the key")
+	}
+}
+
+func TestValidateTypes(t *testing.T) {
+	if err := typedModule().Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*Module){
+		"lower-case type":      func(m *Module) { m.Types[0].Name = "box" },
+		"bad field":            func(m *Module) { m.Types[0].Fields = []string{"a b"} },
+		"percent in field":     func(m *Module) { m.Types[0].Fields = []string{"a%"} },
+		"duplicate field":      func(m *Module) { m.Types[0].Fields = []string{"a", "a"} },
+		"type is interface":    func(m *Module) { m.Types[0].Name = "Namer" },
+		"no receiver":          func(m *Module) { m.Interfaces[0].Methods[0].Argc = 0 },
+		"method is an export":  func(m *Module) { m.Exports[0].Name = "name" },
+		"unknown bare generic": func(m *Module) { m.Types[0].Methods = []Method{{Generic: "other"}} },
+		"bad qualified":        func(m *Module) { m.Types[0].Methods = []Method{{Generic: "x.y"}} },
+		"generic twice":        func(m *Module) { m.Types[0].Methods = []Method{{Generic: "name"}, {Generic: "name"}} },
+	} {
+		m := typedModule()
+		change(&m)
+		if m.Validate() == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}

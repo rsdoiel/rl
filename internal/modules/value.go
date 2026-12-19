@@ -17,13 +17,15 @@ type Runtime interface {
 	Call(name string, args ...uint64) (uint64, error)
 	// Memory is the runtime's linear memory.
 	Memory() api.Memory
+	// Type gives the descriptor and the field count of a registered record
+	// type by its qualified name (Io.File).
+	Type(name string) (descriptor uint64, fields int, ok bool)
 }
 
 // Kind says what a Value is.
 type Kind int
 
-// The kinds of a Value. Records, pairs and symbols are Other until the public
-// API DR gives Go code more of them.
+// The kinds of a Value.
 const (
 	Other Kind = iota
 	Int
@@ -35,9 +37,10 @@ const (
 	Symbol
 	Pair
 	Procedure
+	Record
 )
 
-var kindNames = [...]string{"other", "int", "bool", "nil", "unspecified", "string", "bytes", "symbol", "pair", "procedure"}
+var kindNames = [...]string{"other", "int", "bool", "nil", "unspecified", "string", "bytes", "symbol", "pair", "procedure", "record"}
 
 func (k Kind) String() string { return kindNames[k] }
 
@@ -63,6 +66,11 @@ const (
 type RLError struct {
 	Code  int
 	Value Value // the zero Value stands for unspecified
+	// Cause is the trap that raised the error when it came out of a call into
+	// rl made by a Go function (Call.CallGeneric). The host raises that trap
+	// again instead of making a new one, so the error is reported once and
+	// keeps its code and value. Go code leaves it alone.
+	Cause error
 }
 
 func (e *RLError) Error() string { return "rl error " + strconv.Itoa(e.Code) }
@@ -169,6 +177,8 @@ func (v Value) Kind() Kind {
 			return Procedure
 		case 4:
 			return String
+		case 5:
+			return Record
 		}
 	}
 	return Other
@@ -264,6 +274,10 @@ func (c *Call) Int(n int64) (Value, error) {
 	return Value{w: uint64(n)<<1 | 1, c: c}, nil
 }
 
+// Root keeps a word a Go function got from the runtime, such as the result of
+// a call into rl, on the stack until the call returns, and gives it as a Value.
+func (c *Call) Root(w uint64) (Value, error) { return c.root(w) }
+
 // Bool makes #t or #f.
 func (c *Call) Bool(b bool) Value {
 	if b {
@@ -358,4 +372,94 @@ func (c *Call) List(vals ...Value) (Value, error) {
 		}
 	}
 	return acc, nil
+}
+
+// recordFieldsAt is where a record's fields start from its address
+// (CONTRACT.md, unit 046: the header, then the descriptor at +8).
+const recordFieldsAt = 16
+
+/** TypeName gives the qualified name of a record's type, such as Io.File.
+ *
+ * Returns:
+ *   string — the name
+ *   error — an *RLError, code 11, unless the value is a record
+ *
+ * Example:
+ *   name, err := args[0].TypeName()
+ */
+func (v Value) TypeName() (string, error) {
+	if v.Kind() != Record {
+		return "", v.wrong()
+	}
+	_, _, addr, _ := v.header()
+	desc, ok := v.c.mem.ReadUint64Le(addr + 8)
+	if !ok || desc&7 != 4 {
+		return "", fmt.Errorf("a record has no type descriptor")
+	}
+	name, ok := v.c.mem.ReadUint64Le(uint32(desc) - 4)
+	if !ok {
+		return "", fmt.Errorf("a type descriptor is outside the runtime's memory")
+	}
+	return Value{w: name, c: v.c}.SymbolName()
+}
+
+/** Field gives field i of a record. The value stays valid as long as the
+ * record does.
+ *
+ * Returns:
+ *   Value — the field
+ *   error — an *RLError: code 11 unless the value is a record, code 12 for an
+ *     index outside the record
+ *
+ * Example:
+ *   id, err := args[0].Field(0)
+ */
+func (v Value) Field(i int) (Value, error) {
+	if v.Kind() != Record {
+		return Value{}, v.wrong()
+	}
+	_, n, addr, _ := v.header()
+	if i < 0 || i >= int(n) {
+		return Value{}, &RLError{Code: 12, Value: v}
+	}
+	w, ok := v.c.mem.ReadUint64Le(addr + recordFieldsAt + 8*uint32(i))
+	if !ok {
+		return Value{}, fmt.Errorf("a record is outside the runtime's memory")
+	}
+	return Value{w: w, c: v.c}, nil
+}
+
+/** MakeRecord makes a record of a type registered with the session, by its
+ * qualified name. The count of fields must be the type's.
+ *
+ * Returns:
+ *   Value — the record, rooted until the call returns
+ *   error — an *RLError, code 12, when the count is wrong; a plain error for
+ *     a type that is not registered
+ *
+ * Example:
+ *   f, err := c.MakeRecord("Io.File", id)
+ */
+func (c *Call) MakeRecord(typeName string, fields ...Value) (Value, error) {
+	desc, n, ok := c.rt.Type(typeName)
+	if !ok {
+		return Value{}, fmt.Errorf("the record type %s is not registered", typeName)
+	}
+	if len(fields) != n {
+		return Value{}, &RLError{Code: 12}
+	}
+	w, err := c.rt.Call("make_record", desc, uint64(n)<<1|1)
+	if err != nil {
+		return Value{}, err
+	}
+	r, err := c.root(w)
+	if err != nil {
+		return Value{}, err
+	}
+	for i, f := range fields {
+		if _, err := c.rt.Call("record_set", w, desc, uint64(i)<<1|1, f.word()); err != nil {
+			return Value{}, err
+		}
+	}
+	return r, nil
 }

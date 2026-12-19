@@ -30,10 +30,80 @@ type Export struct {
 	Fn Func
 }
 
+// Type is a record type of a virtual module (DR-0053): a name without the
+// module prefix and the field names in order. A program sees an ordinary
+// record; the Go state of a type is a fixnum field holding an index into a
+// table the module owns.
+type Type struct {
+	Name   string
+	Fields []string
+	// Methods are the Go functions that implement generics for the type. The
+	// receiver is args[0].
+	Methods []Method
+}
+
+// Method binds a Go function as a type's implementation of a generic.
+// Generic is a bare name for a method of one of this module's interfaces, or
+// Module.name for another module's. Fn may be nil in a registry that is only
+// read for symbol forms; a session refuses it.
+type Method struct {
+	Generic string
+	Fn      Func
+}
+
+// Interface is a set of generic procedures, each with its argument count, the
+// receiver counted (Io.Writer is (write 2)). The registration exports each as
+// a dispatcher; none is listed in Exports.
+type Interface struct {
+	Name    string
+	Methods []Sig
+}
+
+// Sig is a method of an interface: a name and an argument count.
+type Sig struct {
+	Name string
+	Argc int
+}
+
 // Module is a virtual module.
 type Module struct {
-	Name    string
-	Exports []Export
+	Name       string
+	Exports    []Export
+	Types      []Type
+	Interfaces []Interface
+}
+
+/** AllExports gives the exports the module has as a program sees them: the
+ * declared ones, then one for each method of each interface, which the session
+ * makes into a dispatcher. Those have no Fn.
+ *
+ * Example:
+ *   for _, e := range m.AllExports() { ... }
+ */
+func (m Module) AllExports() []Export {
+	out := append([]Export(nil), m.Exports...)
+	for _, i := range m.Interfaces {
+		for _, g := range i.Methods {
+			out = append(out, Export{Name: g.Name, Argc: g.Argc})
+		}
+	}
+	return out
+}
+
+/** Key is the layout key of a type: FNV-1a of its field names in order,
+ * masked to 31 bits. Compiled importers read it from the symbol form and the
+ * session gives it to make_type, so the two agree.
+ *
+ * Example:
+ *   k := t.Key()
+ */
+func (t Type) Key() int32 {
+	h := fnv.New32a()
+	for _, f := range t.Fields {
+		h.Write([]byte(f))
+		h.Write([]byte{0})
+	}
+	return int32(h.Sum32() & 0x7FFFFFFF)
 }
 
 // badChars may not be in a module or export name.
@@ -70,6 +140,73 @@ func (m Module) Validate() error {
 		}
 		seen[e.Name] = true
 	}
+	return m.validateTypes(seen)
+}
+
+func isModuleName(n string) bool { return validName(n) && n[0] >= 'A' && n[0] <= 'Z' }
+
+// validateTypes checks the types and interfaces; names holds the export names.
+func (m Module) validateTypes(names map[string]bool) error {
+	declared := map[string]bool{}
+	for _, i := range m.Interfaces {
+		if !isModuleName(i.Name) {
+			return fmt.Errorf("%s: %q is not an interface name", m.Name, i.Name)
+		}
+		if declared[i.Name] || names[i.Name] {
+			return fmt.Errorf("%s: %s is declared twice", m.Name, i.Name)
+		}
+		declared[i.Name] = true
+	}
+	generics := map[string]bool{} // the methods of the interfaces
+	for _, i := range m.Interfaces {
+		for _, g := range i.Methods {
+			switch {
+			case !validName(g.Name):
+				return fmt.Errorf("%s.%s: %q is not a method name", m.Name, i.Name, g.Name)
+			case g.Argc < 1:
+				return fmt.Errorf("%s.%s.%s: the argument count is %d, the receiver counts", m.Name, i.Name, g.Name, g.Argc)
+			case generics[g.Name] || names[g.Name]:
+				return fmt.Errorf("%s: the name %s is used twice", m.Name, g.Name)
+			}
+			generics[g.Name] = true
+		}
+	}
+	for _, t := range m.Types {
+		if !isModuleName(t.Name) {
+			return fmt.Errorf("%s: %q is not a type name", m.Name, t.Name)
+		}
+		if declared[t.Name] || names[t.Name] {
+			return fmt.Errorf("%s: %s is declared twice", m.Name, t.Name)
+		}
+		declared[t.Name] = true
+		fields := map[string]bool{}
+		for _, f := range t.Fields {
+			if !validName(f) || strings.ContainsAny(f, "%") {
+				return fmt.Errorf("%s.%s: %q is not a field name", m.Name, t.Name, f)
+			}
+			if fields[f] {
+				return fmt.Errorf("%s.%s: the field %s is named twice", m.Name, t.Name, f)
+			}
+			fields[f] = true
+		}
+		bound := map[string]bool{}
+		for _, meth := range t.Methods {
+			switch {
+			case bound[meth.Generic]:
+				return fmt.Errorf("%s.%s: a method for %s is given twice", m.Name, t.Name, meth.Generic)
+			case !strings.Contains(meth.Generic, "."):
+				if !generics[meth.Generic] {
+					return fmt.Errorf("%s.%s: %s is not a method of an interface of %s", m.Name, t.Name, meth.Generic, m.Name)
+				}
+			default:
+				mod, name, _ := strings.Cut(meth.Generic, ".")
+				if !isModuleName(mod) || !validName(name) {
+					return fmt.Errorf("%s.%s: %q is not Module.name", m.Name, t.Name, meth.Generic)
+				}
+			}
+			bound[meth.Generic] = true
+		}
+	}
 	return nil
 }
 
@@ -81,14 +218,28 @@ func (m Module) Validate() error {
  *   k := m.Key()
  */
 func (m Module) Key() int32 {
-	pairs := make([]string, len(m.Exports))
-	for i, e := range m.Exports {
+	all := m.AllExports()
+	pairs := make([]string, len(all))
+	for i, e := range all {
 		pairs[i] = e.Name + "/" + strconv.Itoa(e.Argc)
 		if e.Rest {
 			pairs[i] += "+"
 		}
 	}
 	sort.Strings(pairs)
+	// the types and interfaces, which add nothing for a module without them
+	for _, t := range m.Types {
+		pairs = append(pairs, "type "+t.Name+"/"+strings.Join(t.Fields, ","))
+	}
+	for _, i := range m.Interfaces {
+		var sigs []string
+		for _, g := range i.Methods {
+			sigs = append(sigs, g.Name+"/"+strconv.Itoa(g.Argc))
+		}
+		sort.Strings(sigs)
+		pairs = append(pairs, "interface "+i.Name+"/"+strings.Join(sigs, ","))
+	}
+	sort.Strings(pairs[len(all):])
 	h := fnv.New32a()
 	h.Write([]byte(m.Name))
 	for _, p := range pairs {
@@ -107,14 +258,37 @@ func (m Module) Key() int32 {
 func (m Module) Symbols() []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "(symbols %s (key %d) (imports) (exports", m.Name, m.Key())
-	for _, e := range m.Exports {
+	for _, e := range m.AllExports() {
 		if e.Rest {
 			fmt.Fprintf(&b, " (%s %d rest)", e.Name, e.Argc)
 		} else {
 			fmt.Fprintf(&b, " (%s %d)", e.Name, e.Argc)
 		}
 	}
-	b.WriteString("))")
+	b.WriteString(")")
+	if len(m.Types) > 0 {
+		b.WriteString(" (types")
+		for _, t := range m.Types {
+			fmt.Fprintf(&b, " (%s (key %d) (fields", t.Name, t.Key())
+			for _, f := range t.Fields {
+				b.WriteString(" " + f)
+			}
+			b.WriteString("))")
+		}
+		b.WriteString(")")
+	}
+	if len(m.Interfaces) > 0 {
+		b.WriteString(" (interfaces")
+		for _, i := range m.Interfaces {
+			b.WriteString(" (" + i.Name)
+			for _, g := range i.Methods {
+				fmt.Fprintf(&b, " (%s %d)", g.Name, g.Argc)
+			}
+			b.WriteString(")")
+		}
+		b.WriteString(")")
+	}
+	b.WriteString(")")
 	return []byte(b.String())
 }
 

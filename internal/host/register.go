@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -21,6 +22,10 @@ type runtimeOf struct{ s *Session }
 
 func (r runtimeOf) Call(name string, args ...uint64) (uint64, error) { return r.s.call(name, args...) }
 func (r runtimeOf) Memory() api.Memory                               { return r.s.runtime.Memory() }
+func (r runtimeOf) Type(name string) (uint64, int, bool) {
+	t, ok := r.s.types[name]
+	return t.desc, t.fields, ok
+}
 
 /** Register adds a virtual module to the session (DR-0050). Its exports are
  * bound as Name.export, so a program sees ordinary procedures, and a module
@@ -59,13 +64,54 @@ func (s *Session) Register(m modules.Module) error {
 	if len(s.loaded) > 0 {
 		return fmt.Errorf("the module %s is registered after %s was loaded; register before loading", m.Name, s.Loaded()[0])
 	}
-	if n := len(m.Exports); n > 0 {
+	// the entries behind the table slots: the exports (an interface method is
+	// a dispatcher), then one for each method of each type
+	entries := m.Exports
+	for _, i := range m.Interfaces {
+		for _, g := range i.Methods {
+			entries = append(entries, modules.Export{Name: g.Name, Argc: g.Argc, Fn: s.dispatcher(m.Name + "." + g.Name)})
+		}
+	}
+	type bound struct {
+		typ     string // the qualified type
+		generic string // the qualified generic
+	}
+	var binds []bound
+	for _, t := range m.Types {
+		for _, meth := range t.Methods {
+			if meth.Fn == nil {
+				return fmt.Errorf("%s.%s: the method for %s has no function", m.Name, t.Name, meth.Generic)
+			}
+			generic, argc, err := s.genericOf(m, meth.Generic)
+			if err != nil {
+				return fmt.Errorf("%s.%s: %w", m.Name, t.Name, err)
+			}
+			entries = append(entries, modules.Export{Argc: argc, Fn: meth.Fn})
+			binds = append(binds, bound{m.Name + "." + t.Name, generic})
+		}
+	}
+	var types []typeInfo
+	for _, t := range m.Types {
+		name, err := s.internName(m.Name + "." + t.Name)
+		if err != nil {
+			return err
+		}
+		desc, err := s.call("make_type", name, uint64(t.Key())<<1|1)
+		if err != nil {
+			return fmt.Errorf("registering %s: %w", m.Name, err)
+		}
+		types = append(types, typeInfo{name: m.Name + "." + t.Name, desc: desc, fields: len(t.Fields)})
+	}
+	for _, t := range types {
+		s.types[t.name] = t
+	}
+	if n := len(entries); n > 0 {
 		first, err := s.call("slots_reserve", uint64(n))
 		if err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
 		b := s.rt.NewHostModuleBuilder("rlhost." + m.Name)
-		for i, e := range m.Exports {
+		for i, e := range entries {
 			b.NewFunctionBuilder().
 				WithGoModuleFunction(s.hostFunction(m.Name, e),
 					[]api.ValueType{api.ValueTypeI64, api.ValueTypeI32}, []api.ValueType{api.ValueTypeI64}).
@@ -74,16 +120,17 @@ func (s *Session) Register(m modules.Module) error {
 		if _, err := b.Instantiate(s.ctx); err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
-		glue := glueModule("rlhost."+m.Name, len(m.Exports), uint32(first))
+		glue := glueModule("rlhost."+m.Name, n, uint32(first))
 		if _, err := s.rt.InstantiateWithConfig(s.ctx, glue, wazero.NewModuleConfig().WithName("glue."+m.Name).WithStartFunctions()); err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
-		for i, e := range m.Exports {
+		exports := len(entries) - len(binds)
+		for i := 0; i < exports; i++ {
 			proc, err := s.call("make_compiled", first+uint64(i), 0)
 			if err != nil {
 				return err
 			}
-			sym, err := s.internName(m.Name + "." + e.Name)
+			sym, err := s.internName(m.Name + "." + entries[i].Name)
 			if err != nil {
 				return err
 			}
@@ -91,9 +138,95 @@ func (s *Session) Register(m modules.Module) error {
 				return err
 			}
 		}
+		for i, b := range binds {
+			proc, err := s.call("make_compiled", first+uint64(exports+i), 0)
+			if err != nil {
+				return err
+			}
+			g, err := s.internName(b.generic)
+			if err != nil {
+				return err
+			}
+			if _, err := s.call("method_define", g, s.types[b.typ].desc, proc); err != nil {
+				return err
+			}
+		}
 	}
 	s.virtual[m.Name] = m
 	return nil
+}
+
+// typeInfo is a registered record type: its descriptor and field count.
+type typeInfo struct {
+	name   string
+	desc   uint64
+	fields int
+}
+
+// genericOf resolves the Generic of a method of module m: a bare name is a
+// method of one of m's interfaces, Module.name one of a registered module's.
+// It gives the qualified name and the argument count.
+func (s *Session) genericOf(m modules.Module, generic string) (string, int, error) {
+	find := func(mod modules.Module, name string) (int, bool) {
+		for _, i := range mod.Interfaces {
+			for _, g := range i.Methods {
+				if g.Name == name {
+					return g.Argc, true
+				}
+			}
+		}
+		return 0, false
+	}
+	if !strings.Contains(generic, ".") {
+		argc, ok := find(m, generic)
+		if !ok {
+			return "", 0, fmt.Errorf("%s is not a method of an interface of %s", generic, m.Name)
+		}
+		return m.Name + "." + generic, argc, nil
+	}
+	modName, name, _ := strings.Cut(generic, ".")
+	other, ok := s.virtual[modName]
+	if !ok {
+		return "", 0, fmt.Errorf("%s: the module %s is not registered", generic, modName)
+	}
+	argc, ok := find(other, name)
+	if !ok {
+		return "", 0, fmt.Errorf("%s is not a method of an interface of %s", name, modName)
+	}
+	return generic, argc, nil
+}
+
+// dispatcher is the Go function of an interface method: it finds the
+// receiver's method of the generic and calls it with all the arguments, as the
+// generic the compiler writes for an interface does.
+func (s *Session) dispatcher(generic string) modules.Func {
+	return func(c *modules.Call, args []modules.Value) (modules.Value, error) {
+		g, err := s.internName(generic)
+		if err != nil {
+			return modules.Value{}, err
+		}
+		proc, err := s.call("method_find", g, args[0].Word())
+		if err != nil {
+			return modules.Value{}, s.trapped(err)
+		}
+		words := make([]uint64, len(args))
+		for i, a := range args {
+			words[i] = a.Word()
+		}
+		w, err := s.invoke(proc, words...)
+		if err != nil {
+			return modules.Value{}, err
+		}
+		return c.Root(w)
+	}
+}
+
+// trapped makes the *modules.RLError of a trap in rl code: the code and value
+// the runtime holds, and the trap itself, which the host raises again.
+func (s *Session) trapped(err error) error {
+	code, _ := s.call("err_code")
+	val, _ := s.call("err_value")
+	return &modules.RLError{Code: int(code), Value: modules.NewCall(runtimeOf{s}).Arg(val), Cause: err}
 }
 
 /** Provides says whether a virtual module of that name is registered.
@@ -153,6 +286,9 @@ func (s *Session) hostFunction(module string, e modules.Export) api.GoModuleFunc
 func (s *Session) raise(err error) {
 	code, value := uint64(hostErrorCode), uint64(34)
 	var rl *modules.RLError
+	if errors.As(err, &rl) && rl.Cause != nil {
+		panic(rl.Cause) // a trap from rl code called by Go: already raised and reported
+	}
 	if errors.As(err, &rl) {
 		code, value = uint64(rl.Code), rl.Value.Word()
 	} else if msg, merr := modules.NewCall(runtimeOf{s}).String(err.Error()); merr == nil {
@@ -200,6 +336,48 @@ func glueModule(host string, n int, first uint32) []byte {
 		el = append(el, uleb(uint32(i))...)
 	}
 	section(9, el)
+	return out
+}
+
+// invokeModule encodes the small Wasm module that lets Go call an rl
+// procedure: it imports the table and code_of from the runtime and exports
+// invoke(f, argc) -> value, which is what a compiled call site does, a
+// call_indirect through slot code_of(f) with (f, argc). The caller has pushed
+// the arguments, and the callee removes them (CONTRACT.md, "Calling
+// procedures"). It is how Call.CallGeneric re-enters rl from a Go function.
+func invokeModule() []byte {
+	out := []byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00}
+	section := func(id byte, body []byte) {
+		out = append(out, id)
+		out = append(out, uleb(uint32(len(body)))...)
+		out = append(out, body...)
+	}
+	name := func(b []byte, s string) []byte {
+		b = append(b, uleb(uint32(len(s)))...)
+		return append(b, s...)
+	}
+	// types: 0 is (i64 i32) -> i64, 1 is (i64) -> i32
+	section(1, []byte{2, 0x60, 2, 0x7E, 0x7F, 1, 0x7E, 0x60, 1, 0x7E, 1, 0x7F})
+	imp := uleb(2)
+	imp = name(imp, "rl")
+	imp = name(imp, "table")
+	imp = append(imp, 0x01, 0x70, 0x00)
+	imp = append(imp, uleb(8192)...)
+	imp = name(imp, "rl")
+	imp = name(imp, "code_of")
+	imp = append(imp, 0x00, 0x01)
+	section(2, imp)
+	section(3, []byte{1, 0x00}) // one function, of type 0
+	exp := uleb(1)
+	exp = name(exp, "invoke")
+	exp = append(exp, 0x00, 0x01) // function 1 (0 is the import)
+	section(7, exp)
+	body := []byte{0x00, // no locals
+		0x20, 0x00, 0x20, 0x01, // f, argc
+		0x20, 0x00, 0x10, 0x00, // code_of(f)
+		0x11, 0x00, 0x00, // call_indirect type 0, table 0
+		0x0B}
+	section(10, append(uleb(1), append(uleb(uint32(len(body))), body...)...))
 	return out
 }
 

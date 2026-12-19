@@ -54,6 +54,7 @@ type Session struct {
 	loaded  map[string]*loadedModule
 	gens    map[string]int            // loads of each name so far
 	virtual map[string]modules.Module // registered virtual modules (DR-0050)
+	types   map[string]typeInfo       // registered record types by qualified name (DR-0053)
 	count   int
 }
 
@@ -94,10 +95,14 @@ func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) 
 		return nil, fmt.Errorf("loading the runtime: %w", err)
 	}
 	s := &Session{ctx: ctx, rt: rt, runtime: runtime,
-		loaded: map[string]*loadedModule{}, gens: map[string]int{}, virtual: map[string]modules.Module{}}
+		loaded: map[string]*loadedModule{}, gens: map[string]int{}, virtual: map[string]modules.Module{}, types: map[string]typeInfo{}}
 	if _, err := s.call("rt_init"); err != nil {
 		rt.Close(ctx)
 		return nil, err
+	}
+	if _, err := rt.InstantiateWithConfig(ctx, invokeModule(), wazero.NewModuleConfig().WithName("invoke").WithStartFunctions()); err != nil {
+		rt.Close(ctx)
+		return nil, fmt.Errorf("loading the call path: %w", err)
 	}
 	return s, nil
 }
@@ -114,6 +119,28 @@ func (s *Session) call(name string, args ...uint64) (uint64, error) {
 	r, err := s.runtime.ExportedFunction(name).Call(s.ctx, args...)
 	if err != nil || len(r) == 0 {
 		return 0, err
+	}
+	return r[0], nil
+}
+
+// invoke applies the rl procedure f to args and returns its value: the
+// arguments are pushed, then the table slot of f is called with (f, argc), as
+// a compiled call site does. It may be called from inside a Go function that
+// is itself running under an rl call (a re-entrant call).
+func (s *Session) invoke(f uint64, args ...uint64) (uint64, error) {
+	for _, a := range args {
+		if _, err := s.call("push", a); err != nil {
+			return 0, err
+		}
+	}
+	r, err := s.rt.Module("invoke").ExportedFunction("invoke").Call(s.ctx, f, uint64(len(args)))
+	if err != nil {
+		// the called code trapped: say what it raised, and leave the stack
+		// for the outer guard to cut back
+		return 0, s.trapped(err)
+	}
+	if len(r) == 0 {
+		return 0, nil
 	}
 	return r[0], nil
 }
