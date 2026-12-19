@@ -152,4 +152,37 @@ Brl error 1: unused-import
 == a record (DR-0051): the descriptor is made from the qualified name and the layout key
 (module Geo (export make-Point) (record Point x y))
 --
-(module Geo (key 156860127) (imports) (exports (make-Point 2)) (own Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (program (Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (Geo.Point) ((2 #f 3 () 0 (let ((2 (prim %make-record (global Point%type) (imm 2)))) (seq (prim %record-set! (local 2) (global Point%type) (imm 0) (local 0)) (prim %record-set! (local 2) (global Point%type) (imm 1) (local 1)) (local 2)))) (1 #f 1 () 0 (prim %record-is (local 0) (global Point%type))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 0))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 0) (local 1))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 1))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 1) (local 1)))) (0 () (define Point%type (prim %type (constant 0) (imm 444252852))) (define make-Point (closure 0)) (define Point? (closure 1)) (define Point-x (closure 2)) (define set-Point-x! (closure 3)) (define Point-y (closure 4)) (define set-Point-y! (closure 5)))) ((Point (key 444252852) (fields x y))))
+(module Geo (key 156860127) (imports) (exports (make-Point 2)) (own Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (program (Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (Geo.Point) ((2 #f 3 () 0 (let ((2 (prim %make-record (global Point%type) (imm 2)))) (seq (prim %record-set! (local 2) (global Point%type) (imm 0) (local 0)) (prim %record-set! (local 2) (global Point%type) (imm 1) (local 1)) (local 2)))) (1 #f 1 () 0 (prim %record-is (local 0) (global Point%type))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 0))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 0) (local 1))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 1))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 1) (local 1)))) (0 () (define Point%type (prim %type (constant 0) (imm 444252852))) (define make-Point (closure 0)) (define Point? (closure 1)) (define Point-x (closure 2)) (define set-Point-x! (closure 3)) (define Point-y (closure 4)) (define set-Point-y! (closure 5)))) ((types (Point (key 444252852) (fields x y)))))
+
+== a method of an import's generic installs under its full name (DR-0051)
+(symbols Io (key 1) (imports) (exports (write 2)) (interfaces (Writer (write 2))))
+(module Geo (import Io) (record Buf data) (method Buf (Io.write b s) s))
+--
+(module Geo (key 1374619869) (imports (Io 1)) (exports) (own Buf%type make-Buf Buf? Buf-data set-Buf-data!) (program (Buf%type make-Buf Buf? Buf-data set-Buf-data!) (Geo.Buf Io.write) ((1 #f 2 () 0 (let ((1 (prim %make-record (global Buf%type) (imm 1)))) (seq (prim %record-set! (local 1) (global Buf%type) (imm 0) (local 0)) (local 1)))) (1 #f 1 () 0 (prim %record-is (local 0) (global Buf%type))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Buf%type) (imm 0))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Buf%type) (imm 0) (local 1))) (2 #f 2 () 0 (local 1))) (0 () (define Buf%type (prim %type (constant 0) (imm 109320266))) (define make-Buf (closure 0)) (define Buf? (closure 1)) (define Buf-data (closure 2)) (define set-Buf-data! (closure 3)) (prim %method-define (constant 1) (global Buf%type) (closure 4)))) ((types (Buf (key 109320266) (fields data)))))
+
+== a method of an interface of the module itself uses the bare name
+(module Io (export write) (interface Writer (write 2)) (record Buf) (method Buf (write b s) s))
+--
+(module Io (key 1867930057) (imports) (exports (write 2)) (own write Writer? Buf%type make-Buf Buf?) (program (write Writer? Buf%type make-Buf Buf?) (Io.write Io.Buf) ((2 #f 2 () 0 (call (prim %method-find (constant 0) (local 0)) (local 0) (local 1))) (1 #f 1 () 0 (if (prim %method-has (constant 0) (local 0)) (imm #t) (imm #f))) (0 #f 1 () 0 (let ((0 (prim %make-record (global Buf%type) (imm 0)))) (local 0))) (1 #f 1 () 0 (prim %record-is (local 0) (global Buf%type))) (2 #f 2 () 0 (local 1))) (0 () (define write (closure 0)) (define Writer? (closure 1)) (define Buf%type (prim %type (constant 1) (imm 10321))) (define make-Buf (closure 2)) (define Buf? (closure 3)) (prim %method-define (constant 0) (global Buf%type) (closure 4)))) ((types (Buf (key 10321) (fields))) (interfaces (Writer (write 2)))))
+
+== a method of a generic no import has
+(symbols Io (key 1) (imports) (exports (write 2) (other 1)) (interfaces (Writer (write 2))))
+(module Geo (import Io) (record Buf) (method Buf (Io.other b) b))
+--
+Io.otherrl error 1: unknown-method
+
+== a method of a module that is not imported
+(module Geo (record Buf) (method Buf (Io.write b s) s))
+--
+Io.writerl error 1: unknown-method
+
+== a bare method that no interface of the module has
+(module Geo (record Buf) (method Buf (write b s) s))
+--
+writerl error 1: unknown-method
+
+== a method with the wrong number of arguments
+(symbols Io (key 1) (imports) (exports (write 2)) (interfaces (Writer (write 2))))
+(module Geo (import Io) (record Buf) (method Buf (Io.write b) b))
+--
+Io.writerl error 1: method-arity

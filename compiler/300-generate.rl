@@ -275,6 +275,7 @@
           (write-string . write_string)
           (%type . make_type) (%make-record . make_record)
           (%record-ref . record_ref) (%record-set! . record_set)
+          (%method-define . method_define) (%method-find . method_find)
           (bytevector->symbol . bytevector_to_symbol)
           (eval . eval))))
 
@@ -282,7 +283,8 @@
 (define c:predicate-names
   (quote ((eq? . eq) (null? . is_nil) (pair? . is_pair) (number? . is_fix)
           (symbol? . is_symbol) (bytevector? . is_bytevector)
-          (string? . is_string) (eof-object? . is_eof) (%record-is . record_is))))
+          (string? . is_string) (eof-object? . is_eof) (%record-is . record_is)
+          (%method-has . method_has))))
 
 (define (c:conses n)
   (c:append-map (lambda (i) (c:call (quote cons))) (c:range 0 n)))

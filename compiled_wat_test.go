@@ -97,7 +97,8 @@ bytevector_ref vv v, bytevector_set vvv v, symbol_bytes v v, read_datum - v, wri
 write_value v v, write_error v v, global_bind v -, slots_reserve w w, is_string v w,
 make_string ww v, string_length v v, string_ref vv v, string_append v v, string_to_bytevector v v,
 bytevector_to_string v v, write_string v v, bytevector_to_symbol v v, make_type vv v, make_record vv v,
-record_ref vvv v, record_set vvvv v, record_is vv w`
+record_ref vvv v, record_set vvvv v, record_is vv w, method_define vvv v,
+method_find vv v, method_has vv w`
 
 // watTypes spells out the letters of an entry in imports.
 func watTypes(letters string) string {

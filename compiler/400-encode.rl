@@ -76,7 +76,8 @@
           (bytevector_to_symbol (i64) (i64))
           (make_type (i64 i64) (i64)) (make_record (i64 i64) (i64))
           (record_ref (i64 i64 i64) (i64)) (record_set (i64 i64 i64 i64) (i64))
-          (record_is (i64 i64) (i32)))))
+          (record_is (i64 i64) (i32)) (method_define (i64 i64 i64) (i64))
+          (method_find (i64 i64) (i64)) (method_has (i64 i64) (i32)))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))

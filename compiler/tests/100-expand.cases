@@ -141,3 +141,13 @@
 (define (f) (record P x))
 --
 (record P x)rl error 1: record-below-top-level
+
+== an interface and a method are for modules (DR-0051)
+(interface I (m 1))
+--
+(interface I (m 1))rl error 1: interface-outside-module
+
+== a method outside a module
+(method P (g p) p)
+--
+(method P (g p) p)rl error 1: method-outside-module

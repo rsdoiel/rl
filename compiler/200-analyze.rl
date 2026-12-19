@@ -31,6 +31,7 @@
           (symbol->bytevector 1 1) (read 0 0) (eof-object? 1 1)
           (write-bytevector 1 1) (write 1 1) (write-error 1 1)
           (%make-record 2 2) (%record-ref 3 3) (%record-set! 4 4) (%record-is 2 2)
+          (%method-define 3 3) (%method-find 2 2) (%method-has 2 2)
           (string? 1 1) (string-length 1 1) (string-byte-ref 2 2)
           (string-append 0 -1) (string->bytevector 1 1)
           (bytevector->string 1 1) (write-string 1 1) (bytevector->symbol 1 1))))
@@ -236,6 +237,7 @@
 (define (c:application form head env)
   (c:cond
     ((eq? head (quote %type)) (c:analyze-type form))
+    ((c:generic-head? head) (c:analyze-generic form env))
     ((c:direct? head (length (cdr form)) env)
      (cons (quote prim) (cons head (c:analyze-list (cdr form) env))))
     (else (cons (quote call) (c:analyze-list form env)))))
@@ -250,6 +252,89 @@
                 (c:literal (c:sym c:module-name "." name) form)
                 (list (quote imm) (car (cdr (car (cdr entry))))))
           (c:fail form (quote no-such-record))))))
+
+(define (c:generic-head? head)
+  (c:or (eq? head (quote %method-find))
+        (c:or (eq? head (quote %method-has)) (eq? head (quote %method-define)))))
+
+; (%method-find (quote m) ...) names the generic in full: m as written when it
+; has a dot, else Module.m. The table of methods is keyed by that symbol.
+(define (c:analyze-generic form env)
+  (cons (quote prim)
+        (cons (car form)
+              (c:analyze-list
+                (cons (list (quote quote) (c:qualify (car (cdr (car (cdr form))))))
+                      (cdr (cdr form)))
+                env))))
+
+(define (c:qualify generic)
+  (if (c:dot? (symbol->bytevector generic) 0)
+      generic
+      (c:sym c:module-name "." generic)))
+
+; the position of the first dot of bytes at or after i, or #f
+(define (c:dot-index bytes i)
+  (c:cond ((not (< i (bytevector-length bytes))) #f)
+          ((= (bytevector-u8-ref bytes i) 46) i)
+          (else (c:dot-index bytes (+ i 1)))))
+
+; the bytes from i up to end, as a symbol
+(define (c:slice-sym bytes i end)
+  (let ((out (make-bytevector (- end i))))
+    (c:copy-slice bytes out i end 0)
+    (bytevector->symbol out)))
+
+(define (c:copy-slice from out i end at)
+  (if (< i end)
+      (begin
+        (bytevector-u8-set! out at (bytevector-u8-ref from i))
+        (c:copy-slice from out (+ i 1) end (+ at 1)))
+      #f))
+
+; the interfaces clause of a symbol file, or ()
+(define (c:interfaces-of file)
+  (let ((clause (c:assq (quote interfaces) (cdr file))))
+    (if clause (cdr clause) (quote ()))))
+
+; the argument count the interfaces give method m, or #f
+(define (c:method-argc interfaces m)
+  (c:cond ((null? interfaces) #f)
+          ((c:assq m (cdr (car interfaces)))
+           (car (cdr (c:assq m (cdr (car interfaces))))))
+          (else (c:method-argc (cdr interfaces) m))))
+
+; the argument count of generic g, written as in a method form: Module.m for
+; the generic of an import, or m for one of this module. #f if there is none.
+(define (c:generic-argc g own files imports)
+  (let ((bytes (symbol->bytevector g)))
+    (let ((dot (c:dot-index bytes 0)))
+      (c:cond
+        ((not dot) (c:method-argc own g))
+        ((c:memq (c:slice-sym bytes 0 dot) imports)
+         (c:method-argc
+           (c:interfaces-of (c:symbol-file (c:slice-sym bytes 0 dot) files))
+           (c:slice-sym bytes (+ dot 1) (bytevector-length bytes))))
+        (else #f)))))
+
+; each method (generic type argc) of the module has a generic and the same count
+(define (c:check-methods methods own files imports)
+  (c:cond
+    ((null? methods) #t)
+    (else
+     (let ((argc (c:generic-argc (car (car methods)) own files imports)))
+       (c:cond
+         ((not argc) (c:fail (car (car methods)) (quote unknown-method)))
+         ((not (= argc (car (cdr (cdr (car methods))))))
+          (c:fail (car (car methods)) (quote method-arity)))
+         (else (c:check-methods (cdr methods) own files imports)))))))
+
+; the generics that methods take from imports, written in full, so that an
+; import used only so is used (DR-0046)
+(define (c:imported-generics methods)
+  (c:cond ((null? methods) (quote ()))
+          ((c:dot-index (symbol->bytevector (car (car methods))) 0)
+           (cons (car (car methods)) (c:imported-generics (cdr methods))))
+          (else (c:imported-generics (cdr methods)))))
 
 ; a record's entry in the symbol form: its layout key hashes the field names
 (define (c:type-entry record)
@@ -355,7 +440,7 @@
 ; imports, each a (symbols name (key k) (imports ...) (exports entry ...)), and
 ; then the module. It gives
 ;   (module name (key k) (imports (name key) ...) (exports entry ...)
-;     (own name ...) program types)
+;     (own name ...) program clauses)
 ; An entry is (name), (name n) or (name n rest): a variable, or a procedure of n
 ; arguments, at least n with rest. main, if the module defines it, is private
 ; and a procedure of no arguments (DR-0042). own is what the module defines; the other
@@ -375,32 +460,39 @@
         (exports (car (cdr (cdr parts))))
         (defs (car (cdr (cdr (cdr parts)))))
         (init (car (cdr (cdr (cdr (cdr parts))))))
-        (records (car (cdr (cdr (cdr (cdr (cdr parts))))))))
+        (declared (car (cdr (cdr (cdr (cdr (cdr parts))))))))
+    (c:analyze-declared name imports exports defs init
+                        (car declared) (car (cdr declared)) (car (cdr (cdr declared)))
+                        files)))
+
+(define (c:analyze-declared name imports exports defs init records methods interfaces files)
     (let ((own (c:map (lambda (d) (car (cdr d))) defs))
           (used (c:map (lambda (i) (c:symbol-file i files)) imports))
           (types (c:map c:type-entry records)))
       (set! c:module-name name)
       (set! c:record-types types)
       (c:check-definitions own)
+      (c:check-methods methods interfaces used imports)
       (c:check-main own exports defs)
       (let ((program (c:analyze-program (c:revappend (c:reverse defs) init))))
         (c:check-set c:assigned own used)
         (c:check-globals (car (cdr program)) own used)
-        (c:check-used used (car (cdr program)))
+        (c:check-used used (append (car (cdr program)) (c:imported-generics methods)))
         (let ((entries (c:map (lambda (e) (c:export-entry e defs)) exports)))
           (list (quote module) name
                 (list (quote key)
-                      (c:interface-key name (append entries (c:types-clause types))))
+                      (c:interface-key name (append entries (c:clauses types interfaces))))
                 (cons (quote imports) (c:map c:import-key used))
                 (cons (quote exports) entries)
                 (cons (quote own) own)
                 program
-                types))))))
+                (c:clauses types interfaces))))))
 
-; the types part of the symbol form, and of what the interface key hashes, when
-; there are any
-(define (c:types-clause types)
-  (if (null? types) (quote ()) (list (cons (quote types) types))))
+; the types and interfaces clauses of the symbol form, which the interface key
+; hashes too, each only when there is something in it
+(define (c:clauses types interfaces)
+  (append (if (null? types) (quote ()) (list (cons (quote types) types)))
+          (if (null? interfaces) (quote ()) (list (cons (quote interfaces) interfaces)))))
 
 ; The symbol form of an analyzed module (DS-0001, DR-0040): what an importer's
 ; pass 2 reads ahead of its own module. It is
@@ -411,7 +503,7 @@
                 (car (cdr (cdr module)))
                 (car (cdr (cdr (cdr module))))
                 (car (cdr (cdr (cdr (cdr module))))))
-          (c:types-clause (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr module)))))))))))
+          (car (cdr (cdr (cdr (cdr (cdr (cdr (cdr module))))))))))
 
 (define (c:symbol-file name files)
   (c:cond ((null? files) (c:fail name (quote no-symbol-file)))

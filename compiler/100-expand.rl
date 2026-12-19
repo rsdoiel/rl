@@ -8,6 +8,9 @@
 (define c:seen (quote ()))      ; globals used, defined or set! so far
 (define c:assigned (quote ()))  ; globals the source defines or sets (DR-0015)
 (define c:records (quote ()))   ; (name (field ...)) of the module's records, newest first
+(define c:methods (quote ()))   ; (generic type argc) of its methods, newest first
+(define c:method-inits (quote ())) ; the expressions that install them, newest first
+(define c:interfaces (quote ())) ; (name (method argc) ...) of its interfaces, newest first
 
 (define c:primitive-names
   (quote (+ - * quotient remainder = < > cons eq? car cdr null? pair? number?
@@ -93,6 +96,8 @@
     ((c:or (eq? head (quote define)) (eq? head (quote define-macro)))
      (c:fail form (quote define-below-top-level)))
     ((eq? head (quote record)) (c:fail form (quote record-below-top-level)))
+    ((eq? head (quote interface)) (c:fail form (quote interface-below-top-level)))
+    ((eq? head (quote method)) (c:fail form (quote method-below-top-level)))
     (else (c:expand-use form (c:macro head scope) scope))))
 
 ; a macro use or a call
@@ -141,6 +146,8 @@
     ((eq? (car form) (quote define-macro)) (c:top-macro form))
     ((eq? (car form) (quote define)) (c:top-define form))
     ((eq? (car form) (quote record)) (c:fail form (quote record-outside-module)))
+    ((eq? (car form) (quote interface)) (c:fail form (quote interface-outside-module)))
+    ((eq? (car form) (quote method)) (c:fail form (quote method-outside-module)))
     ((eq? (car form) (quote begin))
      (c:check form 1 0)
      (c:expand-program (cdr form)))
@@ -206,6 +213,9 @@
 
 (define (c:module form)
   (set! c:records (quote ()))
+  (set! c:methods (quote ()))
+  (set! c:method-inits (quote ()))
+  (set! c:interfaces (quote ()))
   (c:check form 2 0)
   (let ((name (c:check-name (car (cdr form)) form)))
     (c:module-imports name (cdr (cdr form)))))
@@ -263,8 +273,17 @@
 
 (define (c:module-result name imports exports done names init)
   (c:check-exports exports names)
-  (list (quote module) name imports exports (c:reverse done) init
-        (c:reverse c:records)))
+  (c:check-receivers c:methods c:records)
+  (list (quote module) name imports exports (c:reverse done)
+        (append (c:reverse c:method-inits) init)
+        (list (c:reverse c:records) (c:reverse c:methods) (c:reverse c:interfaces))))
+
+; a method's type is a record of the module, wherever the forms stand
+(define (c:check-receivers methods records)
+  (c:cond ((null? methods) #t)
+          ((c:assq (car (cdr (car methods))) records)
+           (c:check-receivers (cdr methods) records))
+          (else (c:fail (car (cdr (car methods))) (quote method-receiver)))))
 
 (define (c:check-exports exports names)
   (c:cond ((null? exports) #t)
@@ -278,6 +297,8 @@
     ((eq? (car form) (quote define)) (c:top-define form))
     ((eq? (car form) (quote define-macro)) (c:top-macro form) (quote ()))
     ((eq? (car form) (quote record)) (c:record form))
+    ((eq? (car form) (quote interface)) (c:interface form))
+    ((eq? (car form) (quote method)) (c:method form))
     (else (c:defining-use form (c:macro (car form) (quote ()))))))
 
 (define (c:defining-use form macro)
@@ -329,7 +350,9 @@
   (bytevector->symbol (c:join (c:map c:part-bytes parts))))
 
 (define (c:part-bytes part)
-  (if (symbol? part) (symbol->bytevector part) (string->bytevector part)))
+  (c:cond ((symbol? part) (symbol->bytevector part))
+          ((bytevector? part) part)
+          (else (string->bytevector part))))
 
 (define (c:join parts)
   (c:join-copy parts (make-bytevector (c:join-length parts 0)) 0))
@@ -386,3 +409,93 @@
                         (list (c:sym "set-" name "-" (car fields) "!") (quote r) (quote v))
                         (list (quote %record-set!) (quote r) type i (quote v)))
                   (c:accessor-defs name (cdr fields) type (+ i 1))))))
+
+; Interfaces and methods (DR-0051). (interface Name (m argc) ...) defines each
+; method m as a procedure of argc arguments that finds the procedure for the
+; type of its first argument and calls it with all of them, and Name?, which is
+; true of a value whose type has every method. %method-find and %method-has take
+; the method's name, which pass 2 qualifies with the module's.
+
+(define (c:interface form)
+  (c:check form 3 0)
+  (let ((name (c:check-record-part (car (cdr form)) form))
+        (methods (cdr (cdr form))))
+    (c:map (lambda (m) (c:check-method-clause m form)) methods)
+    (c:check-names (c:map (lambda (m) (car m)) methods) (quote ()) form)
+    (set! c:interfaces (cons (cons name methods) c:interfaces))
+    (c:append-map c:top-define (c:interface-defs name methods))))
+
+; (m argc), argc a number of at least 1 (the receiver counts)
+(define (c:check-method-clause m form)
+  (c:check m 2 2)
+  (c:check-record-part (car m) form)
+  (if (c:and (number? (car (cdr m))) (> (car (cdr m)) 0))
+      m
+      (c:fail form (quote bad-form))))
+
+(define (c:interface-defs name methods)
+  (append (c:map (lambda (m) (c:generic-def (car m) (car (cdr m)))) methods)
+          (list (list (quote define) (list (c:sym name "?") (quote v))
+                      (c:has-all methods)))))
+
+; (define (m a1 ... an) ((%method-find (quote m) a1) a1 ... an))
+(define (c:generic-def m argc)
+  (let ((params (c:param-syms 1 argc)))
+    (list (quote define) (cons m params)
+          (cons (list (quote %method-find) (list (quote quote) m) (car params))
+                params))))
+
+; the parameters a<from> to a<to>
+(define (c:param-syms from to)
+  (if (> from to)
+      (quote ())
+      (cons (c:sym "a" (c:digits from)) (c:param-syms (+ from 1) to))))
+
+; the decimal digits of n, as a bytevector
+(define (c:digits n)
+  (if (< n 10)
+      (c:one-byte (+ 48 n))
+      (c:join (list (c:digits (quotient n 10))
+                    (c:one-byte (+ 48 (remainder n 10)))))))
+
+(define (c:one-byte b)
+  (let ((v (make-bytevector 1)))
+    (bytevector-u8-set! v 0 b)
+    v))
+
+; (if (%method-has (quote m1) v) (if ... #t #f) #f)
+(define (c:has-all methods)
+  (if (null? methods)
+      #t
+      (list (quote if)
+            (list (quote %method-has) (list (quote quote) (car (car methods))) (quote v))
+            (c:has-all (cdr methods))
+            #f)))
+
+; (method Type (G p arg ...) body ...) defines nothing; it adds the expression
+; that installs the procedure when the module starts.
+(define (c:method form)
+  (c:check form 4 0)
+  (let ((type (c:check-name (car (cdr form)) form))
+        (signature (car (cdr (cdr form))))
+        (body (cdr (cdr (cdr form)))))
+    (c:check signature 2 0)
+    (let ((generic (c:check-name (car signature) form))
+          (params (cdr signature)))
+      (c:check-names params (quote ()) form)
+      (c:check-method-unique generic type form c:methods)
+      (set! c:methods (cons (list generic type (length params)) c:methods))
+      (set! c:method-inits
+            (cons (c:expand (list (quote %method-define) (list (quote quote) generic)
+                                  (c:sym type "%type")
+                                  (cons (quote lambda) (cons params body)))
+                            (quote ()))
+                  c:method-inits))
+      (quote ()))))
+
+(define (c:check-method-unique generic type form methods)
+  (c:cond ((null? methods) #t)
+          ((c:and (eq? generic (car (car methods)))
+                  (eq? type (car (cdr (car methods)))))
+           (c:fail form (quote duplicate-method)))
+          (else (c:check-method-unique generic type form (cdr methods)))))

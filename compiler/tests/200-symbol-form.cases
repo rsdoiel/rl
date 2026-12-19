@@ -30,3 +30,8 @@
 (module Geo (export f) (define (f) 1))
 --
 (symbols Geo (key 2025622949) (imports) (exports (f 0)))
+
+== an interface adds an interfaces clause (DR-0051)
+(module Io (export write close Writer?) (interface Writer (write 2) (close 1)))
+--
+(symbols Io (key 1533969041) (imports) (exports (write 2) (close 1) (Writer? 1)) (interfaces (Writer (write 2) (close 1))))

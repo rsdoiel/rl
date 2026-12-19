@@ -360,3 +360,40 @@ func TestSessionRecords(t *testing.T) {
 	evalIs(t, s, "other type", "(Geo.Point-x (Box.make-Box 1))", "trap")
 	evalIs(t, s, "arity", "(Geo.make-Point 1)", "trap")
 }
+
+// A generic procedure finds the method of its receiver's type, which the type's
+// own module installed when it loaded (DR-0051).
+func TestSessionMethods(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	io := compileFor(t, `(module Io (export write close Writer?) (interface Writer (write 2) (close 1)))`)
+	geo := compileFor(t, `(module Geo (import Io) (export make-Buf contents)
+  (record Buf data)
+  (define (contents b) (Buf-data b))
+  (method Buf (Io.write b s) (set-Buf-data! b (cons s (Buf-data b))))
+  (method Buf (Io.close b) 7))`, io)
+	half := compileFor(t, `(module Half (import Io) (export make-Half)
+  (record Half n)
+  (method Half (Io.write h s) s))`, io)
+	box := compileFor(t, `(module Box (export make-Box) (record Box item))`)
+	mustLoad(t, s, io)
+	mustLoad(t, s, geo)
+	mustLoad(t, s, half)
+	mustLoad(t, s, box)
+	evalIs(t, s, "define", "(define b (Geo.make-Buf (quote ())))", "")
+	evalIs(t, s, "write", "(Io.write b 1)", "")
+	evalIs(t, s, "write again", "(Io.write b 2)", "")
+	evalIs(t, s, "state", "(Geo.contents b)", "(2 1)")
+	evalIs(t, s, "close", "(Io.close b)", "7")
+	evalIs(t, s, "interface test", "(Io.Writer? b)", "#t")
+	evalIs(t, s, "half an interface", "(Io.Writer? (Half.make-Half 1))", "#f")
+	evalIs(t, s, "half a method", "(Io.write (Half.make-Half 1) 5)", "5")
+	evalIs(t, s, "its missing method", "(Io.close (Half.make-Half 1))", "trap")
+	evalIs(t, s, "not a writer", "(Io.Writer? (Box.make-Box 1))", "#f")
+	evalIs(t, s, "no method", "(Io.write (Box.make-Box 1) 5)", "trap")
+	evalIs(t, s, "not a record", "(Io.write 5 5)", "trap")
+	evalIs(t, s, "arity", "(Io.write b)", "trap")
+}
