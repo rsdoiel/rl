@@ -1,0 +1,187 @@
+# Unit 042: strings (DR-0049).
+== make_string copies the bytes and records the length
+put 0x100 "hello"
+call make_string 0x100 5 => $s
+call is_obj $s => 1
+call is_string $s => 1
+call is_symbol $s => 0
+call obj_type $s => 4
+call obj_len $s => 5
+call string_length $s => 5
+call string_copy $s 0x4100 => 5
+get 0x4100 5 => "hello"
+
+== a string is 8-aligned and sized align8(4+len)
+put 0x100 "abcde"
+call make_string 0x100 5 => 0x8100
+call heap_used => 16
+call make_string 0x100 0 => 0x8110
+call heap_used => 24
+
+== the empty string
+call make_string 0x100 0 => $e
+call string_length $e => 0
+call string_copy $e 0x4100 => 0
+
+== make_string takes multi-byte UTF-8
+put 0x100 "\xc3\xa9"
+call make_string 0x100 2 => $a
+call string_length $a => 2
+put 0x100 "\xe2\x82\xac"
+call make_string 0x100 3 => $b
+call string_length $b => 3
+put 0x100 "\xf0\x9f\x98\x80"
+call make_string 0x100 4 => $c
+call string_length $c => 4
+
+== make_string takes the edges of each range
+put 0x100 "\xc2\x80"
+call make_string 0x100 2 => $a1
+put 0x100 "\xdf\xbf"
+call make_string 0x100 2 => $a2
+put 0x100 "\xe0\xa0\x80"
+call make_string 0x100 3 => $a3
+put 0x100 "\xed\x9f\xbf"
+call make_string 0x100 3 => $a4
+put 0x100 "\xee\x80\x80"
+call make_string 0x100 3 => $a5
+put 0x100 "\xef\xbf\xbf"
+call make_string 0x100 3 => $a6
+put 0x100 "\xf0\x90\x80\x80"
+call make_string 0x100 4 => $a7
+put 0x100 "\xf4\x8f\xbf\xbf"
+call make_string 0x100 4 => $a8
+
+== utf8_valid says yes to well-formed text
+put 0x100 "abc \xc3\xa9 \xe2\x82\xac \xf0\x9f\x98\x80"
+call utf8_valid 0x100 15 => 1
+call utf8_valid 0x100 0 => 1
+
+== utf8_valid says no to a stray or bad lead byte
+put 0x100 "\x80"
+call utf8_valid 0x100 1 => 0
+put 0x100 "\xbf"
+call utf8_valid 0x100 1 => 0
+put 0x100 "\xc0\x80"
+call utf8_valid 0x100 2 => 0
+put 0x100 "\xc1\xbf"
+call utf8_valid 0x100 2 => 0
+put 0x100 "\xf5\x80\x80\x80"
+call utf8_valid 0x100 4 => 0
+put 0x100 "\xff"
+call utf8_valid 0x100 1 => 0
+
+== utf8_valid says no to a truncated sequence
+put 0x100 "\xc3"
+call utf8_valid 0x100 1 => 0
+put 0x100 "\xe2\x82"
+call utf8_valid 0x100 2 => 0
+put 0x100 "\xf0\x9f\x98"
+call utf8_valid 0x100 3 => 0
+put 0x100 "a\xe2"
+call utf8_valid 0x100 2 => 0
+
+== utf8_valid says no to a missing or wrong continuation
+put 0x100 "\xc3a"
+call utf8_valid 0x100 2 => 0
+put 0x100 "\xe2\x82a"
+call utf8_valid 0x100 3 => 0
+put 0x100 "\xf0\x9f\x98a"
+call utf8_valid 0x100 4 => 0
+
+== utf8_valid says no to an overlong form
+put 0x100 "\xe0\x80\x80"
+call utf8_valid 0x100 3 => 0
+put 0x100 "\xe0\x9f\xbf"
+call utf8_valid 0x100 3 => 0
+put 0x100 "\xf0\x80\x80\x80"
+call utf8_valid 0x100 4 => 0
+put 0x100 "\xf0\x8f\xbf\xbf"
+call utf8_valid 0x100 4 => 0
+
+== utf8_valid says no to a surrogate
+put 0x100 "\xed\xa0\x80"
+call utf8_valid 0x100 3 => 0
+put 0x100 "\xed\xbf\xbf"
+call utf8_valid 0x100 3 => 0
+
+== utf8_valid says no to a code point above 10FFFF
+put 0x100 "\xf4\x90\x80\x80"
+call utf8_valid 0x100 4 => 0
+
+== make_string traps on bad bytes or a bad length
+put 0x100 "\xff"
+call make_string 0x100 1 => trap
+call make_string 0x100 16777216 => trap
+
+== is_string is false for everything else
+call is_string nil => 0
+call is_string fix(1) => 0
+call is_string 0 => 0
+put 0x100 "foo"
+call make_symbol 0x100 3 => $sym
+call is_string $sym => 0
+
+== string_length, string_ref and string_copy trap on a non-string
+put 0x100 "foo"
+call make_symbol 0x100 3 => $sym
+call string_length $sym => trap
+call string_length fix(3) => trap
+call string_ref $sym 0 => trap
+call string_copy nil 0x4100 => trap
+
+== string_ref gives a byte
+put 0x100 "a\xc3\xa9"
+call make_string 0x100 3 => $s
+call string_ref $s 0 => 97
+call string_ref $s 1 => 195
+call string_ref $s 2 => 169
+call string_ref $s 3 => trap
+
+== string_append joins in order
+put 0x100 "foo"
+call make_string 0x100 3 => $a
+put 0x100 "-bar"
+call make_string 0x100 4 => $b
+call cons $b nil => $l1
+call cons $a $l1 => $l
+call string_append $l => $s
+call string_length $s => 7
+call string_copy $s 0x4100 => 7
+get 0x4100 7 => "foo-bar"
+
+== string_append of no strings is the empty string, and does not change its arguments
+call string_append nil => $e
+call string_length $e => 0
+put 0x100 "x"
+call make_string 0x100 1 => $a
+call cons $a nil => $l
+call string_append $l => $s
+call eq $s $a => 0
+call string_length $a => 1
+
+== string_append traps on a non-string or an improper list
+put 0x100 "x"
+call make_string 0x100 1 => $a
+call make_symbol 0x100 1 => $sym
+call cons $sym nil => $l1
+call cons $a $l1 => $l
+call string_append $l => trap
+call string_append fix(1) => trap
+call cons $a $a => $dotted
+call string_append $dotted => trap
+
+== string_to_bytevector copies the bytes into a bytevector
+put 0x100 "h\xc3\xa9"
+call make_string 0x100 3 => $s
+call string_to_bytevector $s => $bv
+call obj_type $bv => 2
+call obj_len $bv => 3
+get 0x810C 3 => "h\xc3\xa9"
+call string_to_bytevector fix(1) => trap
+
+== bytevector_to_string checks the bytes
+put 0x100 "ok"
+call make_symbol 0x100 2 => $sym
+call bytevector_to_string $sym => trap
+call bytevector_to_string fix(1) => trap

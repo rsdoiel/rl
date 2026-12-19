@@ -164,7 +164,7 @@ Unit 040, symbols:
 | `symbol_copy` | `(sym dst) -> len` | copy the name to `dst`; trap unless symbol |
 | `intern` | `(src len) -> sym` | the symbol with that name, creating and recording it in `$symtab` if absent |
 
-Unit 042, strings (DR-0049; **not yet implemented**; `seed/tests/042-strings.cases`).
+Unit 042, strings (DR-0049; implemented, 145 assertions in `seed/tests/042-strings.cases`).
 It sits after the symbols unit and before the reader, which calls `make_string`.
 `src` is an address, `len` and `i` raw integers:
 
@@ -633,10 +633,9 @@ are in the tables above.
 | predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
+| strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
 | input and output | `read_datum` `write_bytes` `write_value` `write_error` |
 | loading a module (DS-0001) | `global_bind` `slots_reserve` |
-
-When unit 042 is implemented (DR-0049) a row `strings` is added to the table above with `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string`; the test of this list checks every name against the seed's exports, so it waits for the unit.
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.
