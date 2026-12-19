@@ -383,6 +383,7 @@ imports only `fd_read` and `fd_write` from `wasi_snapshot_preview1`.
 | `write_bytes` | `(bv) -> v` | the bytes to standard output (fd 1) |
 | `write_value` | `(v) -> v` | `v` as `print` shows it, to standard output (fd 1), with no newline |
 | `write_error` | `(v) -> v` | the same to standard error (fd 2) (DR-0038) |
+| `write_string` | `(s) -> v` | the string's bytes to standard output (fd 1), no quotes (DR-0049); error 11 unless a string |
 
 The program and its data share one input: `(read)` takes the form that follows the
 one being evaluated.
@@ -404,7 +405,7 @@ value is `(id << 8) | 0x42`; the id is the position of the name in the table at 
 | 8 | `cons` | 2 | | | |
 | 9 | `eq?` | 2 | | | |
 
-The string set (DR-0049; **not yet implemented**; ids 37 to 43, after `write-error`; the
+The string set (DR-0049; implemented, `seed/tests/095-prims.cases`; ids 37 to 43, after `write-error`; the
 name table at 0x7F00 holds them too, the whole table staying under its 512 bytes, about 420 used):
 
 | id | name | args | meaning |
@@ -634,7 +635,7 @@ are in the tables above.
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` |
 | strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
-| input and output | `read_datum` `write_bytes` `write_value` `write_error` |
+| input and output | `read_datum` `write_bytes` `write_string` `write_value` `write_error` |
 | loading a module (DS-0001) | `global_bind` `slots_reserve` |
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has

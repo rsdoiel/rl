@@ -15,6 +15,11 @@
 ;;   29 bytevector?   30 symbol->bytevector   31 read   32 eof-object?
 ;;   33 write-bytevector   34 write   35 eval   36 write-error
 ;;
+;; The string set (DR-0049):
+;;
+;;   37 string?   38 string-length   39 string-byte-ref   40 string-append
+;;   41 string->bytevector   42 bytevector->string   43 write-string
+;;
 ;; call_prim2 gives each of those its own argument count. apply and eval are not
 ;; here: they need the evaluator's machine, so unit 100 handles them.
 ;;
@@ -27,7 +32,8 @@
 (data (i32.const 0x7F00)
   "+\00-\00*\00quotient\00remainder\00=\00<\00>\00cons\00eq?\00car\00cdr\00null?\00pair?\00number?\00symbol?\00not\00"
   "make-bytevector\00bytevector-length\00bytevector-u8-ref\00bytevector-u8-set!\00"
-  "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00bytevector?\00symbol->bytevector\00read\00eof-object?\00write-bytevector\00write\00eval\00write-error\00\00")
+  "bitwise-and\00bitwise-or\00bitwise-xor\00arithmetic-shift\00list\00length\00append\00apply\00bytevector?\00symbol->bytevector\00read\00eof-object?\00write-bytevector\00write\00eval\00write-error\00"
+  "string?\00string-length\00string-byte-ref\00string-append\00string->bytevector\00bytevector->string\00write-string\00\00")
 
 ;; prim_value(id) -> the primitive value with that id
 (func $prim_value (export "prim_value") (param $id i32) (result i64)
@@ -184,6 +190,36 @@
     (then
       (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
       (return (call $write_error (call $car (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 37))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $make_bool (call $is_string (call $car (local.get $args)))))))
+  (if (i32.eq (local.get $id) (i32.const 38))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $fix (call $string_length (call $car (local.get $args)))))))
+  (if (i32.eq (local.get $id) (i32.const 39))               ;; (s i)
+    (then
+      (call $check_len (local.get $args) (i32.const 2) (i32.const 2))
+      (local.set $fill (call $unfix (call $check_fix (call $arg (local.get $args) (i32.const 1)))))
+      (if (i64.gt_u (local.get $fill) (i64.const 0xFFFFFFFF))
+        (then (call $fail (i32.const 12) (call $arg (local.get $args) (i32.const 1)))))
+      (return (call $fix (call $string_ref (call $car (local.get $args))
+                                           (i32.wrap_i64 (local.get $fill)))))))
+  (if (i32.eq (local.get $id) (i32.const 40))
+    (then (return (call $string_append (local.get $args)))))
+  (if (i32.eq (local.get $id) (i32.const 41))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $string_to_bytevector (call $car (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 42))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $bytevector_to_string (call $car (local.get $args))))))
+  (if (i32.eq (local.get $id) (i32.const 43))
+    (then
+      (call $check_len (local.get $args) (i32.const 1) (i32.const 1))
+      (return (call $write_string (call $car (local.get $args))))))
   (call $fail (i32.const 19) (call $fix (local.get $id))) unreachable)
 
 ;; call_prim(id, args) -> the primitive's result. args is the list of already

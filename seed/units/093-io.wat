@@ -84,6 +84,15 @@
                    (call $obj_len (local.get $bv)))
   (i64.const 34))
 
+;; write_string(s) -> unspecified; the string's bytes go to standard output with
+;; no quotes (DR-0049). Error 11 unless a string.
+(func $write_string (export "write_string") (param $s i64) (result i64)
+  (drop (call $check_string (local.get $s)))
+  (call $write_all (i32.const 1)
+                   (i32.add (i32.wrap_i64 (local.get $s)) (i32.const 4))
+                   (call $obj_len (local.get $s)))
+  (i64.const 34))
+
 ;; write_to(fd, v) -> unspecified; v is printed to fd. It borrows the output
 ;; buffer and leaves it empty.
 (func $write_to (param $fd i32) (param $v i64) (result i64)
