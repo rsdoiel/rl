@@ -63,7 +63,7 @@ stack exhaustion) writes nothing.
 | 8 | a special form or primitive with the wrong number of parts | the list whose length is wrong |
 | 9 | not a name, in a parameter list, `define` or `set!` | the value |
 | 10 | not a proper list | the whole list |
-| 11 | wrong type of object (symbol, bytevector, string, closure, primitive) | the value |
+| 11 | wrong type of object (symbol, bytevector, string, record, closure, primitive) | the value |
 | 12 | index, byte or length out of range | the fixnum, or unspecified |
 | 13 | bad input text; a string literal that is not closed, has an unknown escape or is not UTF-8; `make_string` or `bytevector->string` given bytes that are not UTF-8 (DR-0049) | unspecified |
 | 14 | `define` or `define-macro` below top level | the form |
@@ -74,12 +74,14 @@ stack exhaustion) writes nothing.
 | 19 | no such primitive | the id, as a fixnum |
 | 20 | internal error: unknown stack frame | unspecified |
 | 21 | input or output failed | the errno as a fixnum, or unspecified |
+| 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too (DR-0051) | the list `(generic receiver)`, the generic as a symbol |
+| 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields (DR-0051) | the record |
 
 ## Heap objects
 
 Every heap object starts with a 4-byte header: `(length << 8) | type`.
 `type` 1 is a symbol; `type` 2 is a bytevector; `type` 3 is a compiled
-procedure (DR-0009); `type` 4 is a string (DR-0049). For a symbol, bytevector or
+procedure (DR-0009); `type` 4 is a string (DR-0049); `type` 5 is a record (DR-0051). For a symbol, bytevector or
 string the name bytes (or the bytevector's or string's bytes) follow the header at
 `address + 4`, and the object's size is `align8(4 + length)`. A string is
 immutable and always well-formed UTF-8 (no overlong form, no surrogate, nothing
@@ -90,6 +92,16 @@ A compiled procedure's `length` is the number of values it captured. The index o
 its code in the function table is at `address + 4`, and the captured values
 follow from `address + 8`, 8 bytes each; its size is `8 + 8 * length`. A captured
 variable that is `set!` holds a pair used as a box.
+
+A record's `length` is its field count. Bytes 4 to 7 are unused. The type
+descriptor, a value, is at `address + 8` and field `i` (from 0) is at
+`address + 16 + 8 * i`, so the size is `8 + 8 * (1 + length)`. A descriptor is a
+pair `(name . key)`: `name` is the interned symbol of the qualified type name
+(`Geo.Point`) and `key` the layout key, a fixnum (DR-0051 items 5 and 6). Two
+descriptors are the same type when their names are `eq` and their keys are `eq`;
+they need not be the same pair, so a reloaded module's descriptor equals the old
+one when the layout is unchanged. A record is mutable. It is not an environment
+value or a procedure; it evaluates to itself.
 
 ## Memory map (bytes)
 
@@ -118,6 +130,7 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$stack_base` | first stack word (address) | 0 |
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
+| `$methods` | the method table: a list of `(generic . entries)` pairs, `generic` a symbol and `entries` a list of `(type . procedure)` pairs, `type` a descriptor and `procedure` a closure or compiled procedure (unit 046) | nil (2) |
 | `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
 ## Functions
@@ -190,6 +203,37 @@ Unit 045, compiled procedures (`seed/tests/045-compiled.cases`). `code`, `n` and
 | `compiled_code` | `(f) -> code` | the function table index; trap unless compiled |
 | `compiled_ref` `compiled_set` | `(f i)` `(f i v)` | captured value `i`; trap unless compiled and `i` < `n` |
 
+Unit 046, records and methods (DR-0051; implemented, `seed/tests/046-records.cases`; the printer's record
+case is in `060-printer.cases`). It sits after the compiled procedures and before the reader and
+printer, since `print` shows records. Every argument and result is a value, as with the string
+functions, so a compiled module can import them; an index or count is a fixnum, and an address
+never appears. A descriptor `t` is the pair of the heap section above.
+
+| function | signature | meaning |
+|---|---|---|
+| `make_type` | `(name key) -> t` | a new descriptor; trap with error 11 unless `name` is a symbol, error 2 unless `key` is a fixnum |
+| `type_same` | `(a b) -> 0/1` | the names are `eq` and the keys are `eq`; trap with error 11 unless both are descriptors (a pair with a symbol car and a fixnum cdr) |
+| `is_record` | `(v) -> 0/1` | heap object of type 5 |
+| `make_record` | `(t n) -> r` | a new record of type `t` with `n` fields, all `unspecified`; trap with error 11 unless `t` is a descriptor, error 2 unless `n` is a fixnum, error 12 unless 0 <= `n` <= 0xFFFFFF |
+| `record_type` | `(r) -> t` | the descriptor; trap with error 11 unless a record |
+| `record_length` | `(r) -> n` | the field count as a fixnum; error 11 unless a record |
+| `record_is` | `(r t) -> 0/1` | `r` is a record whose type is the same as `t`; 0 for any other value, so it never traps on `r` (`Point?`); error 11 unless `t` is a descriptor |
+| `record_ref` | `(r t i) -> v` | field `i` of `r`, read as type `t` (`Point-x`): error 11 unless `r` is a record whose type has the name of `t`, error 23 when the name is the same and the key is not, error 2 unless `i` is a fixnum, error 12 unless 0 <= `i` < length |
+| `record_set` | `(r t i v) -> unspecified` | the same checks, then stores `v` (`set-Point-x!`) |
+| `method_define` | `(g t proc) -> unspecified` | add `(t . proc)` to the entries of the generic `g`, making the entry for `g` if there is none; an entry whose type is the same as `t` is replaced, in place, so a reload keeps the order; error 11 unless `g` is a symbol and `t` a descriptor, error 6 unless `proc` is a closure or compiled procedure |
+| `method_find` | `(g r) -> proc` | the procedure of the entry of `g` whose type is the same as the type of `r`; error 22 (value `(g r)`) if there is none, or if `r` is not a record; error 23 (value `r`) if none matches but an entry has a type with the same name as `r`'s and a different key |
+| `method_has` | `(g r) -> 0/1` | 1 exactly when `method_find` would return; never traps on `r` (an interface check, `Name?`, is the `and` of this over its methods) |
+| `method_remove_type` | `(name) -> n` | remove every entry, of every generic, whose type has the name `name` (a symbol), whatever its key; `n` is the number removed, a fixnum; empty generic entries are dropped. The loader calls it for each type of a module it unloads (DR-0044) |
+
+There are no evaluator primitives for records: `record`, `interface` and `method` are forms of
+the compiler (DR-0051), and the seed's 512-byte primitive name table has no room for nine more names.
+`print` shows a record as `#<` then its qualified name, then each field as a space and `print` of
+the field, then `>`, so `#<Geo.Point 1 2>`; the reader cannot read it back. `eq?` is identity.
+A generic procedure is an ordinary compiled procedure that calls `method_find` with its own name
+and its first argument, then calls the result with all its arguments, so unit 046 holds no call
+path. Nothing here is collected; a collector traces the descriptor and every field (DR-0006).
+The names are not importable by compiled modules until the compiler uses them (see "What a module may import").
+
 Unit 050, reader. The reader reads from `$rp` to `$re`:
 
 | function | signature | meaning |
@@ -212,7 +256,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), a string as `"..."` with `\"` `\\` `\n` `\t` `\r` for those characters, `\xHH` for any other byte below 0x20 and for 0x7F, and every other byte as it is, so the reader reads it back, `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), a string as `"..."` with `\"` `\\` `\n` `\t` `\r` for those characters, `\xHH` for any other byte below 0x20 and for 0x7F, and every other byte as it is, so the reader reads it back, a record as `#<Geo.Point 1 2>` (DR-0051, unit 046; the name of its type, then each field, the reader cannot read it back), `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
 | `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
@@ -236,6 +280,7 @@ unchanged; the evaluator only fills the slots they reserved.
 | closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
 | macro | a closure cell whose fourth word is `1` |
 | bytevector | heap object type 2; header length is the byte count; bytes follow the header (see Primitives) |
+| record | heap object type 5 (DR-0051, see Heap objects); evaluates to itself |
 
 ### Environments
 
@@ -616,6 +661,29 @@ The compiler writes to standard output the symbol form and then the Wasm module
 (exports entry ...))`; the Go command splits the stream at the first
 `00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
 of its own module, found through `rl.imports` (DR-0043).
+
+### Records, methods and interfaces (DR-0051; the runtime is built, the compiler forms are not)
+
+These are fixed by the compiler when it learns the forms; unit 046 gives the runtime.
+
+- **`(record Name field ...)`** in module `M`: at `_init` the module makes the descriptor
+  `(M.Name . key)` with `make_type`, where `key` is a hash of the field names in order, and keeps it
+  in a Wasm global. It defines `make-Name` (one argument per field, in order, by `make_record` and
+  `record_set`), `Name?` (`record_is`), `Name-f` (`record_ref`) and `set-Name-f!` (`record_set`) for
+  each field `f`. They are ordinary definitions, private unless named in `(export ...)`.
+- **`(interface Name (method argc) ...)`** in module `M`: each `method` is an exported procedure
+  `M.method` of `argc` arguments, which does `method_find` on its first argument, now under the
+  symbol `M.method`, and calls the result with all its arguments. `Name?` is defined as the `and` of
+  `method_has` for each method.
+- **`(method (M.m (p Type) arg ...) body ...)`** (the syntax is settled in the compiler) is a
+  procedure, installed at `_init` in the order the forms appear, by `method_define` with the symbol
+  `M.m`, the descriptor of `Type`, and the procedure. It is allowed only for a record of the same module.
+- **Unloading** a module calls `method_remove_type` with the name of each of its types. A reload runs
+  `_init` again, and `method_define` replaces the entries whose type is the same.
+- **The symbol form** gains `(types (Name (key k) (fields f ...)) ...)` and
+  `(interfaces (Name (method argc) ...) ...)` after `exports`, in module order; the exact written
+  form, which the interface key hashes (DR-0041), is fixed when the compiler writes it. The methods a
+  module defines for its own types are not in the form and do not change the key.
 
 ### What a module may import
 

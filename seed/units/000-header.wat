@@ -26,6 +26,7 @@
 (global $re     (mut i32) (i32.const 0x100))
 (global $op     (mut i32) (i32.const 0x4100))
 (global $genv   (mut i64) (i64.const 2))
+(global $methods (mut i64) (i64.const 2))
 (global $sp          (mut i32) (i32.const 0))
 (global $stack_base  (mut i32) (i32.const 0))
 (global $stack_limit (mut i32) (i32.const 0))

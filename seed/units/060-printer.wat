@@ -160,6 +160,26 @@
       (br $next)))
   (call $out_byte (i32.const 34)))
 
+;; print_record(r): #<Geo.Point 1 2>, the type's name then each field (DR-0051)
+(func $print_record (param $r i64)
+  (local $i i32)
+  (local $len i32)
+  (local.set $len (call $obj_len (local.get $r)))
+  (call $out_byte (i32.const 35))
+  (call $out_byte (i32.const 60))
+  (call $print_symbol (call $car (call $record_type (local.get $r))))
+  (block $done
+    (loop $next
+      (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+      (call $out_byte (i32.const 32))
+      (call $print
+        (i64.load
+          (i32.add (i32.add (i32.wrap_i64 (local.get $r)) (i32.const 16))
+            (i32.shl (local.get $i) (i32.const 3)))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $next)))
+  (call $out_byte (i32.const 62)))
+
 ;; print(v): fixnum, symbol, list, bytevector, string, (), #t, #f, #<closure>, #<macro>,
 ;; #<primitive>, #<unspecified> or #<eof>. Traps on anything else.
 (func $print (export "print") (param $v i64)
@@ -180,7 +200,9 @@
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
         (then (call $print_bytevector (local.get $v)) (return)))
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 4))
-        (then (call $print_string (local.get $v)) (return)))))
+        (then (call $print_string (local.get $v)) (return)))
+      (if (i32.eq (call $obj_type (local.get $v)) (i32.const 5))
+        (then (call $print_record (local.get $v)) (return)))))
   (if (call $is_compiled (local.get $v))
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (i64.eq (local.get $v) (i64.const 26))

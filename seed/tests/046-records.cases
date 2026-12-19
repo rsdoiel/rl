@@ -1,0 +1,301 @@
+# Unit 046: records, types and methods (DR-0051). Every argument is a value.
+# Symbols are made with intern at 0x100; a procedure is any compiled procedure.
+
+== make_type holds a name and a key
+put 0x100 "Geo.Point"
+call intern 0x100 9 => $name
+call make_type $name fix(7) => $t
+call car $t => $name
+call cdr $t => fix(7)
+call is_pair $t => 1
+
+== make_type checks its arguments
+put 0x100 "Geo.Point"
+call intern 0x100 9 => $name
+call make_type fix(1) fix(7) => trap
+call err_code => 11
+call make_type $name nil => trap
+call err_code => 2
+
+== type_same compares name and key
+put 0x100 "A"
+call intern 0x100 1 => $a
+put 0x100 "B"
+call intern 0x100 1 => $b
+call make_type $a fix(1) => $t1
+call make_type $a fix(1) => $t2
+call make_type $a fix(2) => $t3
+call make_type $b fix(1) => $t4
+call type_same $t1 $t1 => 1
+call type_same $t1 $t2 => 1
+call type_same $t1 $t3 => 0
+call type_same $t1 $t4 => 0
+call type_same $t1 fix(3) => trap
+call err_code => 11
+call type_same nil $t1 => trap
+
+== a record is a heap object of type 5 with the type and its fields
+put 0x100 "P"
+call intern 0x100 1 => $p
+call make_type $p fix(1) => $t
+call make_record $t fix(2) => $r
+call obj_type $r => 5
+call obj_len $r => 2
+call is_record $r => 1
+call record_type $r => $t
+call record_length $r => fix(2)
+call record_ref $r $t fix(0) => 34
+call record_ref $r $t fix(1) => 34
+
+== the object takes 16 + 8n bytes
+put 0x100 "P"
+call intern 0x100 1 => $p
+call make_type $p fix(1) => $t
+call heap_used => 40
+call make_record $t fix(0) => $a
+call heap_used => 56
+call make_record $t fix(1) => $b
+call heap_used => 80
+call make_record $t fix(3) => $c
+call heap_used => 120
+
+== is_record is 0 for everything else
+call is_record fix(3) => 0
+call is_record nil => 0
+call cons nil nil => $p
+call is_record $p => 0
+put 0x100 "s"
+call intern 0x100 1 => $s
+call is_record $s => 0
+call make_compiled 1 0 => $f
+call is_record $f => 0
+
+== fields are written and read back
+put 0x100 "P"
+call intern 0x100 1 => $p
+call make_type $p fix(1) => $t
+call make_record $t fix(2) => $r
+call record_set $r $t fix(0) fix(10) => 34
+call record_set $r $t fix(1) true => 34
+call record_ref $r $t fix(0) => fix(10)
+call record_ref $r $t fix(1) => true
+call record_set $r $t fix(0) nil => 34
+call record_ref $r $t fix(0) => nil
+call record_ref $r $t fix(1) => true
+
+== record_is is a type test that never traps on its first argument
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "Q"
+call intern 0x100 1 => $q
+call make_type $p fix(1) => $t
+call make_type $p fix(1) => $same
+call make_type $p fix(2) => $other
+call make_type $q fix(1) => $notp
+call make_record $t fix(1) => $r
+call record_is $r $t => 1
+call record_is $r $same => 1
+call record_is $r $other => 0
+call record_is $r $notp => 0
+call record_is fix(5) $t => 0
+call record_is nil $t => 0
+call record_is $r fix(5) => trap
+call err_code => 11
+
+== make_record checks its arguments
+put 0x100 "P"
+call intern 0x100 1 => $p
+call make_type $p fix(1) => $t
+call make_record fix(1) fix(1) => trap
+call err_code => 11
+call make_record $t nil => trap
+call err_code => 2
+call make_record $t fix(-1) => trap
+call err_code => 12
+call make_record $t fix(16777216) => trap
+call err_code => 12
+
+== record_ref and record_set refuse a record of another type, a stale one and a bad index
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "Q"
+call intern 0x100 1 => $q
+call make_type $p fix(1) => $t
+call make_type $p fix(2) => $newt
+call make_type $q fix(1) => $qt
+call make_record $t fix(2) => $r
+call record_ref $r $qt fix(0) => trap
+call err_code => 11
+call err_value => $r
+call record_ref $r $newt fix(0) => trap
+call err_code => 23
+call err_value => $r
+call record_set $r $newt fix(0) nil => trap
+call err_code => 23
+call record_ref fix(3) $t fix(0) => trap
+call err_code => 11
+call record_ref $r $t fix(2) => trap
+call err_code => 12
+call record_ref $r $t fix(-1) => trap
+call err_code => 12
+call record_ref $r $t nil => trap
+call err_code => 2
+call record_ref $r fix(1) fix(0) => trap
+call err_code => 11
+call record_set $r $t fix(2) nil => trap
+call record_type fix(3) => trap
+call record_length nil => trap
+
+== method_find gives the procedure defined for the receiver's type
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "Q"
+call intern 0x100 1 => $q
+put 0x100 "Io.write"
+call intern 0x100 8 => $w
+call make_type $p fix(1) => $pt
+call make_type $q fix(1) => $qt
+call make_record $pt fix(0) => $pr
+call make_record $qt fix(0) => $qr
+call make_compiled 11 0 => $pf
+call make_compiled 22 0 => $qf
+call method_define $w $pt $pf => 34
+call method_define $w $qt $qf => 34
+call method_find $w $pr => $pf
+call method_find $w $qr => $qf
+call method_has $w $pr => 1
+call method_has $w $qr => 1
+
+== a type of the same name and layout finds the method, as after a reload
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "g"
+call intern 0x100 1 => $g
+call make_type $p fix(1) => $t
+call make_type $p fix(1) => $again
+call make_record $again fix(0) => $r
+call make_compiled 5 0 => $f
+call method_define $g $t $f => 34
+call method_find $g $r => $f
+
+== method_define replaces the entry of the same type
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "g"
+call intern 0x100 1 => $g
+call make_type $p fix(1) => $t
+call make_type $p fix(1) => $again
+call make_record $t fix(0) => $r
+call make_compiled 5 0 => $f1
+call make_compiled 6 0 => $f2
+call method_define $g $t $f1 => 34
+call method_define $g $again $f2 => 34
+call method_find $g $r => $f2
+call method_remove_type $p => fix(1)
+call method_has $g $r => 0
+
+== a closure can be a method too
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "g"
+call intern 0x100 1 => $g
+call make_type $p fix(1) => $t
+call make_record $t fix(0) => $r
+call make_compiled 5 0 => $f
+call method_define $g $t $f => 34
+call method_define $g $t fix(3) => trap
+call err_code => 6
+call method_define fix(1) $t $f => trap
+call err_code => 11
+call method_define $g fix(1) $f => trap
+call err_code => 11
+
+== method_find traps with 22 for a missing method and for a receiver that is not a record
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "g"
+call intern 0x100 1 => $g
+put 0x100 "h"
+call intern 0x100 1 => $h
+call make_type $p fix(1) => $t
+call make_record $t fix(0) => $r
+call make_compiled 5 0 => $f
+call method_define $g $t $f => 34
+call method_find $h $r => trap
+call err_code => 22
+call err_value => $v
+call car $v => $h
+call cdr $v => $rest
+call car $rest => $r
+call cdr $rest => nil
+call method_find $g fix(3) => trap
+call err_code => 22
+call method_find $g nil => trap
+call method_find $g $g => trap
+call err_code => 22
+call method_has $h $r => 0
+call method_has $g fix(3) => 0
+call method_has $g $g => 0
+
+== a stale receiver is error 23, and a type of another name is error 22
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "Q"
+call intern 0x100 1 => $q
+put 0x100 "g"
+call intern 0x100 1 => $g
+call make_type $p fix(1) => $old
+call make_type $p fix(2) => $new
+call make_type $q fix(1) => $qt
+call make_record $old fix(0) => $r
+call make_record $qt fix(0) => $qr
+call make_compiled 5 0 => $f
+call method_define $g $new $f => 34
+call method_find $g $r => trap
+call err_code => 23
+call err_value => $r
+call method_has $g $r => 0
+call method_find $g $qr => trap
+call err_code => 22
+
+== method_remove_type removes the methods of a type, whatever its key, from every generic
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "Q"
+call intern 0x100 1 => $q
+put 0x100 "g"
+call intern 0x100 1 => $g
+put 0x100 "h"
+call intern 0x100 1 => $h
+call make_type $p fix(1) => $pt
+call make_type $p fix(2) => $pt2
+call make_type $q fix(1) => $qt
+call make_record $pt fix(0) => $pr
+call make_record $qt fix(0) => $qr
+call make_compiled 1 0 => $f
+call method_define $g $pt $f => 34
+call method_define $g $qt $f => 34
+call method_define $h $pt $f => 34
+call method_define $h $pt2 $f => 34
+call method_remove_type $p => fix(3)
+call method_has $g $pr => 0
+call method_has $h $pr => 0
+call method_has $g $qr => 1
+call method_remove_type $p => fix(0)
+call method_remove_type $q => fix(1)
+call method_has $g $qr => 0
+call method_remove_type fix(1) => trap
+call err_code => 11
+
+== a generic can be defined again after its methods were removed
+put 0x100 "P"
+call intern 0x100 1 => $p
+put 0x100 "g"
+call intern 0x100 1 => $g
+call make_type $p fix(1) => $t
+call make_record $t fix(0) => $r
+call make_compiled 1 0 => $f
+call method_define $g $t $f => 34
+call method_remove_type $p => fix(1)
+call method_define $g $t $f => 34
+call method_find $g $r => $f

@@ -190,3 +190,31 @@ call print $l2 =>
 call out_len => 8
 get 0x4100 8 => "(1 \"hi\")"
 
+
+== print a record as #<name field ...> (DR-0051)
+put 0x100 "Geo.Point"
+call intern 0x100 9 => $n
+call make_type $n fix(1) => $t
+call make_record $t fix(2) => $r
+call record_set $r $t fix(0) fix(1) => 34
+call record_set $r $t fix(1) fix(2) => 34
+call out_reset =>
+call print $r =>
+get 0x4100 16 => "#<Geo.Point 1 2>"
+
+== print a record with no fields, an unset field, a nested record and a record in a list
+put 0x100 "E"
+call intern 0x100 1 => $n
+call make_type $n fix(1) => $t
+call make_record $t fix(0) => $e
+call make_record $t fix(1) => $u
+call make_record $t fix(2) => $o
+call record_set $o $t fix(0) $e => 34
+call record_set $o $t fix(1) true => 34
+call cons $e nil => $l
+call out_reset =>
+call print $e =>
+call print $u =>
+call print $o =>
+call print $l =>
+get 0x4100 41 => "#<E>#<E #<unspecified>>#<E #<E> #t>(#<E>)"
