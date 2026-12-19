@@ -17,6 +17,8 @@ var errorWords = map[int]string{
 	16: "out of memory", 17: "output buffer full",
 	18: "value cannot be printed", 19: "no such primitive",
 	20: "internal error: unknown stack frame", 21: "input or output failed",
+	22: "no such method", 23: "stale instance",
+	24: "a host function failed", 25: "exit requested",
 }
 
 // rejections are the reasons the compiler gives when it refuses a form. It has

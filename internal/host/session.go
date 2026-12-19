@@ -127,9 +127,14 @@ func (s *Session) guarded(f func() error) error {
 	}
 	if err := f(); err != nil {
 		was, _ := s.call("err_code") // stack_reset clears it
+		var message string
+		if was == hostErrorCode {
+			val, _ := s.call("err_value")
+			message, _ = modules.NewCall(runtimeOf{s}).Arg(val).String()
+		}
 		s.call("stack_reset", depth)
 		code, cerr := s.call("err_code")
-		return &TrapError{Reported: cerr == nil && code != 0, Err: err, Code: int(was)}
+		return &TrapError{Reported: cerr == nil && code != 0, Err: err, Code: int(was), Message: message}
 	}
 	return nil
 }

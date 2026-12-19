@@ -43,7 +43,7 @@ and the offending value in two globals, and the host reads them with
 start. A trap leaves its frames on the evaluator stack; a host that carries on
 takes `stack_depth` before a call and gives it to `stack_reset` after a trap.
 A host function of a virtual module (DR-0050) reports an error of its own with `raise` `(code value) ->`,
-which sets the code and the value and traps; it never returns.
+which sets the code and the value and traps; it never returns. It does not write the error on standard error for code 25.
 Definitions made before the error stay.
 
 Under `_start` there is no host that can ask, so the seed also writes one line to
@@ -78,7 +78,8 @@ stack exhaustion) writes nothing.
 | 21 | input or output failed | the errno as a fixnum, or unspecified |
 | 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too (DR-0051) | the list `(generic receiver)`, the generic as a symbol |
 | 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields (DR-0051) | the record |
-| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error (DR-0050; provisional, the `Os` DR settles how a message reaches the program) | unspecified |
+| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error (DR-0050) | the text of the error, as a string |
+| 25 | exit requested: `Os.exit`; the host holds the code and ends the program with it, so this is not a failure | the code, a fixnum |
 
 ## Heap objects
 

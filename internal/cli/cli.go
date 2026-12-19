@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/host"
@@ -78,15 +79,22 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	if verb == "build" {
 		return buildApplication(appName, rest, fail)
 	}
+	var programArgs []string
+	if verb == "run" && len(rest) > 1 {
+		rest, programArgs = rest[:1], rest[1:] // the rest of the line is the program's (Os.args)
+	}
 	if len(rest) != 1 {
 		if verb == "" {
 			return fail(exitUsage, "usage: %s [compile|build|run] FILE.rl", appName)
+		}
+		if verb == "run" {
+			return fail(exitUsage, "usage: %s run Name [ARG ...]", appName)
 		}
 		return fail(exitUsage, "usage: %s %s FILE.rl", appName, verb)
 	}
 	name := rest[0]
 	if verb == "run" {
-		return runModule(name, stdin, stdout, stderr, fail)
+		return runModule(name, programArgs, stdin, stdout, stderr, fail)
 	}
 	source, err := os.ReadFile(name)
 	if err != nil {
@@ -122,6 +130,19 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		return exitTrapped
 	}
 	return fail(exitInternal, "%s: %v", name, err)
+}
+
+// exited is what load gives when Os.exit ran; the caller reads the code from
+// the Env.
+const exited = -1
+
+// trapText is how a trap is told to the user: the message of a failed host
+// function with its error code, else what wazero said.
+func trapText(trap *host.TrapError) string {
+	if trap.Message != "" {
+		return fmt.Sprintf("rl error %d: %s", trap.Code, trap.Message)
+	}
+	return trap.Error()
 }
 
 // compileModule writes Name.wasm and Name.symb beside the source (DR-0042).
@@ -165,8 +186,13 @@ func compileNamed(ctx context.Context, name, base string, source []byte,
 // runModule runs what name says (DR-0042, DR-0047, DR-0048): an application
 // directory, or a compiled module with the imports rl.imports finds. It does
 // not compile.
-func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
+func runModule(name string, programArgs []string, stdin io.Reader, stdout, stderr io.Writer,
 	fail func(int, string, ...any) int) int {
+	for i, a := range programArgs {
+		if !utf8.ValidString(a) {
+			return fail(exitData, "argument %d is not valid UTF-8", i+1)
+		}
+	}
 	target, err := resolveRun(name)
 	if err != nil {
 		var miss *notFound
@@ -182,7 +208,8 @@ func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 		return fail(exitInternal, "%v", err)
 	}
 	defer s.Close()
-	for _, m := range stdlib.Modules() {
+	env := &stdlib.Env{Args: programArgs, Dir: target.appDir}
+	for _, m := range stdlib.All(env) {
 		if err := s.Register(m); err != nil {
 			return fail(exitInternal, "%v", err)
 		}
@@ -228,25 +255,36 @@ func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 		}
 		if _, err := s.Load(symb, wasm); err != nil {
 			var trap *host.TrapError
+			if env.Exited {
+				return "", exited // Os.exit while the module started
+			}
 			if errors.As(err, &trap) && trap.Reported {
 				return "", exitTrapped
+			}
+			if trap != nil && trap.Message != "" {
+				return "", fail(exitTrapped, "%s: %s", stem, trapText(trap))
 			}
 			return "", fail(exitData, "%s: %v", stem, err)
 		}
 		return form.Name, exitOK
 	}
 	module, code := load(base)
+	if env.Exited {
+		return env.Code
+	}
 	if code != exitOK {
 		return code
 	}
 	err = s.RunMain(module)
 	var trap *host.TrapError
 	switch {
+	case env.Exited:
+		return env.Code
 	case err == nil:
 		return exitOK
 	case errors.As(err, &trap):
 		if !trap.Reported {
-			return fail(exitTrapped, "%s: %v", name, trap)
+			return fail(exitTrapped, "%s: %s", name, trapText(trap))
 		}
 		return exitTrapped
 	}

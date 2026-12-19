@@ -121,14 +121,15 @@ instantiated, not started, whose names fill the input buffer.
 
 A built-in module is Go code, not a `.wasm` file. `internal/modules` holds the data (`Module`, `Export`, `Registry`,
 the key and the symbol form) and the Go side of a call (`Value`, `Call`, `Func`); `internal/stdlib` is the standard set
-(`Path` so far); `Session.Register` (`internal/host/register.go`) binds a module.
+(`Path`, `Os`); `Session.Register` (`internal/host/register.go`) binds a module.
 
 - A `Func` is `func(c *Call, args []Value) (Value, error)`. A `Value` is valid only during its call. Arguments stay on
   the rl stack while Go runs and everything Go builds is pushed there too; the host function cuts the stack back when
   the function returns, so a collector will find every word Go holds.
 - An export has `Argc` and `Rest`; the symbol form says `(name n rest)`. The callee checks the count (error 7).
 - A Go error becomes an rl error: an `*modules.RLError` keeps its code and value, `modules.Errno` is error 21, any
-  other error is error 24 (provisional). The seed's `raise` export traps.
+  other error is error 24, whose value is the error's text (`TrapError.Message`). The seed's `raise` export traps; it
+  does not report error 25 (`Os.exit`), which is a request, not a failure.
 - Registration makes one glue Wasm module (`glueModule`, written by hand in Go, no code and no start function): it
   imports the table and one host function per export and puts them in the slots `slots_reserve` gave. `Register`
   must come before any module is loaded.
@@ -136,3 +137,5 @@ the key and the symbol form) and the Go side of a call (`Value`, `Call`, `Func`)
   of its own uses `imports.SymbolsWith`. `rl build` does not copy a standard module.
 - To add a standard module: write a `Module` in `internal/stdlib`, add it to `Modules()`, and test it through
   `Session.Register` as `internal/host/register_test.go` does.
+- `Os` works on a `stdlib.Env` that `rl run` fills (`Args`, `Dir`); `Os.exit` sets `Env.Code` and raises error 25, and
+  `rl run` returns that code. Use `stdlib.All(env)` to register; `stdlib.Modules()` has an empty `Env`.

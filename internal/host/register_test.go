@@ -43,6 +43,16 @@ func wantTrap(t *testing.T, s *Session, source string, code int) {
 	}
 }
 
+// pathOf finds Path among the standard modules.
+func pathOf(mods []modules.Module) modules.Module {
+	for _, m := range mods {
+		if m.Name == "Path" {
+			return m
+		}
+	}
+	panic("no Path")
+}
+
 func virtualCompiled(t *testing.T, source string, mods ...modules.Module) compiled {
 	t.Helper()
 	var with []compiled
@@ -135,6 +145,19 @@ func TestRegisterGoErrors(t *testing.T) {
 	}
 }
 
+// The text of a plain Go error reaches the trap.
+func TestRegisterErrorMessage(t *testing.T) {
+	s := newRegistered(t, nil, modules.Module{Name: "Boom", Exports: []modules.Export{
+		{Name: "plain", Argc: 0, Fn: func(*modules.Call, []modules.Value) (modules.Value, error) {
+			return modules.Value{}, errors.New("the disk is full")
+		}}}})
+	_, err := s.Eval(`(Boom.plain)`)
+	var trap *TrapError
+	if !errors.As(err, &trap) || trap.Code != 24 || trap.Message != "the disk is full" {
+		t.Errorf("got %v, want rl error 24 with the message", err)
+	}
+}
+
 // Every kind of Value goes both ways, and a string longer than the output
 // buffer is built in chunks.
 func TestRegisterValues(t *testing.T) {
@@ -204,8 +227,9 @@ func TestRegisterValues(t *testing.T) {
 // another key, and unloading or reloading a virtual module.
 func TestRegisterRefusals(t *testing.T) {
 	std := stdlib.Modules()
+	path := pathOf(std)
 	s := newRegistered(t, nil, std...)
-	if err := s.Register(std[0]); err == nil || !strings.Contains(err.Error(), "twice") {
+	if err := s.Register(path); err == nil || !strings.Contains(err.Error(), "twice") {
 		t.Errorf("registering Path twice gave %v", err)
 	}
 	if err := s.Register(modules.Module{Name: "Nofn", Exports: []modules.Export{{Name: "f", Argc: 0}}}); err == nil {
@@ -220,7 +244,7 @@ func TestRegisterRefusals(t *testing.T) {
 	if _, err := s.Reload("Path", nil, nil); err == nil || !strings.Contains(err.Error(), "virtual") {
 		t.Errorf("reloading Path gave %v", err)
 	}
-	if !s.Provides("Path") || s.Provides("Os") {
+	if !s.Provides("Path") || !s.Provides("Os") || s.Provides("Io") {
 		t.Error("Provides is wrong")
 	}
 
@@ -240,7 +264,7 @@ func TestRegisterRefusals(t *testing.T) {
 	}
 
 	// a host whose Path has another interface
-	other := std[0]
+	other := path
 	other.Exports = append(append([]modules.Export(nil), other.Exports...),
 		modules.Export{Name: "extra", Argc: 0, Fn: other.Exports[0].Fn})
 	changed := newRegistered(t, nil, other)

@@ -17,6 +17,7 @@ import (
 type runTarget struct {
 	stem    string
 	mapFile string // the rl.imports to read; "" if there is none
+	appDir  string // the application directory; "" for a bare module
 }
 
 // notFound is an argument that names nothing; it exits 66.
@@ -113,7 +114,7 @@ func openApplication(dir string) (runTarget, error) {
 		return runTarget{}, &notFound{fmt.Sprintf("%s: the application needs %s.wasm and %s.symb in it", dir, entry, entry)}
 	}
 	mapFile := filepath.Join(dir, imports.MapFile)
-	t := runTarget{stem: filepath.Join(dir, entry)}
+	t := runTarget{stem: filepath.Join(dir, entry), appDir: dir}
 	if _, err := os.Stat(mapFile); err == nil {
 		t.mapFile = mapFile
 		if app, err := imports.ReadApp(mapFile); err == nil && app != nil {

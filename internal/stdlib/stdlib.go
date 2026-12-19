@@ -5,14 +5,43 @@ package stdlib
 
 import "github.com/rsdoiel/rl/internal/modules"
 
-/** Modules gives the standard modules.
+/** Env is the per-run state of the Os module (DR-0050): what rl run gives a
+ * program. An embedder makes its own, or leaves Os out.
+ *
+ * Fields:
+ *   Args — what Os.args gives
+ *   Dir — the application directory, "" if the program is not in one
+ *   Code, Exited — set by Os.exit: the exit code the host should use
+ */
+type Env struct {
+	Args   []string
+	Dir    string
+	Code   int
+	Exited bool
+}
+
+/** All gives the standard modules, those that need state working on env.
+ *
+ * Parameters:
+ *   env (*Env) — the state of Os; nil means an empty one
  *
  * Example:
- *   for _, m := range stdlib.Modules() { err := s.Register(m) }
+ *   for _, m := range stdlib.All(&stdlib.Env{Args: os.Args[2:]}) { err := s.Register(m) }
  */
-func Modules() []modules.Module {
-	return []modules.Module{pathModule()}
+func All(env *Env) []modules.Module {
+	if env == nil {
+		env = &Env{}
+	}
+	return []modules.Module{osModule(env), pathModule()}
 }
+
+/** Modules gives the standard modules with an empty Env: what rl compile and
+ * imports.Standard need, and enough to register in a test.
+ *
+ * Example:
+ *   names := stdlib.Modules()
+ */
+func Modules() []modules.Module { return All(nil) }
 
 /** Registry gives a registry of the standard modules, for rl compile.
  *

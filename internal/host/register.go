@@ -12,8 +12,8 @@ import (
 	"github.com/rsdoiel/rl/internal/modules"
 )
 
-// hostErrorCode is the rl error a plain Go error becomes. It is provisional:
-// the Os DR settles how a message reaches the program (DR-0050).
+// hostErrorCode is the rl error a plain Go error becomes; its value is the
+// text of the error as an rl string.
 const hostErrorCode = 24
 
 // runtimeOf lets modules.Call reach the session's runtime.
@@ -155,6 +155,8 @@ func (s *Session) raise(err error) {
 	var rl *modules.RLError
 	if errors.As(err, &rl) {
 		code, value = uint64(rl.Code), rl.Value.Word()
+	} else if msg, merr := modules.NewCall(runtimeOf{s}).String(err.Error()); merr == nil {
+		value = msg.Word() // the text of a plain error, as an rl string
 	}
 	_, trap := s.call("raise", code, value)
 	panic(trap)

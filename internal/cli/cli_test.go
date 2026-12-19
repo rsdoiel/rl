@@ -388,3 +388,76 @@ func TestStandardModule(t *testing.T) {
 		t.Errorf("run application: %d %q %s", code, out.String(), errs.String())
 	}
 }
+
+// Os: the arguments after the name, the exit code, the environment, the
+// working directory and the application directory (DR-0050).
+func TestOsModule(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) string {
+		p := filepath.Join(root, name)
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	var out, errs bytes.Buffer
+	do := func(args ...string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", args, strings.NewReader(""), &out, &errs)
+	}
+	compile := func(name, text string) string {
+		src := write(name+".rl", text)
+		if code := do("compile", src); code != 0 {
+			t.Fatalf("compile %s: %d %s", name, code, errs.String())
+		}
+		return filepath.Join(root, name)
+	}
+	args := compile("Args", `(module Args (import Os) (define (main) (write (Os.args))))`)
+	if code := do("run", args, "a", "b c", "-x"); code != 0 || out.String() != `("a" "b c" "-x")` {
+		t.Errorf("args: %d %q %s", code, out.String(), errs.String())
+	}
+	if code := do("run", args); code != 0 || out.String() != `()` {
+		t.Errorf("no args: %d %q %s", code, out.String(), errs.String())
+	}
+	if code := do("run", args, "a\xffb"); code != 65 || !strings.Contains(errs.String(), "UTF-8") {
+		t.Errorf("bad argument: %d %s", code, errs.String())
+	}
+	exit := compile("Quit", `(module Quit (import Os) (define (main) (write 1) (Os.exit 7) (write 2)))`)
+	if code := do("run", exit); code != 7 || out.String() != "1" || errs.String() != "" {
+		t.Errorf("exit: %d %q %q", code, out.String(), errs.String())
+	}
+	zero := compile("Stop", `(module Stop (import Os) (define (main) (Os.exit 0) (write 2)))`)
+	if code := do("run", zero); code != 0 || out.String() != "" {
+		t.Errorf("exit 0: %d %q", code, out.String())
+	}
+	early := compile("Early", `(module Early (import Os) (define x (Os.exit 3)) (define (main) (write 2)))`)
+	if code := do("run", early); code != 3 || out.String() != "" {
+		t.Errorf("exit while loading: %d %q %s", code, out.String(), errs.String())
+	}
+	big := compile("Big", `(module Big (import Os) (define (main) (Os.exit 300)))`)
+	if code := do("run", big); code != 1 {
+		t.Errorf("exit 300: %d %s", code, errs.String())
+	}
+	t.Setenv("RL_TEST_OS", "yes")
+	env := compile("Env", `(module Env (import Os) (define (main) (write (list (Os.getenv "RL_TEST_OS") (Os.getenv "RL_TEST_UNSET_OS")))))`)
+	if code := do("run", env); code != 0 || out.String() != `("yes" #f)` {
+		t.Errorf("getenv: %d %q %s", code, out.String(), errs.String())
+	}
+	wd, _ := os.Getwd()
+	cwd := compile("Cwd", `(module Cwd (import Os) (define (main) (write (Os.getwd))))`)
+	if code := do("run", cwd); code != 0 || out.String() != `"`+wd+`"` {
+		t.Errorf("getwd: %d %q %s", code, out.String(), errs.String())
+	}
+	dir := compile("Where", `(module Where (import Os) (define (main) (write (Os.app-dir))))`)
+	if code := do("run", dir); code != 0 || out.String() != "#f" {
+		t.Errorf("app-dir of a module: %d %q", code, out.String())
+	}
+	dest := filepath.Join(root, "out", "Where.app")
+	if code := do("build", "-o", dest, dir+".rl"); code != 0 {
+		t.Fatalf("build: %d %s", code, errs.String())
+	}
+	if code := do("run", dest); code != 0 || out.String() != `"`+dest+`"` {
+		t.Errorf("app-dir of an application: %d %q (want %q) %s", code, out.String(), dest, errs.String())
+	}
+}

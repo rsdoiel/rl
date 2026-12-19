@@ -61,8 +61,14 @@
   unreachable)
 
 ;; raise(code, value): a host function reports an error of its own (DR-0050); it
-;; never returns
+;; never returns. Code 25 is Os.exit, a request and not a failure, so it is not
+;; reported on standard error: the code and value are stored and it traps.
 (func $raise (export "raise") (param $code i32) (param $value i64)
+  (if (i32.eq (local.get $code) (i32.const 25))
+    (then
+      (global.set $err_code (local.get $code))
+      (global.set $err_value (local.get $value))
+      unreachable))
   (call $fail (local.get $code) (local.get $value)))
 
 ;; err_clear(): no error

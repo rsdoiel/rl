@@ -15,7 +15,7 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} build [-o DIR] Name.rl
 
-{app_name} run Name
+{app_name} run Name [ARG ...]
 
 {app_name} -h | -v | -l
 
@@ -54,7 +54,9 @@ refused. A bare program is run with {app_name} FILE.rl and cannot be built.
 runs its main without compiling anything. A module may be given with or without
 .rl, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
 found through rl.imports as for **compile**, and calls main, which takes no
-arguments. A module without main is an error. A changed module must be compiled
+arguments. The rest of the command line, ARG ..., is the program's own: it
+reads it with (Os.args), a list of strings, which must be valid UTF-8 (exit 65
+if not). A module without main is an error. A changed module must be compiled
 again first; a file that is out of step with its symbol file is refused.
 
 An application directory is one **build** wrote, or a hand-written one holding
@@ -69,7 +71,10 @@ refused.
 # EXIT STATUS
 
 0
-: the program ran
+: the program ran, or called (Os.exit 0)
+
+any code from 0 to 255
+: the program called (Os.exit CODE)
 
 1
 : the program trapped
