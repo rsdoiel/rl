@@ -114,7 +114,53 @@
       (br $next)))
   (call $out_byte (i32.const 41)))
 
-;; print(v): fixnum, symbol, list, bytevector, (), #t, #f, #<closure>, #<macro>,
+;; out_hex(d): the lowercase hex digit of d (0 to 15)
+(func $out_hex (param $d i32)
+  (call $out_byte
+    (i32.add (local.get $d)
+      (select (i32.const 48) (i32.const 87) (i32.lt_u (local.get $d) (i32.const 10))))))
+
+;; print_string(s): "..." with \" \\ \n \t \r for those characters and \xHH
+;; for any other byte below 0x20 and for 0x7F; every other byte as it is, so
+;; the reader reads the text back (DR-0049)
+(func $print_string (param $s i64)
+  (local $i i32)
+  (local $len i32)
+  (local $c i32)
+  (local.set $len (call $obj_len (local.get $s)))
+  (call $out_byte (i32.const 34))
+  (block $done
+    (loop $next
+      (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+      (local.set $c
+        (i32.load8_u
+          (i32.add (i32.add (i32.wrap_i64 (local.get $s)) (i32.const 4)) (local.get $i))))
+      (if (i32.or (i32.eq (local.get $c) (i32.const 34)) (i32.eq (local.get $c) (i32.const 92)))
+        (then
+          (call $out_byte (i32.const 92))
+          (call $out_byte (local.get $c)))
+        (else
+          (if (i32.eq (local.get $c) (i32.const 10))
+            (then (call $out_byte (i32.const 92)) (call $out_byte (i32.const 110)))
+            (else
+              (if (i32.eq (local.get $c) (i32.const 9))
+                (then (call $out_byte (i32.const 92)) (call $out_byte (i32.const 116)))
+                (else
+                  (if (i32.eq (local.get $c) (i32.const 13))
+                    (then (call $out_byte (i32.const 92)) (call $out_byte (i32.const 114)))
+                    (else
+                      (if (i32.or (i32.lt_u (local.get $c) (i32.const 32)) (i32.eq (local.get $c) (i32.const 127)))
+                        (then
+                          (call $out_byte (i32.const 92))
+                          (call $out_byte (i32.const 120))
+                          (call $out_hex (i32.shr_u (local.get $c) (i32.const 4)))
+                          (call $out_hex (i32.and (local.get $c) (i32.const 15))))
+                        (else (call $out_byte (local.get $c))))))))))))
+      (local.set $i (i32.add (local.get $i) (i32.const 1)))
+      (br $next)))
+  (call $out_byte (i32.const 34)))
+
+;; print(v): fixnum, symbol, list, bytevector, string, (), #t, #f, #<closure>, #<macro>,
 ;; #<primitive>, #<unspecified> or #<eof>. Traps on anything else.
 (func $print (export "print") (param $v i64)
   (if (call $is_fix (local.get $v))
@@ -132,7 +178,9 @@
   (if (call $is_obj (local.get $v))
     (then
       (if (i32.eq (call $obj_type (local.get $v)) (i32.const 2))
-        (then (call $print_bytevector (local.get $v)) (return)))))
+        (then (call $print_bytevector (local.get $v)) (return)))
+      (if (i32.eq (call $obj_type (local.get $v)) (i32.const 4))
+        (then (call $print_string (local.get $v)) (return)))))
   (if (call $is_compiled (local.get $v))
     (then (call $out_data (i32.const 0xB0) (i32.const 10)) (return)))
   (if (i64.eq (local.get $v) (i64.const 26))

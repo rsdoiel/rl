@@ -122,3 +122,71 @@ call make_compiled 1 0 => $f
 call print $f =>
 call out_len => 10
 get 0x4100 10 => "#<closure>"
+
+# Strings (DR-0049).
+== print a string: plain
+put 0x100 "hello"
+call make_string 0x100 5 => $s
+call out_reset =>
+call print $s =>
+call out_len => 7
+get 0x4100 7 => "\"hello\""
+
+== print a string: empty
+put 0x100 ""
+call make_string 0x100 0 => $s
+call out_reset =>
+call print $s =>
+call out_len => 2
+get 0x4100 2 => "\"\""
+
+== print a string: quote and backslash
+put 0x100 "a\"b\\c"
+call make_string 0x100 5 => $s
+call out_reset =>
+call print $s =>
+call out_len => 9
+get 0x4100 9 => "\"a\\\"b\\\\c\""
+
+== print a string: newline, tab and return
+put 0x100 "\x0a\x09\x0d"
+call make_string 0x100 3 => $s
+call out_reset =>
+call print $s =>
+call out_len => 8
+get 0x4100 8 => "\"\\n\\t\\r\""
+
+== print a string: other control bytes and DEL
+put 0x100 "\x00\x01\x1f\x7f"
+call make_string 0x100 4 => $s
+call out_reset =>
+call print $s =>
+call out_len => 18
+get 0x4100 18 => "\"\\x00\\x01\\x1f\\x7f\""
+
+== print a string: UTF-8 passes through
+put 0x100 "\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80"
+call make_string 0x100 9 => $s
+call out_reset =>
+call print $s =>
+call out_len => 11
+get 0x4100 11 => "\"\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80\""
+
+== print a string: parentheses and semicolon
+put 0x100 "(a ; b)"
+call make_string 0x100 7 => $s
+call out_reset =>
+call print $s =>
+call out_len => 9
+get 0x4100 9 => "\"(a ; b)\""
+
+== a string inside a list
+put 0x100 "hi"
+call make_string 0x100 2 => $s
+call cons $s nil => $l
+call cons fix(1) $l => $l2
+call out_reset =>
+call print $l2 =>
+call out_len => 8
+get 0x4100 8 => "(1 \"hi\")"
+
