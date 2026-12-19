@@ -416,9 +416,21 @@ func (s *Session) ReloadStale(name string, source func(module string) (symbols, 
 	return res, nil
 }
 
-/** Unload takes a module's exports out of the global environment (DR-0034).
- * Its cells, constants and code stay, so what already holds them keeps
- * working. Importers are not unloaded.
+// internName interns a name in the runtime. The name is staged in the output
+// buffer, not the input buffer: a module that Reload has instantiated but not
+// started holds its names in a data segment that fills the input buffer, and
+// writing there would change what its _init interns.
+func (s *Session) internName(name string) (uint64, error) {
+	if len(name) > 15872 || !s.runtime.Memory().WriteString(outbuf, name) {
+		return 0, fmt.Errorf("the name %s is too long", name)
+	}
+	return s.call("intern", outbuf, uint64(len(name)))
+}
+
+/** Unload takes a module's exports out of the global environment (DR-0034)
+ * and the methods it defined for its record types out of the method table
+ * (DR-0051). Its cells, constants and code stay, so what already holds them
+ * keeps working. Importers are not unloaded.
  *
  * Parameters:
  *   name (string) — the module
@@ -436,15 +448,22 @@ func (s *Session) Unload(name string) ([]string, error) {
 		return nil, fmt.Errorf("%s is not loaded", name)
 	}
 	for _, export := range m.form.Exports {
-		full := name + "." + export
-		if !s.runtime.Memory().WriteString(inbuf, full) {
-			return nil, fmt.Errorf("the name %s is too long", full)
-		}
-		sym, err := s.call("intern", inbuf, uint64(len(full)))
+		sym, err := s.internName(name + "." + export)
 		if err != nil {
 			return nil, err
 		}
 		if _, err := s.call("global_unbind", sym); err != nil {
+			return nil, err
+		}
+	}
+	// the methods defined for the module's record types go with it (DR-0051);
+	// the generics of its interfaces stay, with what other modules put in them
+	for _, t := range m.form.Types {
+		sym, err := s.internName(name + "." + t.Name)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.call("method_remove_type", sym); err != nil {
 			return nil, err
 		}
 	}

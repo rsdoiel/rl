@@ -695,8 +695,12 @@ These are fixed by the compiler when it learns the forms; unit 046 gives the run
   module's `init`; pass 2 qualifies a bare `G` as `Module.G`. `interface` defines each method as a
   procedure of exactly `argc` arguments, `a1` to `an`, and `Name?`; the checks are `unknown-method`
   and `method-arity` in pass 2, and `method-receiver` in pass 1.
-- **Unloading** a module calls `method_remove_type` with the name of each of its types. A reload runs
-  `_init` again, and `method_define` replaces the entries whose type is the same.
+- **Unloading** a module calls `method_remove_type` with the qualified name of each of its types (the
+  loader reads them from the `types` clause), so a reload that drops a method drops it. The generics of
+  its interfaces stay, with what other modules put in them. A reload runs `_init` again, and
+  `method_define` replaces the entries whose type is the same. A changed layout changes the module's
+  interface key, so `Reload` reports its importers as stale with `KeyChanged`; records made before are no
+  longer of the type (`Name?` is false, an accessor is error 23).
 - **The symbol form** gains `(types (Name (key k) (fields f ...)) ...)` and
   `(interfaces (Name (method argc) ...) ...)` after `exports`, in module order; the exact written
   form, which the interface key hashes (DR-0041), is as written by `c:symbol-form`: each clause only when

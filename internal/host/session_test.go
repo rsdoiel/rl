@@ -397,3 +397,102 @@ func TestSessionMethods(t *testing.T) {
 	evalIs(t, s, "not a record", "(Io.write 5 5)", "trap")
 	evalIs(t, s, "arity", "(Io.write b)", "trap")
 }
+
+// Unloading a type's module takes its methods out of the table; loading it again
+// puts them back, and a reload that drops a method drops it (DR-0051).
+func TestSessionUnloadRemovesMethods(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	io := compileFor(t, `(module Io (export write close Writer?) (interface Writer (write 2) (close 1)))`)
+	both := `(module Geo (import Io) (export make-Buf)
+  (record Buf data)
+  (method Buf (Io.write b s) s)
+  (method Buf (Io.close b) 7))`
+	geo := compileFor(t, both, io)
+	mustLoad(t, s, io)
+	mustLoad(t, s, geo)
+	evalIs(t, s, "define", "(define b (Geo.make-Buf 0))", "")
+	evalIs(t, s, "has both", "(Io.Writer? b)", "#t")
+	if _, err := s.Unload("Geo"); err != nil {
+		t.Fatal(err)
+	}
+	evalIs(t, s, "gone", "(Io.Writer? b)", "#f")
+	evalIs(t, s, "write is gone", "(Io.write b 1)", "trap")
+	mustLoad(t, s, geo)
+	evalIs(t, s, "back, for the old record too", "(Io.write b 1)", "1")
+	evalIs(t, s, "interface test again", "(Io.Writer? b)", "#t")
+	// a new version without close
+	less := compileFor(t, `(module Geo (import Io) (export make-Buf)
+  (record Buf data)
+  (method Buf (Io.write b s) s))`, io)
+	if _, err := s.Reload("Geo", []byte(less.symb), []byte(less.wasm)); err != nil {
+		t.Fatal(err)
+	}
+	evalIs(t, s, "write stays", "(Io.write b 2)", "2")
+	evalIs(t, s, "close is dropped", "(Io.close b)", "trap")
+	evalIs(t, s, "no longer a Writer", "(Io.Writer? b)", "#f")
+	// unloading the interface's module keeps what others put in its generics
+	if _, err := s.Unload("Io"); err != nil {
+		t.Fatal(err)
+	}
+	mustLoad(t, s, io)
+	evalIs(t, s, "generic table survives", "(Io.write b 3)", "3")
+}
+
+// A changed layout changes the module's key, so importers are reported, and old
+// records are no longer of the type (DR-0051).
+func TestSessionReloadChangedLayout(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	v1 := compileFor(t, `(module Geo (export make-P P? P-x) (record P x y))`)
+	same := compileFor(t, `(module Geo (export make-P P? P-x) (record P x y) (define unrelated 1))`)
+	wider := compileFor(t, `(module Geo (export make-P P? P-x) (record P x y z))`)
+	user := compileFor(t, `(module User (import Geo) (export mk) (define (mk) (Geo.make-P 1 2)))`, v1)
+	mustLoad(t, s, v1)
+	mustLoad(t, s, user)
+	evalIs(t, s, "define", "(define p (Geo.make-P 1 2))", "")
+	evalIs(t, s, "of the type", "(Geo.P? p)", "#t")
+	// the same layout: the old record is still of the type
+	stale, err := s.Reload("Geo", []byte(same.symb), []byte(same.wasm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = stale
+	evalIs(t, s, "same layout", "(Geo.P? p)", "#t")
+	evalIs(t, s, "same layout, field", "(Geo.P-x p)", "1")
+	// a wider layout: another key, another type
+	stale, err = s.Reload("Geo", []byte(wider.symb), []byte(wider.wasm))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stale) != 1 || stale[0].Module != "User" || !stale[0].KeyChanged {
+		t.Errorf("stale = %+v, want User with a changed key", stale)
+	}
+	evalIs(t, s, "old record, type test", "(Geo.P? p)", "#f")
+	evalIs(t, s, "old record, field", "(Geo.P-x p)", "trap")
+	evalIs(t, s, "new record", "(Geo.P-x (Geo.make-P 5 6 7))", "5")
+}
+
+// Reload instantiates the new module before it unloads the old one, and unloading
+// interns names; neither may disturb the names the new module is about to intern.
+func TestSessionReloadWithPrivateNames(t *testing.T) {
+	s, err := NewSession(context.Background(), nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	plain := compileFor(t, `(module Geo (export f) (define (f a) (list a)))`)
+	private := compileFor(t, `(module Geo (export f g) (define x 1) (define (f a) x) (define (g) (f 0)))`)
+	mustLoad(t, s, plain)
+	if _, err := s.Reload("Geo", []byte(private.symb), []byte(private.wasm)); err != nil {
+		t.Fatal(err)
+	}
+	evalIs(t, s, "first export", "(Geo.f 5)", "1")
+	evalIs(t, s, "second export", "(Geo.g)", "1")
+}
