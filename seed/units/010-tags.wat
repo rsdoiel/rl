@@ -60,6 +60,11 @@
       (call_indirect (type $reporter) (i32.const 0))))
   unreachable)
 
+;; raise(code, value): a host function reports an error of its own (DR-0050); it
+;; never returns
+(func $raise (export "raise") (param $code i32) (param $value i64)
+  (call $fail (local.get $code) (local.get $value)))
+
 ;; err_clear(): no error
 (func $err_clear
   (global.set $failing (i32.const 0))

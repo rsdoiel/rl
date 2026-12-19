@@ -8,14 +8,25 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/rl/internal/stdlib"
 )
 
 // MapFile is the name of the import map.
 const MapFile = "rl.imports"
 
-// Standard is the set of modules built into rl. They need no entry in a map and
-// a map may not shadow them. None are built yet.
-var Standard = map[string]bool{}
+// Standard is the set of modules built into rl (DR-0050). They need no entry in
+// a map and a map may not shadow them.
+var Standard = standardNames()
+
+func standardNames() map[string]bool {
+	names := map[string]bool{}
+	for _, m := range stdlib.Modules() {
+		names[m.Name] = true
+	}
+	return names
+}
 
 /** Find walks up from a directory to the nearest import map.
  *
@@ -211,7 +222,8 @@ func Names(source []byte) ([]string, error) {
 }
 
 /** Symbols gathers the symbol forms of a module's imports, to go ahead of its
- * source on the compiler's input.
+ * source on the compiler's input. A standard module's form comes from the
+ * standard registry.
  *
  * Parameters:
  *   source ([]byte) — a module's source
@@ -226,15 +238,55 @@ func Names(source []byte) ([]string, error) {
  *   ahead, err := Symbols(source, "/home/me/app")
  */
 func Symbols(source []byte, dir string) ([]byte, error) {
+	return SymbolsWith(source, dir, stdlib.Registry())
+}
+
+/** SymbolsWith is Symbols for a program that registers modules of its own
+ * (DR-0050): a name in reg takes its form from there, and a map entry for it
+ * is the shadowing error.
+ *
+ * Parameters:
+ *   source ([]byte) — a module's source
+ *   dir (string) — the directory of the source file, where the walk begins
+ *   reg (*modules.Registry) — the modules the host provides; nil for none
+ *
+ * Returns:
+ *   []byte — each import's symbol form, one after another; empty if none
+ *   error — as Symbols, or a registered name is also in the map
+ *
+ * Example:
+ *   ahead, err := SymbolsWith(source, dir, reg)
+ */
+func SymbolsWith(source []byte, dir string, reg *modules.Registry) ([]byte, error) {
 	names, err := Names(source)
 	if err != nil || len(names) == 0 {
 		return nil, err
 	}
 	var out []byte
 	var m map[string]string
+	read := func() error {
+		path := Find(dir)
+		if path == "" {
+			return nil
+		}
+		var err error
+		m, err = ReadMap(path)
+		return err
+	}
 	for _, name := range names {
-		if Standard[name] {
-			return nil, fmt.Errorf("the standard module %s has no symbol file yet", name)
+		if reg != nil {
+			if mod, ok := reg.Lookup(name); ok {
+				if m == nil {
+					if err := read(); err != nil {
+						return nil, err
+					}
+				}
+				if _, shadow := m[name]; shadow {
+					return nil, fmt.Errorf("%s is provided by this host and cannot be shadowed in %s", name, MapFile)
+				}
+				out = append(append(out, mod.Symbols()...), '\n')
+				continue
+			}
 		}
 		if m == nil {
 			path := Find(dir)

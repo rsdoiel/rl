@@ -14,6 +14,7 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
 	"github.com/rsdoiel/rl/internal/imports"
+	"github.com/rsdoiel/rl/internal/modules"
 )
 
 // inbuf is where the runtime reads source for eval_print; outbuf is where it
@@ -51,7 +52,8 @@ type Session struct {
 	rt      wazero.Runtime
 	runtime api.Module
 	loaded  map[string]*loadedModule
-	gens    map[string]int // loads of each name so far
+	gens    map[string]int            // loads of each name so far
+	virtual map[string]modules.Module // registered virtual modules (DR-0050)
 	count   int
 }
 
@@ -92,7 +94,7 @@ func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) 
 		return nil, fmt.Errorf("loading the runtime: %w", err)
 	}
 	s := &Session{ctx: ctx, rt: rt, runtime: runtime,
-		loaded: map[string]*loadedModule{}, gens: map[string]int{}}
+		loaded: map[string]*loadedModule{}, gens: map[string]int{}, virtual: map[string]modules.Module{}}
 	if _, err := s.call("rt_init"); err != nil {
 		rt.Close(ctx)
 		return nil, err
@@ -124,9 +126,10 @@ func (s *Session) guarded(f func() error) error {
 		return err
 	}
 	if err := f(); err != nil {
+		was, _ := s.call("err_code") // stack_reset clears it
 		s.call("stack_reset", depth)
 		code, cerr := s.call("err_code")
-		return &TrapError{Reported: cerr == nil && code != 0, Err: err}
+		return &TrapError{Reported: cerr == nil && code != 0, Err: err, Code: int(was)}
 	}
 	return nil
 }
@@ -168,8 +171,17 @@ func (s *Session) Load(symbols, module []byte) ([]Stale, error) {
 func (s *Session) prepare(form imports.Form, module []byte) (map[string]int, api.Module, error) {
 	held := map[string]int{}
 	for _, im := range form.Imports {
+		if v, ok := s.virtual[im.Name]; ok {
+			if v.Key() != im.Key {
+				return nil, nil, fmt.Errorf("%s was compiled against another %s (key %d, this host's key %d): compile %s again",
+					form.Name, im.Name, im.Key, v.Key(), form.Name)
+			}
+			continue
+		}
 		have, ok := s.loaded[im.Name]
 		switch {
+		case !ok && imports.Standard[im.Name]:
+			return nil, nil, fmt.Errorf("%s imports %s, which is not provided by this host", form.Name, im.Name)
 		case !ok:
 			return nil, nil, fmt.Errorf("%s imports %s, which is not loaded", form.Name, im.Name)
 		case have.form.Key != im.Key:
@@ -244,6 +256,9 @@ func (s *Session) staleOf(name string) []Stale {
  *   stale, err := s.Reload("Files", symb, wasm)
  */
 func (s *Session) Reload(name string, symbols, module []byte) ([]Stale, error) {
+	if s.Provides(name) {
+		return nil, fmt.Errorf("%s is a virtual module and cannot be reloaded", name)
+	}
 	if _, ok := s.loaded[name]; !ok {
 		return nil, fmt.Errorf("%s is not loaded", name)
 	}
@@ -325,6 +340,9 @@ type Result struct {
  */
 func (s *Session) ReloadStale(name string, source func(module string) (symbols, wasm []byte, err error)) (Result, error) {
 	var res Result
+	if s.Provides(name) {
+		return res, fmt.Errorf("%s is a virtual module and cannot be reloaded", name)
+	}
 	if _, ok := s.loaded[name]; !ok {
 		return res, fmt.Errorf("%s is not loaded", name)
 	}
@@ -443,6 +461,9 @@ func (s *Session) internName(name string) (uint64, error) {
  *   importers, err := s.Unload("Files")
  */
 func (s *Session) Unload(name string) ([]string, error) {
+	if s.Provides(name) {
+		return nil, fmt.Errorf("%s is a virtual module and cannot be unloaded", name)
+	}
 	m, ok := s.loaded[name]
 	if !ok {
 		return nil, fmt.Errorf("%s is not loaded", name)

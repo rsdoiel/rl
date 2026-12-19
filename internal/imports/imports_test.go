@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/rsdoiel/rl/internal/modules"
 )
 
 func write(t *testing.T, path, text string) {
@@ -147,5 +149,32 @@ func TestReadApp(t *testing.T) {
 		if _, err := ReadApp(path); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", text, err, want)
 		}
+	}
+}
+
+// A standard module needs no map: its symbol form comes from the registry. A
+// map entry for a name the host registers is the shadowing error.
+func TestSymbolsOfStandardModule(t *testing.T) {
+	dir := t.TempDir()
+	src := []byte("(module App (import Path) (export f) (define (f) 1))")
+	got, err := Symbols(src, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(got), "(symbols Path (key ") || !strings.Contains(string(got), "(join 0 rest)") {
+		t.Errorf("Symbols gave %q", got)
+	}
+	reg := modules.NewRegistry()
+	reg.Add(modules.Module{Name: "Find", Exports: []modules.Export{{Name: "page", Argc: 1}}})
+	got, err = SymbolsWith([]byte("(module App (import Find) (export f) (define (f) 1))"), dir, reg)
+	if err != nil || !strings.Contains(string(got), "(page 1)") {
+		t.Errorf("SymbolsWith gave %q, %v", got, err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, MapFile), []byte(`(imports (Find "x"))`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SymbolsWith([]byte("(module App (import Find) (export f) (define (f) 1))"), dir, reg); err == nil ||
+		!strings.Contains(err.Error(), "cannot be shadowed") {
+		t.Errorf("a map entry for a registered module gave %v", err)
 	}
 }

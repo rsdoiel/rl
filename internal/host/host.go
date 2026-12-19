@@ -54,6 +54,7 @@ func (e *CompileError) Error() string {
  * Parameters:
  *   Reported (bool) — the runtime already wrote an "rl error" line
  *   Err (error) — what wazero gave
+ *   Code (int) — the rl error code the runtime recorded, 0 if none (CONTRACT.md, errors)
  *
  * Example:
  *   var e *TrapError
@@ -62,6 +63,7 @@ func (e *CompileError) Error() string {
 type TrapError struct {
 	Reported bool
 	Err      error
+	Code     int
 }
 
 /** Error gives the first line of wazero's error, without its stack trace.

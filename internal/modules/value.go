@@ -1,0 +1,361 @@
+package modules
+
+import (
+	"errors"
+	"fmt"
+	"strconv"
+	"syscall"
+	"unicode/utf8"
+
+	"github.com/tetratelabs/wazero/api"
+)
+
+// Runtime is what a Call needs of the rl runtime: its exports and its memory.
+// internal/host's Session provides it.
+type Runtime interface {
+	// Call runs an export of the runtime module.
+	Call(name string, args ...uint64) (uint64, error)
+	// Memory is the runtime's linear memory.
+	Memory() api.Memory
+}
+
+// Kind says what a Value is.
+type Kind int
+
+// The kinds of a Value. Records, pairs and symbols are Other until the public
+// API DR gives Go code more of them.
+const (
+	Other Kind = iota
+	Int
+	Bool
+	Nil
+	Unspecified
+	String
+	Bytes
+	Symbol
+	Pair
+	Procedure
+)
+
+var kindNames = [...]string{"other", "int", "bool", "nil", "unspecified", "string", "bytes", "symbol", "pair", "procedure"}
+
+func (k Kind) String() string { return kindNames[k] }
+
+// outbuf is the runtime's output buffer, which Call.String and Call.Bytes
+// stage text in (CONTRACT.md, memory map).
+const (
+	outbuf  = 0x4100
+	outsize = 15872
+	maxLen  = 0xFFFFFF
+)
+
+// The immediate values (CONTRACT.md, value tags).
+const (
+	wNil         = 2
+	wFalse       = 10
+	wTrue        = 18
+	wUnspecified = 34
+)
+
+// RLError is an error of the rl runtime: a code and the value it carries
+// (CONTRACT.md, errors). A Go function that returns one, or an error wrapping
+// one, raises that rl error in the program.
+type RLError struct {
+	Code  int
+	Value Value // the zero Value stands for unspecified
+}
+
+func (e *RLError) Error() string { return "rl error " + strconv.Itoa(e.Code) }
+
+// word is the value as a runtime word; the zero Value is unspecified.
+func (v Value) word() uint64 {
+	if v == (Value{}) {
+		return wUnspecified
+	}
+	return v.w
+}
+
+// Word gives a Value's runtime word, which internal/host puts on the stack.
+func (v Value) Word() uint64 { return v.word() }
+
+/** Errno makes the rl error 21, input or output failed, from a Go error. The
+ * value is the errno when err holds one, unspecified otherwise.
+ *
+ * Example:
+ *   return Value{}, modules.Errno(err)
+ */
+func Errno(err error) *RLError {
+	var en syscall.Errno
+	if errors.As(err, &en) {
+		return &RLError{Code: 21, Value: Value{w: uint64(en)<<1 | 1}}
+	}
+	return &RLError{Code: 21}
+}
+
+// Value is an rl value as a Go function sees it. It is valid only until the
+// function returns: it is rooted by the call that made it, and the call lets
+// go of it afterwards. The zero Value is unspecified.
+type Value struct {
+	w uint64
+	c *Call
+}
+
+// Call is one call of a virtual module's function.
+type Call struct {
+	rt  Runtime
+	mem api.Memory
+}
+
+// NewCall makes the Call of a function being run on rt. internal/host makes
+// one for each call; the stack discipline is its job (DR-0050).
+func NewCall(rt Runtime) *Call { return &Call{rt: rt, mem: rt.Memory()} }
+
+// Arg makes the Value of an argument word the host function read.
+func (c *Call) Arg(w uint64) Value { return Value{w: w, c: c} }
+
+// root keeps a word the call built on the stack until the call returns.
+func (c *Call) root(w uint64) (Value, error) {
+	if _, err := c.rt.Call("push", w); err != nil {
+		return Value{}, err
+	}
+	return Value{w: w, c: c}, nil
+}
+
+func (v Value) heap() (addr uint32, ok bool) {
+	return uint32(v.w), v.w&7 == 0 && v.w != 0
+}
+
+// header gives the type and length of a heap object.
+func (v Value) header() (typ byte, length uint32, addr uint32, ok bool) {
+	addr, ok = v.heap()
+	if !ok {
+		return 0, 0, 0, false
+	}
+	h, ok := v.c.mem.ReadUint32Le(addr)
+	if !ok {
+		return 0, 0, 0, false
+	}
+	return byte(h), h >> 8, addr, true
+}
+
+/** Kind says what the value is.
+ *
+ * Example:
+ *   if args[0].Kind() == modules.String { ... }
+ */
+func (v Value) Kind() Kind {
+	w := v.word()
+	switch {
+	case w&1 == 1:
+		return Int
+	case w == wNil:
+		return Nil
+	case w == wFalse || w == wTrue:
+		return Bool
+	case w == wUnspecified:
+		return Unspecified
+	case w&7 == 4:
+		return Pair
+	case w&7 == 6, w&0xFF == 0x42:
+		return Procedure
+	}
+	if typ, _, _, ok := v.header(); ok {
+		switch typ {
+		case 1:
+			return Symbol
+		case 2:
+			return Bytes
+		case 3:
+			return Procedure
+		case 4:
+			return String
+		}
+	}
+	return Other
+}
+
+func (v Value) wrong() error { return &RLError{Code: 11, Value: v} }
+
+/** Int gives a fixnum.
+ *
+ * Returns:
+ *   int64 — the number
+ *   error — an *RLError, code 11, when the value is not a fixnum
+ *
+ * Example:
+ *   n, err := args[0].Int()
+ */
+func (v Value) Int() (int64, error) {
+	if v.Kind() != Int {
+		return 0, v.wrong()
+	}
+	return int64(v.w) >> 1, nil
+}
+
+// Bool gives #t or #f; any other value is code 11.
+func (v Value) Bool() (bool, error) {
+	if v.Kind() != Bool {
+		return false, v.wrong()
+	}
+	return v.w == wTrue, nil
+}
+
+// bytes copies the bytes of a string or bytevector.
+func (v Value) bytes(kind Kind) ([]byte, error) {
+	if v.Kind() != kind {
+		return nil, v.wrong()
+	}
+	_, n, addr, _ := v.header()
+	b, ok := v.c.mem.Read(addr+4, n)
+	if !ok {
+		return nil, fmt.Errorf("a heap object is outside the runtime's memory")
+	}
+	return append([]byte(nil), b...), nil
+}
+
+// String gives the text of a string; any other value is code 11.
+func (v Value) String() (string, error) {
+	b, err := v.bytes(String)
+	return string(b), err
+}
+
+// Bytes gives a copy of a bytevector's bytes; any other value is code 11.
+func (v Value) Bytes() ([]byte, error) { return v.bytes(Bytes) }
+
+// SymbolName gives the name of a symbol; any other value is code 11.
+func (v Value) SymbolName() (string, error) {
+	b, err := v.bytes(Symbol)
+	return string(b), err
+}
+
+/** List gives the elements of a proper list; () is empty.
+ *
+ * Returns:
+ *   []Value — the elements
+ *   error — an *RLError, code 10, unless a proper list
+ *
+ * Example:
+ *   items, err := args[0].List()
+ */
+func (v Value) List() ([]Value, error) {
+	var out []Value
+	p := v.word()
+	for n := 0; p != wNil; n++ {
+		if p&7 != 4 || n > maxLen {
+			return nil, &RLError{Code: 10, Value: v}
+		}
+		addr := uint32(p) - 4
+		car, ok1 := v.c.mem.ReadUint64Le(addr)
+		cdr, ok2 := v.c.mem.ReadUint64Le(addr + 8)
+		if !ok1 || !ok2 {
+			return nil, fmt.Errorf("a pair is outside the runtime's memory")
+		}
+		out = append(out, Value{w: car, c: v.c})
+		p = cdr
+	}
+	return out, nil
+}
+
+// Int makes a fixnum; a number outside 63 bits is code 3.
+func (c *Call) Int(n int64) (Value, error) {
+	if n < -1<<62 || n >= 1<<62 {
+		return Value{}, &RLError{Code: 3}
+	}
+	return Value{w: uint64(n)<<1 | 1, c: c}, nil
+}
+
+// Bool makes #t or #f.
+func (c *Call) Bool(b bool) Value {
+	if b {
+		return Value{w: wTrue, c: c}
+	}
+	return Value{w: wFalse, c: c}
+}
+
+// Nil makes ().
+func (c *Call) Nil() Value { return Value{w: wNil, c: c} }
+
+// Unspecified makes the unspecified value.
+func (c *Call) Unspecified() Value { return Value{w: wUnspecified, c: c} }
+
+/** String makes a string. A text that is not UTF-8 is code 13, one longer than
+ * 16777215 bytes code 12. A text longer than the output buffer is built in
+ * chunks and joined with string_append.
+ *
+ * Example:
+ *   v, err := c.String("hello")
+ */
+func (c *Call) String(s string) (Value, error) {
+	if !utf8.ValidString(s) {
+		return Value{}, &RLError{Code: 13}
+	}
+	if len(s) > maxLen {
+		return Value{}, &RLError{Code: 12}
+	}
+	if len(s) <= outsize {
+		return c.makeString(s)
+	}
+	var chunks []Value
+	for len(s) > 0 {
+		n := min(len(s), outsize)
+		for n < len(s) && s[n]&0xC0 == 0x80 { // not in the middle of a rune
+			n--
+		}
+		v, err := c.makeString(s[:n])
+		if err != nil {
+			return Value{}, err
+		}
+		chunks = append(chunks, v)
+		s = s[n:]
+	}
+	list, err := c.List(chunks...)
+	if err != nil {
+		return Value{}, err
+	}
+	w, err := c.rt.Call("string_append", list.w)
+	if err != nil {
+		return Value{}, err
+	}
+	return c.root(w)
+}
+
+func (c *Call) makeString(s string) (Value, error) {
+	if !c.mem.WriteString(outbuf, s) {
+		return Value{}, fmt.Errorf("the output buffer is outside the runtime's memory")
+	}
+	w, err := c.rt.Call("make_string", outbuf, uint64(len(s)))
+	if err != nil {
+		return Value{}, err
+	}
+	return c.root(w)
+}
+
+// Bytes makes a bytevector holding a copy of b.
+func (c *Call) Bytes(b []byte) (Value, error) {
+	if len(b) > maxLen {
+		return Value{}, &RLError{Code: 12}
+	}
+	w, err := c.rt.Call("make_bytevector", uint64(len(b))<<1|1, 1)
+	if err != nil {
+		return Value{}, err
+	}
+	if !c.mem.Write(uint32(w)+4, b) {
+		return Value{}, fmt.Errorf("a bytevector is outside the runtime's memory")
+	}
+	return c.root(w)
+}
+
+// List makes a proper list of the values.
+func (c *Call) List(vals ...Value) (Value, error) {
+	acc := Value{w: wNil, c: c}
+	for i := len(vals) - 1; i >= 0; i-- {
+		w, err := c.rt.Call("cons", vals[i].word(), acc.w)
+		if err != nil {
+			return Value{}, err
+		}
+		if acc, err = c.root(w); err != nil {
+			return Value{}, err
+		}
+	}
+	return acc, nil
+}

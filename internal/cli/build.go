@@ -66,7 +66,11 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 	}
 	// the files of every import, found through the map
 	files := map[string][2][]byte{module: {symbols, wasm}}
-	if len(form.Imports) > 0 {
+	needsMap := false
+	for _, im := range form.Imports {
+		needsMap = needsMap || !imports.Standard[im.Name]
+	}
+	if needsMap {
 		path := imports.Find(filepath.Dir(name))
 		places, err := imports.ReadMap(path)
 		if err != nil {
@@ -75,8 +79,8 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 		var gather func(f imports.Form) error
 		gather = func(f imports.Form) error {
 			for _, im := range f.Imports {
-				if _, done := files[im.Name]; done {
-					continue
+				if _, done := files[im.Name]; done || imports.Standard[im.Name] {
+					continue // a standard module is built into rl and is not copied (DR-0050)
 				}
 				where, ok := places[im.Name]
 				if !ok {

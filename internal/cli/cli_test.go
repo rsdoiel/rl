@@ -355,3 +355,36 @@ func TestVersionBefore(t *testing.T) {
 		t.Error("a bad version was accepted")
 	}
 }
+
+// A program imports a standard module with no rl.imports at all: compile reads
+// its form from the registry, run provides it, and build does not copy it
+// (DR-0050).
+func TestStandardModule(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "Paths.rl")
+	if err := os.WriteFile(src, []byte(`(module Paths (import Path) (define (main) (write (Path.join "a" "b" (Path.base "/x/y.txt")))))`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	do := func(args ...string) int {
+		out.Reset()
+		errs.Reset()
+		return Run("rl", args, strings.NewReader(""), &out, &errs)
+	}
+	if code := do("compile", src); code != 0 {
+		t.Fatalf("compile: %d %s", code, errs.String())
+	}
+	if code := do("run", filepath.Join(root, "Paths")); code != 0 || out.String() != `"a/b/y.txt"` {
+		t.Errorf("run: %d %q %s", code, out.String(), errs.String())
+	}
+	dest := filepath.Join(root, "dest", "Paths.app")
+	if code := do("build", "-o", dest, src); code != 0 {
+		t.Fatalf("build: %d %s", code, errs.String())
+	}
+	if _, err := os.Stat(filepath.Join(dest, "Path.wasm")); err == nil {
+		t.Error("build copied the standard module Path")
+	}
+	if code := do("run", dest); code != 0 || out.String() != `"a/b/y.txt"` {
+		t.Errorf("run application: %d %q %s", code, out.String(), errs.String())
+	}
+}

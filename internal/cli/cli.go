@@ -15,6 +15,7 @@ import (
 	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/host"
 	"github.com/rsdoiel/rl/internal/imports"
+	"github.com/rsdoiel/rl/internal/stdlib"
 )
 
 // Exit codes: the workspace convention (workspace DR-0003).
@@ -181,6 +182,11 @@ func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 		return fail(exitInternal, "%v", err)
 	}
 	defer s.Close()
+	for _, m := range stdlib.Modules() {
+		if err := s.Register(m); err != nil {
+			return fail(exitInternal, "%v", err)
+		}
+	}
 	var places map[string]string
 	if target.mapFile != "" {
 		if places, err = imports.ReadMap(target.mapFile); err != nil {
@@ -209,7 +215,7 @@ func runModule(name string, stdin io.Reader, stdout, stderr io.Writer,
 		loading[form.Name] = true
 		defer delete(loading, form.Name)
 		for _, im := range form.Imports {
-			if slices.Contains(s.Loaded(), im.Name) {
+			if s.Provides(im.Name) || slices.Contains(s.Loaded(), im.Name) {
 				continue
 			}
 			where, ok := places[im.Name]

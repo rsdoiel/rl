@@ -42,6 +42,8 @@ and the offending value in two globals, and the host reads them with
 `read_print` set the code back to 0 and the value to `unspecified` when they
 start. A trap leaves its frames on the evaluator stack; a host that carries on
 takes `stack_depth` before a call and gives it to `stack_reset` after a trap.
+A host function of a virtual module (DR-0050) reports an error of its own with `raise` `(code value) ->`,
+which sets the code and the value and traps; it never returns.
 Definitions made before the error stay.
 
 Under `_start` there is no host that can ask, so the seed also writes one line to
@@ -76,6 +78,7 @@ stack exhaustion) writes nothing.
 | 21 | input or output failed | the errno as a fixnum, or unspecified |
 | 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too (DR-0051) | the list `(generic receiver)`, the generic as a symbol |
 | 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields (DR-0051) | the record |
+| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error (DR-0050; provisional, the `Os` DR settles how a message reaches the program) | unspecified |
 
 ## Heap objects
 
@@ -668,6 +671,11 @@ The compiler writes to standard output the symbol form and then the Wasm module
 (exports entry ...))`; the Go command splits the stream at the first
 `00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
 of its own module, found through `rl.imports` (DR-0043).
+
+An entry of `exports` is `(name)`, `(name n)` or `(name n rest)` (at least `n`). The module may be virtual
+(DR-0050): its form is written by the host's registry, with `(imports)` and a key hashed from its name and its
+`name/argc` pairs, and no `.wasm` or `.symb` file exists. A virtual export is a compiled procedure whose slot
+holds a host function of the usual `(self argc) -> value` type, so a call site cannot tell it from any other.
 
 ### Records, methods and interfaces (DR-0051; built through pass 3)
 
