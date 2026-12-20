@@ -1,0 +1,117 @@
+# Unit 097: the mark phase (DR-0057). gc_mark marks what the roots reach; gc_is_marked asks.
+
+== a pair on the stack is marked with what it holds; an unreferenced one is not
+call stack_init =>
+call cons fix(1) nil => $a
+call cons $a nil => $b
+call cons fix(2) nil => $dead
+call push $b =>
+call gc_mark => 1
+call gc_is_marked $b => 1
+call gc_is_marked $a => 1
+call gc_is_marked $dead => 0
+call gc_is_marked fix(5) => 0
+call gc_is_marked nil => 0
+
+== a cycle ends
+call stack_init =>
+call cons fix(1) nil => $c
+call set_cdr $c $c => _
+call push $c =>
+call gc_mark => 1
+call gc_is_marked $c => 1
+
+== a global's value is a root
+call stack_init =>
+put 0x100 "x"
+call intern 0x100 1 => $x
+call cons fix(1) fix(2) => $v
+call global_define $x $v =>
+call cons fix(3) fix(4) => $dead
+call gc_mark => 1
+call gc_is_marked $v => 1
+call gc_is_marked $dead => 0
+call gc_is_marked $x => 1
+
+== a registered root is a root
+call stack_init =>
+call cons fix(1) fix(2) => $r
+call cons fix(3) fix(4) => $dead
+call root_add $r =>
+call gc_mark => 1
+call gc_is_marked $r => 1
+call gc_is_marked $dead => 0
+
+== a closure keeps its parameters, body and environment
+call stack_init =>
+call cons fix(1) nil => $params
+call cons fix(2) nil => $body
+call cons fix(3) nil => $env
+call make_closure $params $body $env => $f
+call push $f =>
+call gc_mark => 1
+call gc_is_marked $f => 1
+call gc_is_marked $params => 1
+call gc_is_marked $body => 1
+call gc_is_marked $env => 1
+
+== a compiled procedure keeps what it captured; strings, symbols and bytevectors are leaves
+call stack_init =>
+call make_compiled 3 2 => $f
+call cons fix(7) nil => $cap
+call compiled_set $f 0 $cap =>
+put 0x100 "ab"
+call make_string 0x100 2 => $s
+call make_bytevector fix(3) fix(0) => $bv
+call compiled_set $f 1 $s =>
+call push $f =>
+call push $bv =>
+call gc_mark => 1
+call gc_is_marked $f => 1
+call gc_is_marked $cap => 1
+call gc_is_marked $s => 1
+call gc_is_marked $bv => 1
+
+== a record keeps its descriptor and fields
+call stack_init =>
+put 0x100 "P"
+call intern 0x100 1 => $p
+call make_type $p fix(1) => $t
+call make_record $t fix(2) => $r
+call cons fix(1) nil => $in
+call record_set $r $t fix(0) $in => _
+call cons fix(9) nil => $dead
+call push $r =>
+call gc_mark => 1
+call gc_is_marked $r => 1
+call gc_is_marked $t => 1
+call gc_is_marked $in => 1
+call gc_is_marked $dead => 0
+
+== a word that only looks like a pointer is ignored
+call stack_init =>
+call cons fix(1) fix(2) => $a
+call cons fix(1) fix(2) => $b
+call push 0x29409 =>
+call push 0xFFFFFFFFFFFFFFFC =>
+call push 0x7FFFFFFFFF000 =>
+call gc_mark => 1
+call gc_is_marked $a => 0
+call gc_is_marked $b => 0
+
+== a stale pointer into the middle of an object is ignored
+call stack_init =>
+call cons fix(1) fix(2) => $a
+call cons fix(5) fix(6) => $b
+call push 0x29548 =>
+call gc_mark => 1
+call gc_is_marked $a => 0
+call gc_is_marked $b => 0
+
+== marking twice gives the same answer
+call stack_init =>
+call cons fix(1) nil => $a
+call push $a =>
+call gc_mark => 1
+call gc_mark => 1
+call gc_is_marked $a => 1

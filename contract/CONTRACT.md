@@ -638,6 +638,17 @@ is what a compiled module imports, under the name `rl`:
 |---|---|---|
 | `arity_error` | `(argc) ->` | error 7; the value is the list of the `argc` arguments, which are still on the stack. Never returns |
 
+## Collector (DR-0057)
+
+Unit 097 is the mark phase. The sweep, the free lists and the check that starts a collection are not built yet.
+
+| function | signature | meaning |
+|---|---|---|
+| `gc_mark` | `() -> ok` | mark every object reachable from the roots: `$symtab`, `$genv`, `$methods`, `$ex`, `$env`, `$val`, `$err_value`, `$gc_roots`, and every word of the explicit stack that looks like a pointer to an object (conservatively, DR-0016). The mark bitmap (one bit per 8 bytes from `HEAP_START`) and the mark stack are scratch above `$hp`, which is heap again after the collection; the bitmap stays until the next `gc_mark`. Permanent blocks are marked first. Returns 1, or 0 if the scratch memory could not be had (nothing may be freed after a 0). Call it only where the probe says it is safe |
+| `gc_is_marked` | `(v) -> 0\|1` | whether the object `v` points to was marked by the last `gc_mark`; 0 before the first |
+
+A word is taken for a pointer only when its low three bits are 000, 100 or 110, its high 32 bits are 0, it lies in `[HEAP_START, $hp)`, an object starts at its address (the start bit) and the object has the size its tag or header says (no start bit inside it). A pair needs 16 bytes, a closure 32, a symbol, string or bytevector `align8(4 + length)`, a compiled procedure `8 + 8 * length`, a record `16 + 8 * length`. Anything else (a stale word, a fixnum that looks like an address, a free block) is ignored. Marking a block of more than a few words checks the start bits of every 8 bytes of it, so a 16 MiB string costs about two million checks per collection.
+
 ## Compiled modules (DR-0014 to DR-0021)
 
 A module starts with `rt_init`, then runs the source's top-level forms in order.

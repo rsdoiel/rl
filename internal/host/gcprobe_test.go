@@ -43,6 +43,11 @@ type probe struct {
 	pendingC string
 	madeBy   map[uint32]string // address -> the chain that allocated it
 	events   int
+	// compare also runs the seed's gc_mark at each collection and records every
+	// object it marks differently from this Go marker
+	compare   bool
+	mismatch  []string
+	comparing int
 	// every collects at every N-th event, to keep a long program affordable
 	every int
 	// at names the seed functions whose entry is a collection point; empty
@@ -134,7 +139,7 @@ func (p *probe) collect(chain string) {
 	marked := map[uint32]bool{}
 	var work []uint64
 	push := func(w uint64) { work = append(work, w) }
-	for _, g := range []string{"gc_symtab", "gc_genv", "gc_methods", "gc_ex", "gc_env", "gc_val", "gc_err_value"} {
+	for _, g := range []string{"gc_symtab", "gc_genv", "gc_methods", "gc_ex", "gc_env", "gc_val", "gc_err_value", "gc_roots"} {
 		push(p.global(g))
 	}
 	for a := uint32(p.global("gc_stack_base")); a < uint32(p.global("gc_sp")); a += 8 {
@@ -193,6 +198,9 @@ func (p *probe) collect(chain string) {
 			}
 		}
 	}
+	if p.compare {
+		p.compareMarks(marked, chain)
+	}
 	for addr := range p.tracked {
 		if marked[addr] {
 			continue
@@ -203,6 +211,31 @@ func (p *probe) collect(chain string) {
 		p.poisoned[addr] = chain
 		for off := uint32(0); off < p.starts[addr]; off += 8 {
 			p.mod.Memory().WriteUint64Le(addr+off, poisonWord)
+		}
+	}
+}
+
+// compareMarks runs the seed's mark phase and checks that it marks exactly the
+// objects the Go marker reached.
+func (p *probe) compareMarks(marked map[uint32]bool, chain string) {
+	r, err := p.mod.ExportedFunction("gc_mark").Call(context.Background())
+	if err != nil || r[0] != 1 {
+		p.mismatch = append(p.mismatch, fmt.Sprintf("gc_mark failed at %s: %v %v", chain, r, err))
+		return
+	}
+	is := p.mod.ExportedFunction("gc_is_marked")
+	p.comparing++
+	for addr := range p.starts {
+		if _, dead := p.poisoned[addr]; dead {
+			continue
+		}
+		r, err := is.Call(context.Background(), uint64(addr))
+		if err != nil {
+			p.mismatch = append(p.mismatch, fmt.Sprintf("gc_is_marked: %v", err))
+			return
+		}
+		if (r[0] == 1) != marked[addr] && len(p.mismatch) < 20 {
+			p.mismatch = append(p.mismatch, fmt.Sprintf("%#x at %s: seed marked %v, Go marked %v", addr, chain, r[0] == 1, marked[addr]))
 		}
 	}
 }
@@ -234,9 +267,13 @@ type probeCase struct{ src, want string }
 // runProbe evaluates each program on a fresh runtime with the probe on, and
 // reports a wrong answer, a trap, and every chain that left a dangling pointer.
 func runProbe(t *testing.T, every int, at []string, cases []probeCase) (*probe, []string) {
+	return runProbeWith(t, every, at, true, cases)
+}
+
+func runProbeWith(t *testing.T, every int, at []string, compare bool, cases []probeCase) (*probe, []string) {
 	t.Helper()
 	wasm := namedRuntime(t)
-	p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at}
+	p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at, compare: compare && len(at) > 0}
 	ctx := experimental.WithFunctionListenerFactory(context.Background(), p)
 	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
 		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
@@ -322,6 +359,12 @@ var evalPrograms = []probeCase{
 // every live value is in $ex, $env, $val or on the explicit stack.
 func TestRootingEvaluatorSteps(t *testing.T) {
 	p, failures := runProbe(t, 1, []string{"step_eval", "step_return"}, evalPrograms)
+	if p.comparing == 0 {
+		t.Error("the seed's mark phase was never compared")
+	}
+	for _, m := range p.mismatch {
+		t.Error(m)
+	}
 	t.Logf("collections %d, objects tracked %d, poisoned %d", p.events, len(p.tracked), len(p.poisoned))
 	for _, f := range failures {
 		t.Error(f)
@@ -358,6 +401,12 @@ func TestRootingEveryAllocationIsUnsafe(t *testing.T) {
 // what it writes. The collection points are the entry of every function of the
 // compiled module (a call is where compiled code may allocate).
 func runCompiled(t *testing.T, every int, at []string, cases []probeCase) (collections, poisoned int, failures []string) {
+	var compared int
+	defer func() {
+		if len(at) > 0 && compared == 0 {
+			t.Error("the seed's mark phase was never compared")
+		}
+	}()
 	t.Helper()
 	wasm := namedRuntime(t)
 	for _, c := range cases {
@@ -365,7 +414,7 @@ func runCompiled(t *testing.T, every int, at []string, cases []probeCase) (colle
 		if err != nil {
 			t.Fatalf("%s: %v", c.src, err)
 		}
-		p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at}
+		p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at, compare: len(at) > 0}
 		ctx := experimental.WithFunctionListenerFactory(context.Background(), p)
 		rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
 			WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
@@ -397,7 +446,9 @@ func runCompiled(t *testing.T, every int, at []string, cases []probeCase) (colle
 			}
 			failures = append(failures, fmt.Sprintf("   [%s] poisoned object %#x made by %s, freed at %s", c0(c.src), a, p.madeBy[a], at))
 		}
+		failures = append(failures, p.mismatch...)
 		failures = append(failures, p.hazards()...)
+		compared += p.comparing
 		collections += p.events
 		poisoned += len(p.poisoned)
 		rt.Close(ctx)
