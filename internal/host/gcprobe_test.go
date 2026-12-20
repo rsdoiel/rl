@@ -53,6 +53,12 @@ type probe struct {
 	// at names the seed functions whose entry is a collection point; empty
 	// means the entry of alloc, where no code is safe
 	at []string
+	// sweep makes each collection real: gc_collect runs at the collection
+	// points and freed memory is reused, so a missed root shows as a wrong
+	// answer instead of a poisoned word
+	sweep bool
+	swept int
+	freed uint64
 }
 
 // isAt says whether a function is a collection point (mod is nil when the
@@ -107,7 +113,11 @@ func (p *probe) Before(ctx context.Context, mod api.Module, def api.FunctionDefi
 	if p.on && ((isAlloc && len(p.at) == 0) || (!isAlloc && p.isAt(def, mod))) {
 		p.events++
 		if p.every <= 1 || p.events%p.every == 0 {
-			p.collect(chainOf(it, 4))
+			if p.sweep {
+				p.collectForReal(p.mod)
+			} else {
+				p.collect(chainOf(it, 4))
+			}
 		}
 	}
 }
@@ -213,6 +223,17 @@ func (p *probe) collect(chain string) {
 			p.mod.Memory().WriteUint64Le(addr+off, poisonWord)
 		}
 	}
+}
+
+// collectForReal runs the seed's own collection: mark, then sweep.
+func (p *probe) collectForReal(mod api.Module) {
+	r, err := mod.ExportedFunction("gc_collect").Call(context.Background())
+	if err != nil || r[0] != 1 {
+		p.mismatch = append(p.mismatch, fmt.Sprintf("gc_collect failed: %v %v", r, err))
+		return
+	}
+	p.swept++
+	p.freed += uint64(uint32(mod.ExportedGlobal("gc_freed").Get()))
 }
 
 // compareMarks runs the seed's mark phase and checks that it marks exactly the
@@ -400,10 +421,10 @@ func TestRootingEveryAllocationIsUnsafe(t *testing.T) {
 // runCompiled compiles each program, runs it on the probe runtime and compares
 // what it writes. The collection points are the entry of every function of the
 // compiled module (a call is where compiled code may allocate).
-func runCompiled(t *testing.T, every int, at []string, cases []probeCase) (collections, poisoned int, failures []string) {
+func runCompiled(t *testing.T, every int, at []string, sweep bool, cases []probeCase) (collections, poisoned int, failures []string) {
 	var compared int
 	defer func() {
-		if len(at) > 0 && compared == 0 {
+		if len(at) > 0 && compared == 0 && !sweep {
 			t.Error("the seed's mark phase was never compared")
 		}
 	}()
@@ -414,7 +435,7 @@ func runCompiled(t *testing.T, every int, at []string, cases []probeCase) (colle
 		if err != nil {
 			t.Fatalf("%s: %v", c.src, err)
 		}
-		p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at, compare: len(at) > 0}
+		p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: every, at: at, compare: len(at) > 0 && !sweep, sweep: sweep}
 		ctx := experimental.WithFunctionListenerFactory(context.Background(), p)
 		rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
 			WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
@@ -467,7 +488,7 @@ var compiledPrograms = []probeCase{
 }
 
 func TestRootingCompiledCalls(t *testing.T) {
-	collections, poisoned, failures := runCompiled(t, 1, []string{"compiled"}, compiledPrograms)
+	collections, poisoned, failures := runCompiled(t, 1, []string{"compiled"}, false, compiledPrograms)
 	t.Logf("collections %d, objects poisoned %d", collections, poisoned)
 	if collections == 0 || poisoned == 0 {
 		t.Fatal("the probe never collected: the collection points did not match")
@@ -481,7 +502,7 @@ func TestRootingCompiledCalls(t *testing.T) {
 // runtime functions a collector must not interrupt (they hold their arguments
 // in Wasm locals), unless they root them first.
 func TestRootingCompiledEveryAllocation(t *testing.T) {
-	_, _, failures := runCompiled(t, 1, nil, compiledPrograms)
+	_, _, failures := runCompiled(t, 1, nil, false, compiledPrograms)
 	chains := map[string]bool{}
 	var bad int
 	for _, f := range failures {
@@ -499,5 +520,62 @@ func TestRootingCompiledEveryAllocation(t *testing.T) {
 	t.Logf("%d programs gave a wrong answer or trapped; chains that left a dangling pointer:", bad)
 	for _, c := range cs {
 		t.Log("  " + c)
+	}
+}
+
+// With the sweep real, memory is reused. Each program must give the same answer
+// as without a collector, and the sweep must have freed something.
+func TestSweepEvaluatorSteps(t *testing.T) {
+	wasm := namedRuntime(t)
+	// one runtime for all the programs: earlier definitions stay live
+	p := &probe{starts: map[uint32]uint32{}, tracked: map[uint32]bool{}, poisoned: map[uint32]string{}, madeBy: map[uint32]string{}, dangling: map[string]int{}, every: 1, at: []string{"step_eval", "step_return"}, sweep: true}
+	ctx := experimental.WithFunctionListenerFactory(context.Background(), p)
+	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
+	defer rt.Close(ctx)
+	wasi_snapshot_preview1.Instantiate(ctx, rt)
+	var out bytes.Buffer
+	m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&out).WithStderr(&out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.mod = m
+	if _, err := m.ExportedFunction("rt_init").Call(ctx); err != nil {
+		t.Fatal(err)
+	}
+	p.on = true
+	for _, c := range evalPrograms {
+		m.Memory().WriteString(0x100, c.src)
+		r, err := m.ExportedFunction("eval_print").Call(ctx, uint64(len(c.src)))
+		if err != nil {
+			first, _, _ := strings.Cut(err.Error(), "\n")
+			t.Errorf("%s: trapped: %s %s", c.src, first, strings.Join(trace(err), " | "))
+			m.ExportedFunction("stack_reset").Call(ctx, 0)
+			continue
+		}
+		got, _ := m.Memory().Read(0x4100, uint32(r[0]))
+		if string(got) != c.want {
+			t.Errorf("%s: got %q, want %q", c.src, got, c.want)
+		}
+	}
+	for _, m := range p.mismatch {
+		t.Error(m)
+	}
+	t.Logf("collections %d, bytes freed %d", p.swept, p.freed)
+	if p.swept == 0 || p.freed == 0 {
+		t.Fatal("no collection freed anything")
+	}
+}
+
+// The same with real collections under compiled code: a collection at the entry
+// of every compiled function, and the memory it frees reused.
+func TestSweepCompiledCalls(t *testing.T) {
+	collections, _, failures := runCompiled(t, 1, []string{"compiled"}, true, compiledPrograms)
+	t.Logf("collections %d", collections)
+	if collections == 0 {
+		t.Fatal("the probe never collected")
+	}
+	for _, f := range failures {
+		t.Error(f)
 	}
 }

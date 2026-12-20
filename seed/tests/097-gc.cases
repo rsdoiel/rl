@@ -115,3 +115,83 @@ call push $a =>
 call gc_mark => 1
 call gc_mark => 1
 call gc_is_marked $a => 1
+
+# Unit 097: the sweep (DR-0057 decision 3). gc_sweep frees each run of unmarked
+# objects; alloc reuses them before it bumps $hp.
+
+== a swept pair is reused
+call stack_init =>
+call cons fix(1) nil => $keep1
+call cons fix(2) nil => $dead
+call cons fix(3) nil => $keep2
+call push $keep1 =>
+call push $keep2 =>
+call gc_mark => 1
+call gc_sweep => 16
+call cons fix(9) fix(9) => $dead
+call gc_is_marked $dead => 0
+
+== a run of dead objects is one block that is split as it is used
+call stack_init =>
+call cons fix(1) nil => $keep1
+call cons fix(2) nil => $d1
+call cons fix(3) nil => $d2
+call cons fix(4) nil => $d3
+call cons fix(5) nil => $keep2
+call push $keep1 =>
+call push $keep2 =>
+call gc_mark => 1
+call gc_sweep => 48
+call cons fix(0) fix(0) => $d1
+call cons fix(0) fix(0) => $d2
+call cons fix(0) fix(0) => $d3
+call cons fix(0) fix(0) => $fresh
+
+== a run that reaches $hp lowers it
+call stack_init =>
+call cons fix(1) nil => $keep
+call cons fix(2) nil => $dead
+call heap_used => $before
+call push $keep =>
+call gc_collect => 1
+call cons fix(7) fix(7) => $dead
+call heap_used => $before
+
+== a large block is first fit and the rest is kept
+call stack_init =>
+call cons fix(1) nil => $keep1
+call make_bytevector fix(400) fix(0) => $big
+call cons fix(3) nil => $keep2
+call push $keep1 =>
+call push $keep2 =>
+call gc_collect => 1
+call make_bytevector fix(100) fix(0) => $big
+call make_bytevector fix(100) fix(0) => $next
+call make_bytevector fix(100) fix(0) => $third
+
+== everything live frees nothing
+call stack_init =>
+call cons fix(1) nil => $a
+call cons fix(2) nil => $b
+call push $a =>
+call push $b =>
+call gc_mark => 1
+call gc_sweep => 0
+
+== sweeping without a mark does nothing
+call stack_init =>
+call cons fix(1) nil => $a
+call gc_sweep => 0
+call gc_collect => 1
+call gc_sweep => 0
+
+== a block taken from a list is zeroed
+call stack_init =>
+call cons fix(1) nil => $keep1
+call cons fix(7) fix(7) => $dead
+call cons fix(3) nil => $keep2
+call push $keep1 =>
+call push $keep2 =>
+call gc_collect => 1
+call alloc 16 => 693272
+get 693272 16 => "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"

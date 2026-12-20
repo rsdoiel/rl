@@ -177,7 +177,7 @@ Unit 020, heap:
 
 | function | signature | meaning |
 |---|---|---|
-| `alloc` | `(n) -> addr` | an object of `align8(n)` bytes, at least 8, at `$hp`: advance it, grow memory if needed, set the object's start bit and count the bytes toward `$gc_due`; the first allocation to start in a new 8 MiB stretch first takes that stretch's map chunk (128 KiB, permanent) from the heap. Trap if `n` > 0x40000000 (as unsigned) or growth fails |
+| `alloc` | `(n) -> addr` | a zeroed object of `align8(n)` bytes, at least 8, from a free list if one has room, else at `$hp` (advance it, grow memory if needed), set the object's start bit and count the bytes toward `$gc_due`; the first allocation to start in a new 8 MiB stretch first takes that stretch's map chunk (128 KiB, permanent) from the heap. Trap if `n` > 0x40000000 (as unsigned) or growth fails |
 | `alloc_perm` | `(n) -> addr` | as `alloc`, and the block is recorded as one the collector never frees (the stack, the input buffer); not counted toward `$gc_due`. Error 16 after 640 of them |
 | `alloc_cont` | `(n) -> addr` | `n` more bytes continuing the block allocated last, with no start bit of their own; 0 if a map chunk would have to come between |
 | `root_add` | `(v) ->` | cons `v` onto `$gc_roots` |
@@ -640,12 +640,16 @@ is what a compiled module imports, under the name `rl`:
 
 ## Collector (DR-0057)
 
-Unit 097 is the mark phase. The sweep, the free lists and the check that starts a collection are not built yet.
+Unit 097 is the mark phase and the sweep. The check that starts a collection (`$gc_due` at the evaluator step and at compiled entry) is not built yet; `gc_collect` runs one when the host asks.
 
 | function | signature | meaning |
 |---|---|---|
 | `gc_mark` | `() -> ok` | mark every object reachable from the roots: `$symtab`, `$genv`, `$methods`, `$ex`, `$env`, `$val`, `$err_value`, `$gc_roots`, and every word of the explicit stack that looks like a pointer to an object (conservatively, DR-0016). The mark bitmap (one bit per 8 bytes from `HEAP_START`) and the mark stack are scratch above `$hp`, which is heap again after the collection; the bitmap stays until the next `gc_mark`. Permanent blocks are marked first. Returns 1, or 0 if the scratch memory could not be had (nothing may be freed after a 0). Call it only where the probe says it is safe |
 | `gc_is_marked` | `(v) -> 0\|1` | whether the object `v` points to was marked by the last `gc_mark`; 0 before the first |
+| `gc_sweep` | `() -> freed` | right after a `gc_mark` that returned 1: free every unmarked object and return the bytes freed (0 if there was no mark). Each run of unmarked objects becomes one block with one start bit, on a free list; a run that reaches `$hp` lowers `$hp` instead. The lists are rebuilt from nothing each time. Memory above `$hp` is zeroed again (the scratch of the mark and the old tail), so it is always zero. Sets `gc_freed`, `gc_live` (marked bytes, permanent blocks not counted), clears `gc_since` and `gc_due`, and sets `gc_limit` to the larger of 1 MiB and `gc_live` |
+| `gc_collect` | `() -> ok` | `gc_mark` then `gc_sweep`; 1 if it ran, 0 if the scratch could not be had |
+
+**Free lists.** 32 lists for exact sizes (8 to 256 bytes in steps of 8) and one for larger blocks, with the heads at `0x8900` (list 0 is the large one). A free block's first word (an `i64`) is `0xFF` in its low byte and the address of the next block on the list (shifted left 8); a block of more than 256 bytes has its size at `+8`. `alloc` takes from the exact list for its size, then splits the smallest larger exact block, then the first large block that fits, then bumps `$hp`; a block taken from a list is zeroed, and a split leaves the rest on its list with a start bit. `alloc_perm` always bumps. `gc_freed`, `gc_live`, `gc_since`, `gc_limit` and `gc_due` are exported globals.
 
 A word is taken for a pointer only when its low three bits are 000, 100 or 110, its high 32 bits are 0, it lies in `[HEAP_START, $hp)`, an object starts at its address (the start bit) and the object has the size its tag or header says (no start bit inside it). A pair needs 16 bytes, a closure 32, a symbol, string or bytevector `align8(4 + length)`, a compiled procedure `8 + 8 * length`, a record `16 + 8 * length`. Anything else (a stale word, a fixnum that looks like an address, a free block) is ignored. Marking a block of more than a few words checks the start bits of every 8 bytes of it, so a 16 MiB string costs about two million checks per collection.
 

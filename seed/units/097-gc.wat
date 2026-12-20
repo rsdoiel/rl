@@ -12,6 +12,7 @@
 (global $gm_bytes (export "gc_markbytes") (mut i32) (i32.const 0))
 (global $gm_sp    (mut i32) (i32.const 0))
 (global $gm_fail  (mut i32) (i32.const 0))
+(global $gm_hi    (mut i32) (i32.const 0))
 
 ;; try_grow_to(end) -> 1 if memory reaches end, else 0 (a collection that cannot
 ;; get its scratch does not run; the caller goes on)
@@ -86,7 +87,9 @@
   (if (i32.eqz (call $try_grow_to (i32.add (global.get $gm_sp) (i32.const 8))))
     (then (global.set $gm_fail (i32.const 1)) (return)))
   (i64.store (global.get $gm_sp) (local.get $w))
-  (global.set $gm_sp (i32.add (global.get $gm_sp) (i32.const 8))))
+  (global.set $gm_sp (i32.add (global.get $gm_sp) (i32.const 8)))
+  (if (i32.gt_u (global.get $gm_sp) (global.get $gm_hi))
+    (then (global.set $gm_hi (global.get $gm_sp)))))
 
 ;; mark_word(w): mark the object w points to, if it is one, and push what it holds
 (func $mark_word (param $w i64)
@@ -186,6 +189,7 @@
   (global.set $gm_map (local.get $map))
   (global.set $gm_bytes (local.get $bytes))
   (global.set $gm_sp (local.get $base))
+  (global.set $gm_hi (local.get $base))
   (global.set $gm_fail (i32.const 0))
   ;; the permanent blocks are never freed and are not values
   (local.set $n (i32.load (i32.const 0x8A00)))
@@ -227,3 +231,123 @@
               (i32.or (i32.lt_u (local.get $addr) (i32.const 0x29408)) (i32.ge_u (local.get $addr) (global.get $hp))))
     (then (return (i32.const 0))))
   (call $mark_get (local.get $addr)))
+
+
+;; next_start(from, end) -> the lowest address in [from, end) where an object
+;; starts, or end if none does. from is a multiple of 8.
+(func $next_start (param $from i32) (param $end i32) (result i32)
+  (local $map i32)
+  (local $bit i32)
+  (local $b i32)
+  (loop $next
+    (if (i32.ge_u (local.get $from) (local.get $end)) (then (return (local.get $end))))
+    (local.set $map (i32.load (call $chunk_slot (local.get $from))))
+    (if (i32.eqz (local.get $map))
+      (then
+        ;; no map: nothing starts in this stretch
+        (local.set $from
+          (i32.add (i32.const 0x29408)
+            (i32.shl (i32.add (i32.shr_u (i32.sub (local.get $from) (i32.const 0x29408)) (i32.const 23)) (i32.const 1)) (i32.const 23))))
+        (br $next)))
+    (local.set $bit (i32.shr_u (i32.and (i32.sub (local.get $from) (i32.const 0x29408)) (i32.const 0x7FFFFF)) (i32.const 3)))
+    (local.set $b
+      (i32.shr_u (i32.load8_u (i32.add (local.get $map) (i32.shr_u (local.get $bit) (i32.const 3))))
+                 (i32.and (local.get $bit) (i32.const 7))))
+    (if (local.get $b)
+      (then
+        (local.set $from (i32.add (local.get $from) (i32.shl (i32.ctz (local.get $b)) (i32.const 3))))
+        (return (select (local.get $from) (local.get $end) (i32.lt_u (local.get $from) (local.get $end))))))
+    (local.set $from
+      (i32.add (local.get $from) (i32.shl (i32.sub (i32.const 8) (i32.and (local.get $bit) (i32.const 7))) (i32.const 3))))
+    (br $next))
+  (local.get $end))
+
+(func $clear_start (param $addr i32)
+  (local $bit i32)
+  (local $byte i32)
+  (local.set $bit (i32.shr_u (i32.and (i32.sub (local.get $addr) (i32.const 0x29408)) (i32.const 0x7FFFFF)) (i32.const 3)))
+  (local.set $byte (i32.add (i32.load (call $chunk_slot (local.get $addr))) (i32.shr_u (local.get $bit) (i32.const 3))))
+  (i32.store8 (local.get $byte)
+    (i32.and (i32.load8_u (local.get $byte))
+             (i32.xor (i32.shl (i32.const 1) (i32.and (local.get $bit) (i32.const 7))) (i32.const -1)))))
+
+;; gc_sweep() -> bytes freed. Call it right after a gc_mark that returned 1, with
+;; nothing allocated in between. Each run of unmarked objects becomes one free
+;; block on the free lists, which are rebuilt from nothing; a run that reaches
+;; $hp lowers $hp instead. The scratch memory above is zeroed, so memory above
+;; $hp is always zero. Sets gc_freed, gc_live, and the next trigger (DR-0057).
+(func $gc_sweep (export "gc_sweep") (result i32)
+  (local $cur i32)
+  (local $nxt i32)
+  (local $run i32)
+  (local $hp0 i32)
+  (local $freed i32)
+  (local $live i32)
+  (local $perm i32)
+  (local $i i32)
+  (local $n i32)
+  (local $a i32)
+  (local $end i32)
+  (if (i32.eqz (global.get $gm_map)) (then (return (i32.const 0))))
+  (local.set $hp0 (global.get $hp))
+  ;; the bytes the permanent blocks take, which are not live data
+  (local.set $n (i32.load (i32.const 0x8A00)))
+  (loop $pm
+    (if (i32.lt_u (local.get $i) (local.get $n))
+      (then
+        (local.set $a (i32.load (i32.add (i32.const 0x8A08) (i32.shl (local.get $i) (i32.const 2)))))
+        (local.set $perm
+          (i32.add (local.get $perm)
+            (i32.sub (call $next_start (i32.add (local.get $a) (i32.const 8)) (local.get $hp0)) (local.get $a))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $pm))))
+  (memory.fill (i32.const 0x8900) (i32.const 0) (i32.const 132))
+  (global.set $fl_mask (i64.const 0))
+  (local.set $cur (i32.const 0x29408))
+  (loop $walk
+    (if (i32.lt_u (local.get $cur) (local.get $hp0))
+      (then
+        (local.set $nxt (call $next_start (i32.add (local.get $cur) (i32.const 8)) (local.get $hp0)))
+        (if (call $mark_get (local.get $cur))
+          (then
+            (if (local.get $run)
+              (then
+                (call $add_free (local.get $run) (i32.sub (local.get $cur) (local.get $run)))
+                (local.set $freed (i32.add (local.get $freed) (i32.sub (local.get $cur) (local.get $run))))
+                (local.set $run (i32.const 0))))
+            (local.set $live (i32.add (local.get $live) (i32.sub (local.get $nxt) (local.get $cur)))))
+          (else
+            (if (local.get $run)
+              (then (call $clear_start (local.get $cur)))
+              (else (local.set $run (local.get $cur))))))
+        (local.set $cur (local.get $nxt))
+        (br $walk))))
+  (local.set $end (local.get $hp0))
+  (if (local.get $run)
+    (then
+      (local.set $freed (i32.add (local.get $freed) (i32.sub (local.get $hp0) (local.get $run))))
+      (call $clear_start (local.get $run))
+      (global.set $hp (local.get $run))))
+  ;; memory above $hp is zero heap again: the old free tail and the scratch
+  (local.set $end (global.get $gm_map))
+  (local.set $end (i32.add (local.get $end) (global.get $gm_bytes)))
+  (if (i32.lt_u (local.get $end) (global.get $gm_hi)) (then (local.set $end (global.get $gm_hi))))
+  (if (i32.lt_u (local.get $end) (local.get $hp0)) (then (local.set $end (local.get $hp0))))
+  (memory.fill (global.get $hp) (i32.const 0) (i32.sub (local.get $end) (global.get $hp)))
+  (global.set $gm_map (i32.const 0))
+  (global.set $gc_freed (local.get $freed))
+  (local.set $live (i32.sub (local.get $live) (local.get $perm)))
+  (global.set $gc_live (local.get $live))
+  (global.set $gc_since (i32.const 0))
+  (global.set $gc_due (i32.const 0))
+  (global.set $gc_limit
+    (select (local.get $live) (i32.const 0x100000) (i32.gt_u (local.get $live) (i32.const 0x100000))))
+  (local.get $freed))
+
+;; gc_collect() -> 1 if a collection ran, 0 if it could not get scratch memory.
+;; Call it only where the probe says it is safe: between calls from the host, or
+;; at the points DR-0057 names.
+(func $gc_collect (export "gc_collect") (result i32)
+  (if (i32.eqz (call $gc_mark)) (then (return (i32.const 0))))
+  (drop (call $gc_sweep))
+  (i32.const 1))

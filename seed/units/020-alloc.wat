@@ -98,14 +98,101 @@
     (i32.and (i32.add (local.get $n) (i32.const 7)) (i32.const -8))
     (i32.le_u (local.get $n) (i32.const 8))))
 
+;; add_free(addr, size): put the block at addr on its free list. Its first word is
+;; stamped 0xFF (a type no object has) with the link above it; a block of more
+;; than 256 bytes keeps its size in the word at +8. $fl_mask has a bit for each
+;; non-empty list (bit 0 is the large list).
+(func $add_free (param $addr i32) (param $size i32)
+  (local $idx i32)
+  (local $slot i32)
+  (local.set $idx (i32.shr_u (local.get $size) (i32.const 3)))
+  (if (i32.gt_u (local.get $idx) (i32.const 32)) (then (local.set $idx (i32.const 0))))
+  (local.set $slot (i32.add (i32.const 0x8900) (i32.shl (local.get $idx) (i32.const 2))))
+  (i64.store (local.get $addr)
+    (i64.or (i64.const 0xFF) (i64.shl (i64.extend_i32_u (i32.load (local.get $slot))) (i64.const 8))))
+  (if (i32.eqz (local.get $idx))
+    (then (i32.store (i32.add (local.get $addr) (i32.const 8)) (local.get $size))))
+  (i32.store (local.get $slot) (local.get $addr))
+  (global.set $fl_mask
+    (i64.or (global.get $fl_mask) (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $idx))))))
+
+;; take_free(size) -> a zeroed block of size bytes (a multiple of 8, at least 8)
+;; from the free lists, or 0 if none is big enough. A larger block is split; the
+;; rest goes back on its list and gets a start bit.
+(func $take_free (param $size i32) (result i32)
+  (local $idx i32)
+  (local $m i64)
+  (local $k i32)
+  (local $slot i32)
+  (local $addr i32)
+  (local $prev i32)
+  (local $link i32)
+  (local $bs i32)
+  (local.set $idx (i32.shr_u (local.get $size) (i32.const 3)))
+  (if (i32.le_u (local.get $idx) (i32.const 32))
+    (then
+      (local.set $m
+        (i64.shl
+          (i64.shr_u (i64.and (global.get $fl_mask) (i64.const 0x1FFFFFFFE)) (i64.extend_i32_u (local.get $idx)))
+          (i64.extend_i32_u (local.get $idx))))
+      (if (i64.ne (local.get $m) (i64.const 0))
+        (then
+          (local.set $k (i32.wrap_i64 (i64.ctz (local.get $m))))
+          (local.set $slot (i32.add (i32.const 0x8900) (i32.shl (local.get $k) (i32.const 2))))
+          (local.set $addr (i32.load (local.get $slot)))
+          (local.set $link (i32.wrap_i64 (i64.shr_u (i64.load (local.get $addr)) (i64.const 8))))
+          (i32.store (local.get $slot) (local.get $link))
+          (if (i32.eqz (local.get $link))
+            (then (global.set $fl_mask
+                    (i64.and (global.get $fl_mask)
+                             (i64.xor (i64.shl (i64.const 1) (i64.extend_i32_u (local.get $k))) (i64.const -1))))))
+          (if (i32.gt_u (local.get $k) (local.get $idx))
+            (then
+              (call $set_start (i32.add (local.get $addr) (local.get $size)))
+              (call $add_free (i32.add (local.get $addr) (local.get $size))
+                              (i32.shl (i32.sub (local.get $k) (local.get $idx)) (i32.const 3)))))
+          (memory.fill (local.get $addr) (i32.const 0) (local.get $size))
+          (return (local.get $addr))))))
+  ;; first fit in the large list
+  (if (i64.eqz (i64.and (global.get $fl_mask) (i64.const 1))) (then (return (i32.const 0))))
+  (local.set $addr (i32.load (i32.const 0x8900)))
+  (loop $scan
+    (if (local.get $addr)
+      (then
+        (local.set $bs (i32.load (i32.add (local.get $addr) (i32.const 8))))
+        (local.set $link (i32.wrap_i64 (i64.shr_u (i64.load (local.get $addr)) (i64.const 8))))
+        (if (i32.ge_u (local.get $bs) (local.get $size))
+          (then
+            (if (local.get $prev)
+              (then (i64.store (local.get $prev)
+                      (i64.or (i64.const 0xFF) (i64.shl (i64.extend_i32_u (local.get $link)) (i64.const 8)))))
+              (else (i32.store (i32.const 0x8900) (local.get $link))))
+            (if (i32.eqz (i32.load (i32.const 0x8900)))
+              (then (global.set $fl_mask (i64.and (global.get $fl_mask) (i64.const -2)))))
+            (if (i32.gt_u (local.get $bs) (local.get $size))
+              (then
+                (call $set_start (i32.add (local.get $addr) (local.get $size)))
+                (call $add_free (i32.add (local.get $addr) (local.get $size))
+                                (i32.sub (local.get $bs) (local.get $size)))))
+            (memory.fill (local.get $addr) (i32.const 0) (local.get $size))
+            (return (local.get $addr))))
+        (local.set $prev (local.get $addr))
+        (local.set $addr (local.get $link))
+        (br $scan))))
+  (i32.const 0))
+
 ;; alloc(n) -> address of an object of n bytes (rounded up to a multiple of 8, at
-;; least 8). Sets its start bit and counts it toward the next collection. Traps
-;; if n > 0x40000000 (as unsigned) or memory cannot grow.
+;; least 8), zeroed. It comes from a free list if one has room, else from $hp.
+;; Sets its start bit and counts it toward the next collection. Traps if
+;; n > 0x40000000 (as unsigned) or memory cannot grow.
 (func $alloc (export "alloc") (param $n i32) (result i32)
   (local $size i32)
   (local $addr i32)
   (local.set $size (call $size_of (local.get $n)))
-  (local.set $addr (call $bump (local.get $size)))
+  (if (i64.ne (global.get $fl_mask) (i64.const 0))
+    (then (local.set $addr (call $take_free (local.get $size)))))
+  (if (i32.eqz (local.get $addr))
+    (then (local.set $addr (call $bump (local.get $size)))))
   (call $set_start (local.get $addr))
   (global.set $gc_since (i32.add (global.get $gc_since) (local.get $size)))
   (if (i32.ge_u (global.get $gc_since) (global.get $gc_limit))
