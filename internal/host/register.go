@@ -20,8 +20,18 @@ const hostErrorCode = 24
 // runtimeOf lets modules.Call reach the session's runtime.
 type runtimeOf struct{ s *Session }
 
-func (r runtimeOf) Call(name string, args ...uint64) (uint64, error) { return r.s.call(name, args...) }
-func (r runtimeOf) Memory() api.Memory                               { return r.s.runtime.Memory() }
+func (r runtimeOf) Call(name string, args ...uint64) (uint64, error) {
+	w, err := r.s.call(name, args...)
+	if err != nil {
+		// a trap inside the runtime (out of memory, say) keeps its rl code
+		// when a Go function returns it
+		if code, _ := r.s.call("err_code"); code != 0 {
+			return 0, r.s.trapped(err)
+		}
+	}
+	return w, err
+}
+func (r runtimeOf) Memory() api.Memory { return r.s.runtime.Memory() }
 func (r runtimeOf) CallGeneric(generic string, words ...uint64) (uint64, error) {
 	return r.s.callGeneric(generic, words...)
 }
@@ -54,8 +64,41 @@ func (r runtimeOf) Print(w uint64) (string, error) {
 	return string(b), nil
 }
 func (r runtimeOf) Type(name string) (uint64, int, bool) {
-	t, ok := r.s.types[name]
-	return t.desc, t.fields, ok
+	if t, ok := r.s.types[name]; ok {
+		return t.desc, t.fields, true
+	}
+	return r.s.loadedType(name)
+}
+
+// loadedType gives the descriptor of a record type a loaded module declares
+// (Sink.Box). make_type with the module's own name and layout key gives a
+// descriptor the module's records are of, so a host can build one. A reload
+// that changes the layout changes the key, so the descriptor is made again.
+func (s *Session) loadedType(name string) (uint64, int, bool) {
+	module, short, ok := strings.Cut(name, ".")
+	m, loaded := s.loaded[module]
+	if !ok || !loaded {
+		return 0, 0, false
+	}
+	for _, t := range m.form.Types {
+		if t.Name != short {
+			continue
+		}
+		if c, ok := s.loadedTypes[name]; ok && c.key == t.Key {
+			return c.desc, c.fields, true
+		}
+		sym, err := s.internName(name)
+		if err != nil {
+			return 0, 0, false
+		}
+		desc, err := s.call("make_type", sym, uint64(t.Key)<<1|1)
+		if err != nil {
+			return 0, 0, false
+		}
+		s.loadedTypes[name] = typeInfo{name: name, desc: desc, fields: len(t.Fields), key: t.Key}
+		return desc, len(t.Fields), true
+	}
+	return 0, 0, false
 }
 
 /** Register adds a virtual module to the session (DR-0050). Its exports are
@@ -192,6 +235,7 @@ type typeInfo struct {
 	name   string
 	desc   uint64
 	fields int
+	key    int32 // the layout key, for a type of a loaded module
 }
 
 // genericOf resolves the Generic of a method of module m: a bare name is a

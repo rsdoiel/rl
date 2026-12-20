@@ -9,17 +9,17 @@ type Kind int
 
 // The kinds of a Value.
 const (
-	Other Kind = iota
-	Int
-	Bool
-	Nil
-	Unspecified
-	String
-	Bytes
-	Symbol
-	Pair
-	Procedure
-	Record
+	KindOther Kind = iota
+	KindInt
+	KindBool
+	KindNil
+	KindUnspecified
+	KindString
+	KindBytes
+	KindSymbol
+	KindPair
+	KindProcedure
+	KindRecord
 )
 
 var kindNames = [...]string{"other", "int", "bool", "nil", "unspecified", "string", "bytes", "symbol", "pair", "procedure", "record"}

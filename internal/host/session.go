@@ -48,14 +48,15 @@ type loadedModule struct {
  *   defer s.Close()
  */
 type Session struct {
-	ctx     context.Context
-	rt      wazero.Runtime
-	runtime api.Module
-	loaded  map[string]*loadedModule
-	gens    map[string]int            // loads of each name so far
-	virtual map[string]modules.Module // registered virtual modules (DR-0050)
-	types   map[string]typeInfo       // registered record types by qualified name (DR-0053)
-	count   int
+	ctx         context.Context
+	rt          wazero.Runtime
+	runtime     api.Module
+	loaded      map[string]*loadedModule
+	gens        map[string]int            // loads of each name so far
+	virtual     map[string]modules.Module // registered virtual modules (DR-0050)
+	types       map[string]typeInfo       // registered record types by qualified name (DR-0053)
+	loadedTypes map[string]typeInfo       // descriptors made for the record types of loaded modules
+	count       int
 }
 
 /** NewSession starts a runtime and the rl runtime module on it.
@@ -73,8 +74,40 @@ type Session struct {
  *   s, err := NewSession(ctx, nil, os.Stdout, os.Stderr)
  */
 func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) (*Session, error) {
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
+	return NewSessionWith(ctx, Config{Stdin: stdin, Stdout: stdout, Stderr: stderr})
+}
+
+/** Config is what NewSessionWith takes.
+ *
+ * Fields:
+ *   Stdin, Stdout, Stderr — the program's streams; nil is empty or discards
+ *   MemoryPages — at most this many 64 KiB pages of memory; 0 is no limit
+ *     beyond Wasm's own. Growth past it is rl error 16.
+ */
+type Config struct {
+	Stdin       io.Reader
+	Stdout      io.Writer
+	Stderr      io.Writer
+	MemoryPages uint32
+}
+
+/** NewSessionWith is NewSession with a limit. When ctx can be cancelled, a
+ * running program stops when it is done; the runtime is closed then, and the
+ * session cannot be used again.
+ *
+ * Example:
+ *   s, err := NewSessionWith(ctx, Config{Stdout: os.Stdout, MemoryPages: 1024})
+ */
+func NewSessionWith(ctx context.Context, c Config) (*Session, error) {
+	stdin, stdout, stderr := c.Stdin, c.Stdout, c.Stderr
+	rc := wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesTailCall)
+	if c.MemoryPages > 0 {
+		rc = rc.WithMemoryLimitPages(c.MemoryPages)
+	}
+	if ctx.Done() != nil {
+		rc = rc.WithCloseOnContextDone(true)
+	}
+	rt := wazero.NewRuntimeWithConfig(ctx, rc)
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		rt.Close(ctx)
 		return nil, fmt.Errorf("loading WASI: %w", err)
@@ -95,7 +128,7 @@ func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) 
 		return nil, fmt.Errorf("loading the runtime: %w", err)
 	}
 	s := &Session{ctx: ctx, rt: rt, runtime: runtime,
-		loaded: map[string]*loadedModule{}, gens: map[string]int{}, virtual: map[string]modules.Module{}, types: map[string]typeInfo{}}
+		loaded: map[string]*loadedModule{}, gens: map[string]int{}, virtual: map[string]modules.Module{}, types: map[string]typeInfo{}, loadedTypes: map[string]typeInfo{}}
 	if _, err := s.call("rt_init"); err != nil {
 		rt.Close(ctx)
 		return nil, err
@@ -603,4 +636,64 @@ func (s *Session) RunMain(name string) error {
 		return fmt.Errorf("%s has no main", name)
 	}
 	return s.guarded(func() error { _, err := f.Call(s.ctx); return err })
+}
+
+/** Apply calls the procedure bound to a global, from outside any rl code: a
+ * host delivering an event. args builds the arguments on the call and result
+ * reads the value; both are valid only inside those functions. The stack is
+ * cut back afterwards, and after a trap, as for Eval.
+ *
+ * Parameters:
+ *   name (string) — the global, qualified: Page.render
+ *   args — makes the arguments; each is rooted by the call
+ *   result — reads what the procedure gave
+ *
+ * Returns:
+ *   error — a *TrapError, or what args or result returned (inside a TrapError)
+ *
+ * Example:
+ *   err := s.Apply("Top.run", func(c *modules.Call) ([]modules.Value, error) { return nil, nil },
+ *       func(c *modules.Call, v modules.Value) error { return nil })
+ */
+func (s *Session) Apply(name string, args func(*modules.Call) ([]modules.Value, error), result func(*modules.Call, modules.Value) error) error {
+	depth, err := s.call("stack_depth")
+	if err != nil {
+		return err
+	}
+	err = s.guarded(func() error {
+		c := modules.NewCall(runtimeOf{s})
+		vals, err := args(c)
+		if err != nil {
+			return err
+		}
+		sym, err := s.internName(name)
+		if err != nil {
+			return err
+		}
+		cell, err := s.call("global_cell", sym)
+		if err != nil {
+			return err
+		}
+		proc, err := s.call("global_ref", cell)
+		if err != nil {
+			return err
+		}
+		words := make([]uint64, len(vals))
+		for i, v := range vals {
+			words[i] = v.Word()
+		}
+		w, err := s.invoke(proc, words...)
+		if err != nil {
+			return err
+		}
+		v, err := c.Root(w)
+		if err != nil {
+			return err
+		}
+		return result(c, v)
+	})
+	if err == nil {
+		_, err = s.call("stack_reset", depth)
+	}
+	return err
 }

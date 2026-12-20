@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rsdoiel/rl"
 )
@@ -271,5 +273,122 @@ func TestEmbedStandardPreset(t *testing.T) {
 	s := embedSession(t, rl.WithStandard())
 	if err := s.LoadSource("Cwd", `(module Cwd (import Os) (define x (Os.getwd)))`); err != nil {
 		t.Errorf("WithStandard does not give Os: %v", err)
+	}
+}
+
+func TestEmbedMemoryLimit(t *testing.T) {
+	s := embedSession(t, rl.WithMemoryLimit(64))
+	_, err := s.Eval(`(Strings.repeat "0123456789abcdef" 1000000)`)
+	var trap *rl.TrapError
+	if !errors.As(err, &trap) || trap.Code != 16 {
+		t.Fatalf("a 16 MB string under a 4 MiB limit gave %v, want rl error 16", err)
+	}
+	if got, err := s.Eval(`(+ 1 2)`); err != nil || got != "3" {
+		t.Errorf("after the trap: %q, %v", got, err)
+	}
+	if _, err := rl.New(context.Background(), rl.WithMemoryLimit(1)); err == nil {
+		t.Error("a one-page limit started a session")
+	}
+}
+
+func TestEmbedContextCancel(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	s, err := rl.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	start := time.Now()
+	_, err = s.Eval(`(define (spin) (spin)) (spin)`)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("an endless loop gave %v, want the deadline", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("stopped after %v", d)
+	}
+}
+
+func TestEmbedSessionCall(t *testing.T) {
+	var log []string
+	s := embedSession(t)
+	if err := s.Register(pageModule(&log)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.LoadSource("Top", `(module Top (import Page) (export run echo pair)
+  (define (run) (Page.twice 4))
+  (define (echo x) x)
+  (define (pair a b) (list a b (list 1 2))))`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		args []any
+		want any
+	}{
+		{"Page.twice", []any{21}, int64(42)},
+		{"Top.run", nil, int64(8)},
+		{"Top.echo", []any{"héllo"}, "héllo"},
+		{"Top.echo", []any{true}, true},
+		{"Top.echo", []any{[]byte{1, 2}}, []byte{1, 2}},
+		{"Top.echo", []any{[]any{}}, []any{}},
+		{"Top.echo", []any{nil}, nil},
+		{"Top.pair", []any{"a", int64(2)}, []any{"a", int64(2), []any{int64(1), int64(2)}}},
+		{"Top.echo", []any{rl.Record{Type: "Page.Doc", Fields: []any{"t"}}}, rl.Record{Type: "Page.Doc", Fields: []any{"t"}}},
+	} {
+		got, err := s.Call(c.name, c.args...)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s %v: got %#v, want %#v", c.name, c.args, got, c.want)
+		}
+	}
+	// a generic dispatcher: Io.write on a Go-built receiver is not possible, but
+	// an error in the called code comes back as a trap with its code
+	var trap *rl.TrapError
+	if _, err := s.Call("Page.twice", "x"); !errors.As(err, &trap) || trap.Code != 11 {
+		t.Errorf("a wrong argument gave %v", err)
+	}
+	if _, err := s.Call("Page.nothing"); !errors.As(err, &trap) || trap.Code != 5 {
+		t.Errorf("an unbound name gave %v", err)
+	}
+	var rle *rl.RLError
+	if _, err := s.Call("Top.echo", struct{}{}); !errors.As(err, &rle) || rle.Code != 11 {
+		t.Errorf("an unsupported Go value gave %v", err)
+	}
+	if _, err := s.Call("Top.echo", func() {}); !errors.As(err, &rle) {
+		t.Errorf("a func gave %v", err)
+	}
+	// the session still works, and the stack came back
+	if got, err := s.Call("Top.run"); err != nil || got != int64(8) {
+		t.Errorf("after the errors: %v, %v", got, err)
+	}
+}
+
+func TestEmbedSessionCallGeneric(t *testing.T) {
+	s := embedSession(t)
+	if err := s.LoadSource("Sink", `(module Sink (import Io) (export made)
+  (record Box n)
+  (method Box (Io.write w data) (+ (Box-n w) 100))
+  (define (made) (make-Box 5)))`); err != nil {
+		t.Fatal(err)
+	}
+	box, err := s.Call("Sink.made")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, ok := box.(rl.Record)
+	if !ok || rec.Type != "Sink.Box" {
+		t.Fatalf("got %#v", box)
+	}
+	got, err := s.Call("Io.write", rec, "x")
+	if err != nil || got != int64(105) {
+		t.Errorf("Io.write on the copy: %v, %v", got, err)
+	}
+	var trap *rl.TrapError
+	if _, err := s.Call("Io.write", int64(3), "x"); !errors.As(err, &trap) || trap.Code != 22 {
+		t.Errorf("a receiver with no method gave %v", err)
 	}
 }

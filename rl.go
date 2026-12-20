@@ -36,6 +36,7 @@ type config struct {
 	os       bool
 	args     []string
 	standard bool
+	pages    uint32
 }
 
 // Option sets how New makes a Session.
@@ -71,6 +72,17 @@ func WithOs(args ...string) Option {
  */
 func WithStandard() Option {
 	return func(c *config) { c.standard = true }
+}
+
+/** WithMemoryLimit caps the session's memory at pages of 64 KiB. A program that
+ * needs more gets rl error 16 (out of memory). The runtime needs a few pages
+ * of its own, so a limit below about 16 pages (1 MiB) may refuse to start.
+ *
+ * Example:
+ *   s, err := rl.New(ctx, rl.WithMemoryLimit(1024)) // 64 MiB
+ */
+func WithMemoryLimit(pages int) Option {
+	return func(c *config) { c.pages = uint32(max(pages, 0)) }
 }
 
 /** Stale says a loaded module holds the cells of an import that was loaded
@@ -126,7 +138,7 @@ func New(ctx context.Context, opts ...Option) (*Session, error) {
 			cfg.stdin, cfg.stdout, cfg.stderr = os.Stdin, os.Stdout, os.Stderr
 		}
 	}
-	h, err := host.NewSession(ctx, cfg.stdin, cfg.stdout, cfg.stderr)
+	h, err := host.NewSessionWith(ctx, host.Config{Stdin: cfg.stdin, Stdout: cfg.stdout, Stderr: cfg.stderr, MemoryPages: cfg.pages})
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +181,9 @@ func (s *Session) Close() { s.h.Close() }
 // finish turns an error of the host into the public one; a request to exit
 // (Os.exit) is an *ExitError, once.
 func (s *Session) finish(err error) error {
+	if err != nil && s.h.Context().Err() != nil {
+		return fmt.Errorf("%w: the session's context is done and the session is closed", s.h.Context().Err())
+	}
 	if s.env.Exited {
 		s.env.Exited = false
 		return &ExitError{Code: s.env.Code}
