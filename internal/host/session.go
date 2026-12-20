@@ -100,13 +100,14 @@ type Config struct {
  */
 func NewSessionWith(ctx context.Context, c Config) (*Session, error) {
 	stdin, stdout, stderr := c.Stdin, c.Stdout, c.Stderr
-	rc := wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesTailCall)
+	rc := wazero.NewRuntimeConfig().WithCoreFeatures(api.CoreFeaturesV2 | experimental.CoreFeaturesTailCall).WithCompilationCache(cache)
 	if c.MemoryPages > 0 {
 		rc = rc.WithMemoryLimitPages(c.MemoryPages)
 	}
 	if ctx.Done() != nil {
 		rc = rc.WithCloseOnContextDone(true)
 	}
+	retain(runtimeWasm)
 	rt := wazero.NewRuntimeWithConfig(ctx, rc)
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		rt.Close(ctx)

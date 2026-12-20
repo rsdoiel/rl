@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -152,6 +153,7 @@ var wasmMagic = []byte("\x00asm")
 // compileIn runs the compiler in a mode; the first datum says what the source
 // is (DR-0042).
 func compileIn(ctx context.Context, mode string, source []byte) ([]byte, error) {
+	retain(compilerWasm)
 	var stdout, stderr bytes.Buffer
 	err := Run(ctx, compilerWasm, io.MultiReader(strings.NewReader(mode+"\n"), bytes.NewReader(source)), &stdout, &stderr)
 	if err != nil {
@@ -180,8 +182,10 @@ func compileIn(ctx context.Context, mode string, source []byte) ([]byte, error) 
  */
 func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.Writer) error {
 	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
+		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall).
+		WithCompilationCache(cache))
 	defer rt.Close(ctx)
+	retain(runtimeWasm)
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		return fmt.Errorf("loading WASI: %w", err)
 	}
@@ -226,4 +230,36 @@ func HasMain(ctx context.Context, wasm []byte) (bool, error) {
 	}
 	_, ok := compiled.ExportedFunctions()["_main"]
 	return ok, nil
+}
+
+// cache keeps what wazero compiled to native code, for the whole process. The
+// compiler module takes about 1.3 s to compile on a Pi 5 and about 3 ms to find
+// again here. A runtime that instantiates a module straight from bytes drops
+// the entry when it closes, so keep holds one compiled copy of each embedded
+// module on a runtime that stays open: every later runtime finds it.
+var cache = wazero.NewCompilationCache()
+
+var (
+	keepMu sync.Mutex
+	keep   wazero.Runtime
+	kept   = map[*byte]bool{}
+)
+
+// retain compiles an embedded module once for the process and holds it, so the
+// next session or compile does not compile it again. An error is ignored: the
+// caller compiles the module itself and reports what is wrong.
+func retain(wasm []byte) {
+	keepMu.Lock()
+	defer keepMu.Unlock()
+	if len(wasm) == 0 || kept[&wasm[0]] {
+		return
+	}
+	kept[&wasm[0]] = true
+	ctx := context.Background()
+	if keep == nil {
+		keep = wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+			WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall).
+			WithCompilationCache(cache))
+	}
+	keep.CompileModule(ctx, wasm)
 }

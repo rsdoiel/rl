@@ -26,6 +26,8 @@ type Runtime interface {
 	CallGeneric(generic string, words ...uint64) (uint64, error)
 	// HasMethod says whether the receiver has a method of the generic.
 	HasMethod(generic string, receiver uint64) (bool, error)
+	// Intern gives the interned symbol of a name.
+	Intern(name string) (uint64, error)
 	// Print gives what the runtime's print writes for a word.
 	Print(word uint64) (string, error)
 }
@@ -507,6 +509,24 @@ func (c *Call) CallGeneric(name string, receiver Value, args ...Value) (Value, e
  */
 func (c *Call) HasMethod(name string, receiver Value) (bool, error) {
 	return c.rt.HasMethod(name, receiver.word())
+}
+
+/** Symbol makes the interned symbol of a name: the same word for the same
+ * name, as a symbol read from source is. An empty name is code 12; a name over
+ * the 15,872-byte output buffer is too.
+ *
+ * Example:
+ *   v, err := c.Symbol("render")
+ */
+func (c *Call) Symbol(name string) (Value, error) {
+	if name == "" || len(name) > outsize {
+		return Value{}, &RLError{Code: 12}
+	}
+	w, err := c.rt.Intern(name)
+	if err != nil {
+		return Value{}, err
+	}
+	return c.root(w)
 }
 
 /** Pair gives the car and cdr of a pair; any other value is code 11.

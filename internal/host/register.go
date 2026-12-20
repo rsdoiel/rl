@@ -46,6 +46,7 @@ func (r runtimeOf) HasMethod(generic string, receiver uint64) (bool, error) {
 	}
 	return has == 1, nil
 }
+func (r runtimeOf) Intern(name string) (uint64, error) { return r.s.internName(name) }
 func (r runtimeOf) Print(w uint64) (string, error) {
 	if _, err := r.s.call("out_reset"); err != nil {
 		return "", err

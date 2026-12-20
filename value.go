@@ -109,6 +109,12 @@ func (c *Call) Nil() Value { return Value{c.c.Nil()} }
 // Unspecified makes the unspecified value, which is what the zero Value is.
 func (c *Call) Unspecified() Value { return Value{c.c.Unspecified()} }
 
+// Symbol makes the interned symbol of a name; an empty name is rl error 12.
+func (c *Call) Symbol(name string) (Value, error) {
+	v, err := c.c.Symbol(name)
+	return Value{v}, wrapErr(err)
+}
+
 // String makes a string; its text must be valid UTF-8 and at most 16 MiB.
 func (c *Call) String(s string) (Value, error) {
 	v, err := c.c.String(s)

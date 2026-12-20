@@ -41,7 +41,7 @@ func toValue(c *Call, x any) (Value, error) {
 	case string:
 		return c.String(x)
 	case Symbol:
-		return Value{}, &RLError{Code: 12, Message: "a Symbol cannot be made from Go yet"}
+		return c.Symbol(string(x))
 	case []byte:
 		return c.Bytes(x)
 	case []any:

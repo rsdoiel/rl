@@ -315,9 +315,10 @@ func TestEmbedSessionCall(t *testing.T) {
 	if err := s.Register(pageModule(&log)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.LoadSource("Top", `(module Top (import Page) (export run echo pair)
+	if err := s.LoadSource("Top", `(module Top (import Page) (export run echo pair same)
   (define (run) (Page.twice 4))
   (define (echo x) x)
+  (define (same x) (eq? x (quote render)))
   (define (pair a b) (list a b (list 1 2))))`); err != nil {
 		t.Fatal(err)
 	}
@@ -331,6 +332,8 @@ func TestEmbedSessionCall(t *testing.T) {
 		{"Top.echo", []any{"héllo"}, "héllo"},
 		{"Top.echo", []any{true}, true},
 		{"Top.echo", []any{[]byte{1, 2}}, []byte{1, 2}},
+		{"Top.echo", []any{rl.Symbol("render")}, rl.Symbol("render")},
+		{"Top.same", []any{rl.Symbol("render")}, true},
 		{"Top.echo", []any{[]any{}}, []any{}},
 		{"Top.echo", []any{nil}, nil},
 		{"Top.pair", []any{"a", int64(2)}, []any{"a", int64(2), []any{int64(1), int64(2)}}},
@@ -355,6 +358,9 @@ func TestEmbedSessionCall(t *testing.T) {
 		t.Errorf("an unbound name gave %v", err)
 	}
 	var rle *rl.RLError
+	if _, err := s.Call("Top.echo", rl.Symbol("")); !errors.As(err, &rle) || rle.Code != 12 {
+		t.Errorf("an empty Symbol gave %v", err)
+	}
 	if _, err := s.Call("Top.echo", struct{}{}); !errors.As(err, &rle) || rle.Code != 11 {
 		t.Errorf("an unsupported Go value gave %v", err)
 	}
