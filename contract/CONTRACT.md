@@ -137,6 +137,20 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$methods` | the method table: a list of `(generic . entries)` pairs, `generic` a symbol and `entries` a list of `(type . procedure)` pairs, `type` a descriptor and `procedure` a closure or compiled procedure (unit 046) | nil (2) |
 | `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
+### Exported roots
+
+The host reads these globals (Wasm exports, mutable, read-only by convention) to find what a collector must trace, and the rooting test in `internal/host` does. Each is the global of the same name in the table above.
+
+| export | global |
+|---|---|
+| `gc_hp` | `$hp` |
+| `gc_symtab` | `$symtab` |
+| `gc_genv` | `$genv` |
+| `gc_methods` | `$methods` |
+| `gc_sp` `gc_stack_base` | `$sp` `$stack_base` (the explicit stack is the words from `gc_stack_base` to `gc_sp`) |
+| `gc_ex` `gc_env` `gc_val` | `$ex` `$env` `$val` |
+| `gc_err_value` | `$err_value` |
+
 ## Functions
 
 Unit 010, tags (no memory access):
