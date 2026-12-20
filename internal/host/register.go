@@ -36,6 +36,23 @@ func (r runtimeOf) HasMethod(generic string, receiver uint64) (bool, error) {
 	}
 	return has == 1, nil
 }
+func (r runtimeOf) Print(w uint64) (string, error) {
+	if _, err := r.s.call("out_reset"); err != nil {
+		return "", err
+	}
+	if _, err := r.s.call("print", w); err != nil {
+		return "", r.s.trapped(err)
+	}
+	n, err := r.s.call("out_len")
+	if err != nil {
+		return "", err
+	}
+	b, ok := r.s.runtime.Memory().Read(0x4100, uint32(n))
+	if !ok {
+		return "", fmt.Errorf("the output buffer is outside the runtime's memory")
+	}
+	return string(b), nil
+}
 func (r runtimeOf) Type(name string) (uint64, int, bool) {
 	t, ok := r.s.types[name]
 	return t.desc, t.fields, ok

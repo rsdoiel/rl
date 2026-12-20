@@ -26,6 +26,8 @@ type Runtime interface {
 	CallGeneric(generic string, words ...uint64) (uint64, error)
 	// HasMethod says whether the receiver has a method of the generic.
 	HasMethod(generic string, receiver uint64) (bool, error)
+	// Print gives what the runtime's print writes for a word.
+	Print(word uint64) (string, error)
 }
 
 // Kind says what a Value is.
@@ -506,3 +508,43 @@ func (c *Call) CallGeneric(name string, receiver Value, args ...Value) (Value, e
 func (c *Call) HasMethod(name string, receiver Value) (bool, error) {
 	return c.rt.HasMethod(name, receiver.word())
 }
+
+/** Pair gives the car and cdr of a pair; any other value is code 11.
+ *
+ * Example:
+ *   car, cdr, err := v.Pair()
+ */
+func (v Value) Pair() (car, cdr Value, err error) {
+	if v.Kind() != Pair {
+		return Value{}, Value{}, v.wrong()
+	}
+	addr := uint32(v.w) - 4
+	a, ok1 := v.c.mem.ReadUint64Le(addr)
+	d, ok2 := v.c.mem.ReadUint64Le(addr + 8)
+	if !ok1 || !ok2 {
+		return Value{}, Value{}, fmt.Errorf("a pair is outside the runtime's memory")
+	}
+	return Value{w: a, c: v.c}, Value{w: d, c: v.c}, nil
+}
+
+/** NumFields gives the number of fields of a record; any other value is code
+ * 11.
+ *
+ * Example:
+ *   n, err := v.NumFields()
+ */
+func (v Value) NumFields() (int, error) {
+	if v.Kind() != Record {
+		return 0, v.wrong()
+	}
+	_, n, _, _ := v.header()
+	return int(n), nil
+}
+
+/** Print gives the text the runtime's print writes for the value, which is
+ * limited to the output buffer; Fmt uses it only for values with no parts.
+ *
+ * Example:
+ *   text, err := v.Print()
+ */
+func (v Value) Print() (string, error) { return v.c.rt.Print(v.word()) }

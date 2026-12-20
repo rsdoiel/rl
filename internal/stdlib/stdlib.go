@@ -1,5 +1,5 @@
-// Package stdlib is the standard set of virtual modules (DR-0050): Os, Io, Path
-// and Strings now, Fmt as it is decided. The rl command registers all of
+// Package stdlib is the standard set of virtual modules (DR-0050): Os, Io, Path,
+// and Strings and Fmt. The rl command registers all of
 // them; an embedder picks.
 package stdlib
 
@@ -44,7 +44,7 @@ func All(env *Env) []modules.Module {
 	if env == nil {
 		env = &Env{}
 	}
-	return []modules.Module{osModule(env), ioModule(env), pathModule(), stringsModule()}
+	return []modules.Module{osModule(env), ioModule(env), pathModule(), stringsModule(), fmtModule()}
 }
 
 /** Modules gives the standard modules with an empty Env: what rl compile and
