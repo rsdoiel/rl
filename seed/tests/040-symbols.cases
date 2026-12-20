@@ -11,9 +11,9 @@ get 0x4100 3 => "foo"
 
 == make_symbol objects are 8-aligned and sized align8(4+len)
 put 0x100 "abcde"
-call make_symbol 0x100 5 => 0x8100
+call make_symbol 0x100 5 => 0x29408
 call heap_used => 16
-call make_symbol 0x100 4 => 0x8110
+call make_symbol 0x100 4 => 0x29418
 call heap_used => 24
 
 == make_symbol does not intern
@@ -25,7 +25,7 @@ call eq $a $b => 0
 == is_symbol is false for everything else
 call is_symbol nil => 0
 call is_symbol fix(1) => 0
-call is_symbol 0x8104 => 0
+call is_symbol 0x2940c => 0
 call is_symbol 0 => 0
 
 == obj_type and obj_len trap on non-objects

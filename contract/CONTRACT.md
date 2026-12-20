@@ -115,16 +115,20 @@ value or a procedure; it evaluates to itself.
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x7EFF` | output buffer, 15872 bytes (`OUTBUF` = 0x4100) |
 | `0x7F00 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
-| `0x8100 -` | heap; `HEAP_START` = 0x8100 |
+| `0x8100 - 0x88FF` | the chunk table: 512 words, the address of the start-bit map of each 8 MiB stretch of heap, 0 if none yet (DR-0057) |
+| `0x8900 - 0x89FF` | the free list heads (33 words; unused until the sweep) |
+| `0x8A00 - 0x9407` | permanent blocks: a count at 0x8A00 and up to 640 start addresses from 0x8A08 |
+| `0x9408 - 0x29407` | the start-bit map of stretch 0 (128 KiB) |
+| `0x29408 -` | heap; `HEAP_START` = 0x29408 |
 
-Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
+Memory starts at 3 pages (192 KiB) and grows on demand. It is exported as
 `memory`.
 
 ## Globals
 
 | name | meaning | initial |
 |---|---|---|
-| `$hp` | next free heap address (8-aligned) | 0x8100 |
+| `$hp` | next free heap address (8-aligned) | 0x29408 |
 | `$symtab` | list of every interned symbol | nil (2) |
 | `$rp` | reader position (address) | 0x100 |
 | `$re` | reader end (address, exclusive) | 0x100 |
@@ -135,6 +139,8 @@ Memory starts at 2 pages (128 KiB) and grows on demand. It is exported as
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
 | `$methods` | the method table: a list of `(generic . entries)` pairs, `generic` a symbol and `entries` a list of `(type . procedure)` pairs, `type` a descriptor and `procedure` a closure or compiled procedure (unit 046) | nil (2) |
+| `$gc_since` `$gc_limit` `$gc_due` | bytes `alloc` has handed out since the last collection, the threshold (1 MiB), and the flag `alloc` sets when the first passes the second (DR-0057; nothing reads it yet) | 0, 0x100000, 0 |
+| `$gc_roots` | the list `root_add` builds: values the collector treats as roots for good | nil (2) |
 | `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
 ### Exported roots
@@ -171,8 +177,11 @@ Unit 020, heap:
 
 | function | signature | meaning |
 |---|---|---|
-| `alloc` | `(n) -> addr` | reserve `align8(n)` bytes at `$hp`, advance it, grow memory if needed; trap if `n` > 0x40000000 (as unsigned) or growth fails |
-| `heap_used` | `() -> bytes` | `$hp - HEAP_START` |
+| `alloc` | `(n) -> addr` | an object of `align8(n)` bytes, at least 8, at `$hp`: advance it, grow memory if needed, set the object's start bit and count the bytes toward `$gc_due`; the first allocation to start in a new 8 MiB stretch first takes that stretch's map chunk (128 KiB, permanent) from the heap. Trap if `n` > 0x40000000 (as unsigned) or growth fails |
+| `alloc_perm` | `(n) -> addr` | as `alloc`, and the block is recorded as one the collector never frees (the stack, the input buffer); not counted toward `$gc_due`. Error 16 after 640 of them |
+| `alloc_cont` | `(n) -> addr` | `n` more bytes continuing the block allocated last, with no start bit of their own; 0 if a map chunk would have to come between |
+| `root_add` | `(v) ->` | cons `v` onto `$gc_roots` |
+| `heap_used` | `() -> bytes` | `$hp - HEAP_START` (map chunks after stretch 0 included) |
 
 Unit 030, pairs:
 

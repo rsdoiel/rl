@@ -87,12 +87,12 @@ get 0x4100 6 => "#<eof>"
 
 == print traps on values it cannot print
 call out_reset =>
-call print 0x8108 => trap
+call print 0x29410 => trap
 call print 42 => trap
 
 == closures, primitives and the unspecified value print as opaque text
 call out_reset =>
-call print 0x8106 =>
+call print 0x2940e =>
 get 0x4100 10 => "#<closure>"
 call out_reset =>
 call print 0x342 =>
@@ -103,17 +103,17 @@ get 0x4100 14 => "#<unspecified>"
 call out_len => 14
 
 == print a bytevector (built by hand: header (length << 8) | 2, then bytes)
-call alloc 8 => 0x8100
-put 0x8100 "\x02\x03\x00\x00\x00\x07\xff"
+call alloc 8 => 0x29408
+put 0x29408 "\x02\x03\x00\x00\x00\x07\xff"
 call out_reset =>
-call print 0x8100 =>
+call print 0x29408 =>
 call out_len => 12
 get 0x4100 12 => "#u8(0 7 255)"
 
 == print an empty bytevector
-call alloc 8 => 0x8100
-put 0x8100 "\x02\x00\x00\x00"
-call print 0x8100 =>
+call alloc 8 => 0x29408
+put 0x29408 "\x02\x00\x00\x00"
+call print 0x29408 =>
 get 0x4100 5 => "#u8()"
 
 == a compiled procedure prints as a closure

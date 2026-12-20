@@ -38,23 +38,35 @@
 (global $unread (mut i32) (i32.const 0))
 
 ;; slurp_stdin(): read all of standard input into the heap and point the reader
-;; at it. Chunks of 64 KiB are allocated one after another with nothing in
-;; between, so together they are one buffer.
+;; at it. Chunks of 64 KiB are taken one after another with nothing in
+;; between, so together they are one buffer; if a map of the heap has to come
+;; between, the buffer moves to a block twice the size. It is never freed.
 (func $slurp_stdin
   (local $start i32)
   (local $pos i32)
   (local $end i32)
+  (local $size i32)
+  (local $more i32)
   (local $n i32)
   (global.set $unread (i32.const 0))
-  (local.set $start (call $alloc (i32.const 0x10000)))
+  (local.set $start (call $alloc_perm (i32.const 0x10000)))
   (local.set $pos (local.get $start))
   (local.set $end (i32.add (local.get $start) (i32.const 0x10000)))
   (block $eof
     (loop $next
       (if (i32.eq (local.get $pos) (local.get $end))
         (then
-          (drop (call $alloc (i32.const 0x10000)))
-          (local.set $end (i32.add (local.get $end) (i32.const 0x10000)))))
+          (local.set $more (call $alloc_cont (i32.const 0x10000)))
+          (if (i32.eq (local.get $more) (local.get $end))
+            (then (local.set $end (i32.add (local.get $end) (i32.const 0x10000))))
+            (else
+              ;; a map came between: take a block twice the size and copy
+              (local.set $size (i32.sub (local.get $end) (local.get $start)))
+              (local.set $more (call $alloc_perm (i32.shl (local.get $size) (i32.const 1))))
+              (memory.copy (local.get $more) (local.get $start) (local.get $size))
+              (local.set $start (local.get $more))
+              (local.set $pos (i32.add (local.get $more) (local.get $size)))
+              (local.set $end (i32.add (local.get $more) (i32.shl (local.get $size) (i32.const 1))))))))
       (local.set $n
         (call $io_once (i32.const 0) (local.get $pos)
                        (i32.sub (local.get $end) (local.get $pos)) (i32.const 0)))

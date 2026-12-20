@@ -14,7 +14,7 @@
               (i32.gt_u (local.get $words) (i32.const 0x1000000)))
     (then (call $fail (i32.const 15) (i64.const 34))))
   ;; words << 3 is the byte count; alloc returns an 8-aligned address
-  (global.set $stack_base (call $alloc (i32.shl (local.get $words) (i32.const 3))))
+  (global.set $stack_base (call $alloc_perm (i32.shl (local.get $words) (i32.const 3))))
   (global.set $sp (global.get $stack_base))
   (global.set $stack_limit
     (i32.add (global.get $stack_base) (i32.shl (local.get $words) (i32.const 3)))))

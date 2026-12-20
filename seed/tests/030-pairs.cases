@@ -1,7 +1,7 @@
-# Unit 030: pairs. Heap starts at 0x8100, so the first pair is 0x8100|4.
+# Unit 030: pairs. Heap starts at 0x29408, so the first pair is 0x29408|4.
 == cons returns a tagged pair at the heap start
-call cons fix(1) nil => 0x8104
-call cons fix(2) nil => 0x8114
+call cons fix(1) nil => 0x2940c
+call cons fix(2) nil => 0x2941c
 
 == cons car cdr
 call cons fix(1) nil => $p
@@ -33,6 +33,6 @@ call cdr $b => nil
 call car nil => trap
 call car fix(1) => trap
 call cdr nil => trap
-call cdr 0x8108 => trap
+call cdr 0x29410 => trap
 call set_car nil fix(1) => trap
 call set_cdr fix(1) fix(1) => trap

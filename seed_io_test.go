@@ -65,3 +65,23 @@ stdout => "firstlast"
 		t.Fatalf("%+v", res.Failures)
 	}
 }
+
+// Standard input that crosses the end of the first 8 MiB stretch of heap: the
+// buffer cannot grow in place, because a map chunk comes between, so it moves
+// to a larger block (DR-0057). Nothing is lost.
+func TestStartReadsInputAcrossAStretch(t *testing.T) {
+	pad := strings.Repeat(" ", 60000)
+	var cases strings.Builder
+	cases.WriteString("== across\nstdin \"(write 1)\"\n")
+	for i := 0; i < 150; i++ { // about 9 MiB
+		cases.WriteString("stdin \"" + pad + "\"\n")
+	}
+	cases.WriteString("stdin \"(write 2) (write (read))\"\nstdin \"tail\"\ncall _start =>\nstdout => \"12tail\"\n")
+	res, err := harness.Run(context.Background(), seedModule(t), strings.NewReader(cases.String()), harness.DefaultOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Failures) != 0 {
+		t.Fatalf("%+v", res.Failures)
+	}
+}

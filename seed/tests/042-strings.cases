@@ -13,9 +13,9 @@ get 0x4100 5 => "hello"
 
 == a string is 8-aligned and sized align8(4+len)
 put 0x100 "abcde"
-call make_string 0x100 5 => 0x8100
+call make_string 0x100 5 => 0x29408
 call heap_used => 16
-call make_string 0x100 0 => 0x8110
+call make_string 0x100 0 => 0x29418
 call heap_used => 24
 
 == the empty string
@@ -180,7 +180,7 @@ call make_string 0x100 3 => $s
 call string_to_bytevector $s => $bv
 call obj_type $bv => 2
 call obj_len $bv => 3
-get 0x810C 3 => "h\xc3\xa9"
+get 0x29414 3 => "h\xc3\xa9"
 call string_to_bytevector fix(1) => trap
 
 == bytevector_to_string checks the bytes

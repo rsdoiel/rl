@@ -28,7 +28,7 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-const heapStart = 0x8100
+const heapStart = 0x29408
 
 var poisonWord = binary.LittleEndian.Uint64([]byte{0xEF, 0xBE, 0xAD, 0xDE, 0xEF, 0xBE, 0xAD, 0xDE})
 

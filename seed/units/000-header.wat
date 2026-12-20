@@ -4,7 +4,7 @@
   (func $wasi_read (param i32 i32 i32 i32) (result i32)))
 (import "wasi_snapshot_preview1" "fd_write"
   (func $wasi_write (param i32 i32 i32 i32) (result i32)))
-(memory (export "memory") 2)
+(memory (export "memory") 3)
 (global $err_code  (mut i32) (i32.const 0))
 ;; $report: say errors on standard error (set by _start). $failing: an error is
 ;; already being reported, so a second one must not replace it.
@@ -20,7 +20,13 @@
 ;; the type of every procedure in the table: (self argc) -> value (DR-0008)
 (type $proc (func (param i64 i32) (result i64)))
 (global $err_value (export "gc_err_value") (mut i64) (i64.const 34))
-(global $hp (export "gc_hp") (mut i32) (i32.const 0x8100))
+(global $hp (export "gc_hp") (mut i32) (i32.const 0x29408))
+;; the collector (DR-0057): bytes allocated since the last collection, the
+;; threshold, the flag alloc sets when it is passed, and the registered roots
+(global $gc_since (export "gc_since") (mut i32) (i32.const 0))
+(global $gc_limit (export "gc_limit") (mut i32) (i32.const 0x100000))
+(global $gc_due (export "gc_due") (mut i32) (i32.const 0))
+(global $gc_roots (export "gc_roots") (mut i64) (i64.const 2))
 (global $symtab (export "gc_symtab") (mut i64) (i64.const 2))
 (global $rp     (mut i32) (i32.const 0x100))
 (global $re     (mut i32) (i32.const 0x100))

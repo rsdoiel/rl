@@ -1,13 +1,13 @@
 # Unit 092: tier 2 primitives as functions: bytevectors, bit operations and the
-# list operations. Arguments are tagged values; the heap starts at 0x8100.
+# list operations. Arguments are tagged values; the heap starts at 0x29408.
 
 == make_bytevector: header is (length << 8) | 2, bytes follow, rounded to 8
-call make_bytevector fix(3) fix(7) => 0x8100
-get 0x8100 7 => "\x02\x03\x00\x00\x07\x07\x07"
+call make_bytevector fix(3) fix(7) => 0x29408
+get 0x29408 7 => "\x02\x03\x00\x00\x07\x07\x07"
 call heap_used => 8
-call obj_type 0x8100 => 2
-call obj_len 0x8100 => 3
-call is_bytevector 0x8100 => 1
+call obj_type 0x29408 => 2
+call obj_len 0x29408 => 3
+call is_bytevector 0x29408 => 1
 
 == make_bytevector of length 0
 call make_bytevector fix(0) fix(0) => $b

@@ -1,10 +1,10 @@
-# Unit 020: the bump allocator.
+# Unit 020: the allocator (DR-0057): bump allocation, the start-bit map, permanent blocks.
 == first allocation is at the heap start and sizes round up to 8
-call alloc 1 => 0x8100
-call alloc 8 => 0x8108
-call alloc 9 => 0x8110
-call alloc 0 => 0x8120
-call alloc 16 => 0x8120
+call alloc 1 => 0x29408
+call alloc 8 => 0x29410
+call alloc 9 => 0x29418
+call alloc 0 => 0x29428
+call alloc 16 => 0x29430
 
 == heap_used
 call heap_used => 0
@@ -12,11 +12,51 @@ call alloc 12 => _
 call heap_used => 16
 
 == alloc grows memory past the initial two pages
-call alloc 200000 => 0x8100
-call alloc 8 => 233024
+call alloc 200000 => 0x29408
+call alloc 8 => 368968
 call heap_used => 200008
 
 == alloc refuses absurd sizes
 call alloc 0x40000001 => trap
 call alloc -1 => trap
 call alloc -8 => trap
+
+== every object has a start bit: one bit for each 8 bytes of heap, map of stretch 0 at 0x9408
+call alloc 1 => 0x29408
+get 0x9408 1 => "\x01"
+call alloc 16 => 0x29410
+get 0x9408 1 => "\x03"
+call alloc 8 => 0x29420
+get 0x9408 1 => "\x0b"
+
+== alloc 0 is an object of 8 bytes
+call alloc 0 => 0x29408
+call alloc 0 => 0x29410
+
+== alloc_perm records the block in the permanent table and sets its start bit
+get 0x8A00 4 => "\x00\x00\x00\x00"
+call alloc_perm 24 => 0x29408
+get 0x8A00 4 => "\x01\x00\x00\x00"
+get 0x8A08 4 => "\x08\x94\x02\x00"
+get 0x9408 1 => "\x01"
+call alloc 8 => 0x29420
+
+== alloc_cont continues the last block without a start bit
+call alloc 8 => 0x29408
+call alloc_cont 24 => 0x29410
+call alloc 8 => 0x29428
+get 0x9408 1 => "\x11"
+
+== a stretch is 8 MiB: the first allocation to start in the next one takes a map chunk there
+call alloc 0x800000 => 0x29408
+get 0x8104 4 => "\x00\x00\x00\x00"
+call alloc 8 => 0x849408
+get 0x8104 4 => "\x08\x94\x82\x00"
+get 0x8A00 4 => "\x01\x00\x00\x00"
+get 0x8A08 4 => "\x08\x94\x82\x00"
+call heap_used => 8519688
+
+== alloc_cont gives 0 when a map would have to come between
+call alloc 0x7FFFF8 => 0x29408
+call alloc_cont 8 => 0x829400
+call alloc_cont 8 => 0

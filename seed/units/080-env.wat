@@ -158,6 +158,11 @@
       (br $next)))
   (global.set $genv (call $cons (local.get $cell) (global.get $genv))))
 
+;; root_add(v): keep v, and what it reaches, alive for good (DR-0057). A module
+;; gives the list of the cells and constants only its instance holds.
+(func $root_add (export "root_add") (param $v i64)
+  (global.set $gc_roots (call $cons (local.get $v) (global.get $gc_roots))))
+
 ;; global_unbind(sym): take sym out of the global environment. Nothing happens
 ;; if it is not there.
 (func $global_unbind (export "global_unbind") (param $sym i64)
