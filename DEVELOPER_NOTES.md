@@ -121,7 +121,7 @@ instantiated, not started, whose names fill the input buffer.
 
 A built-in module is Go code, not a `.wasm` file. `internal/modules` holds the data (`Module`, `Export`, `Registry`,
 the key and the symbol form) and the Go side of a call (`Value`, `Call`, `Func`); `internal/stdlib` is the standard set
-(`Path`, `Os`); `Session.Register` (`internal/host/register.go`) binds a module.
+(`Path`, `Os`, `Strings`); `Session.Register` (`internal/host/register.go`) binds a module.
 
 - A `Func` is `func(c *Call, args []Value) (Value, error)`. A `Value` is valid only during its call. Arguments stay on
   the rl stack while Go runs and everything Go builds is pushed there too; the host function cuts the stack back when
