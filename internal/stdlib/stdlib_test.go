@@ -16,7 +16,7 @@ func TestSymbolForms(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", m.Name, err)
 		}
-		if f.Name != m.Name || f.Key != m.Key() || len(f.Exports) != len(m.Exports) || len(f.Imports) != 0 {
+		if f.Name != m.Name || f.Key != m.Key() || len(f.Exports) != len(m.AllExports()) || len(f.Types) != len(m.Types) || len(f.Interfaces) != len(m.Interfaces) || len(f.Imports) != 0 {
 			t.Errorf("%s: the form reads as %+v", m.Name, f)
 		}
 		if _, ok := reg.Lookup(m.Name); !ok || !imports.Standard[m.Name] {

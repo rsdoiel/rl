@@ -244,7 +244,7 @@ func TestRegisterRefusals(t *testing.T) {
 	if _, err := s.Reload("Path", nil, nil); err == nil || !strings.Contains(err.Error(), "virtual") {
 		t.Errorf("reloading Path gave %v", err)
 	}
-	if !s.Provides("Path") || !s.Provides("Os") || s.Provides("Io") {
+	if !s.Provides("Path") || !s.Provides("Os") || s.Provides("Nowhere") {
 		t.Error("Provides is wrong")
 	}
 

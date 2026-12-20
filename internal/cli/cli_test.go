@@ -461,3 +461,32 @@ func TestOsModule(t *testing.T) {
 		t.Errorf("app-dir of an application: %d %q (want %q) %s", code, out.String(), dest, errs.String())
 	}
 }
+
+// Io: a program reads standard input and writes standard output and error
+// through the handles, in order with write-string (DR-0054).
+func TestIoModule(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "Echo.rl")
+	text := `(module Echo (import Io)
+  (define (main)
+    (let ((in (Io.read-text (Io.stdin))))
+      (Io.write (Io.stdout) "got: ")
+      (write-string "[")
+      (Io.write-line (Io.stdout) in)
+      (Io.write-line (Io.stderr) "done"))))`
+	if err := os.WriteFile(src, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	if code := Run("rl", []string{"compile", src}, strings.NewReader(""), &out, &errs); code != 0 {
+		t.Fatalf("compile: %d %s", code, errs.String())
+	}
+	out.Reset()
+	errs.Reset()
+	if code := Run("rl", []string{"run", filepath.Join(root, "Echo")}, strings.NewReader("héllo"), &out, &errs); code != 0 {
+		t.Fatalf("run: %d %s", code, errs.String())
+	}
+	if out.String() != "got: [héllo\n" || errs.String() != "done\n" {
+		t.Errorf("output %q, error %q", out.String(), errs.String())
+	}
+}

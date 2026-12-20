@@ -208,7 +208,7 @@ func runModule(name string, programArgs []string, stdin io.Reader, stdout, stder
 		return fail(exitInternal, "%v", err)
 	}
 	defer s.Close()
-	env := &stdlib.Env{Args: programArgs, Dir: target.appDir}
+	env := &stdlib.Env{Args: programArgs, Dir: target.appDir, Stdin: stdin, Stdout: stdout, Stderr: stderr}
 	for _, m := range stdlib.All(env) {
 		if err := s.Register(m); err != nil {
 			return fail(exitInternal, "%v", err)
