@@ -114,6 +114,9 @@ func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) 
  */
 func (s *Session) Close() { s.rt.Close(s.ctx) }
 
+// Context gives the context the session was made with.
+func (s *Session) Context() context.Context { return s.ctx }
+
 // call runs an export of the runtime.
 func (s *Session) call(name string, args ...uint64) (uint64, error) {
 	r, err := s.runtime.ExportedFunction(name).Call(s.ctx, args...)
