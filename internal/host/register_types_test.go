@@ -50,6 +50,16 @@ func geoModule() modules.Module {
 				}
 				return args[0].Field(int(i))
 			}},
+			{Name: "call-name", Argc: 1, Fn: func(c *modules.Call, args []modules.Value) (modules.Value, error) {
+				return c.CallGeneric("Geo.name", args[0])
+			}},
+			{Name: "has-name", Argc: 1, Fn: func(c *modules.Call, args []modules.Value) (modules.Value, error) {
+				ok, err := c.HasMethod("Geo.name", args[0])
+				if err != nil {
+					return modules.Value{}, err
+				}
+				return c.Bool(ok), nil
+			}},
 			{Name: "kind", Argc: 1, Fn: func(c *modules.Call, args []modules.Value) (modules.Value, error) {
 				return c.String(args[0].Kind().String())
 			}},
@@ -78,7 +88,7 @@ func shoutModule() modules.Module {
 func TestVirtualRecordSymbols(t *testing.T) {
 	got := string(geoModule().Symbols())
 	for _, want := range []string{
-		"(exports (make 2) (make1 1) (type-name 1) (field 2) (kind 1) (name 1))",
+		"(exports (make 2) (make1 1) (type-name 1) (field 2) (call-name 1) (has-name 1) (kind 1) (name 1))",
 		"(types (Point (key ", "(fields x y)))",
 		"(interfaces (Namer (name 1)))",
 	} {
@@ -156,4 +166,31 @@ func TestRegisterTypeRefusals(t *testing.T) {
 			t.Errorf("%s: Register gave %v, want it to contain %q", c.name, err, c.want)
 		}
 	}
+}
+
+// A Go function calls a generic by name on any record: a virtual one, a
+// program's own, or none (DR-0055 item 2).
+func TestCallGeneric(t *testing.T) {
+	mods := []modules.Module{geoModule(), shoutModule()}
+	s := newRegistered(t, nil, mods...)
+	app := virtualCompiled(t, `(module App (import Geo) (export make-Box make-Bad)
+  (record Box w)
+  (record Bad w)
+  (method Box (Geo.name b) "a box")
+  (method Bad (Geo.name b) (car 1)))`, mods...)
+	mustLoad(t, s, app)
+	before, _ := s.call("stack_depth")
+	evalIs(t, s, "virtual record", `(Geo.call-name (Geo.make 1 2))`, `"point 1,2"`)
+	evalIs(t, s, "another module's type", `(Geo.call-name (Shout.make))`, `"echo"`)
+	evalIs(t, s, "a program's record", `(Geo.call-name (App.make-Box 1))`, `"a box"`)
+	evalIs(t, s, "has, virtual", `(Geo.has-name (Geo.make 1 2))`, `#t`)
+	evalIs(t, s, "has, program", `(Geo.has-name (App.make-Box 1))`, `#t`)
+	evalIs(t, s, "has, a number", `(Geo.has-name 5)`, `#f`)
+	evalIs(t, s, "has, a list", `(Geo.has-name (list 1 2))`, `#f`)
+	if after, _ := s.call("stack_depth"); after != before {
+		t.Errorf("the stack is %d words deep after the calls, was %d", after, before)
+	}
+	wantTrap(t, s, `(Geo.call-name 5)`, 22)               // no method
+	wantTrap(t, s, `(Geo.call-name (App.make-Bad 1))`, 1) // the method's own error, with its code
+	evalIs(t, s, "after errors", `(Geo.call-name (Geo.make 0 0))`, `"point 0,0"`)
 }

@@ -22,6 +22,20 @@ type runtimeOf struct{ s *Session }
 
 func (r runtimeOf) Call(name string, args ...uint64) (uint64, error) { return r.s.call(name, args...) }
 func (r runtimeOf) Memory() api.Memory                               { return r.s.runtime.Memory() }
+func (r runtimeOf) CallGeneric(generic string, words ...uint64) (uint64, error) {
+	return r.s.callGeneric(generic, words...)
+}
+func (r runtimeOf) HasMethod(generic string, receiver uint64) (bool, error) {
+	g, err := r.s.internName(generic)
+	if err != nil {
+		return false, err
+	}
+	has, err := r.s.call("method_has", g, receiver)
+	if err != nil {
+		return false, r.s.trapped(err)
+	}
+	return has == 1, nil
+}
 func (r runtimeOf) Type(name string) (uint64, int, bool) {
 	t, ok := r.s.types[name]
 	return t.desc, t.fields, ok
@@ -196,24 +210,34 @@ func (s *Session) genericOf(m modules.Module, generic string) (string, int, erro
 	return generic, argc, nil
 }
 
-// dispatcher is the Go function of an interface method: it finds the
-// receiver's method of the generic and calls it with all the arguments, as the
-// generic the compiler writes for an interface does.
+// callGeneric finds the method of the qualified generic for the type of
+// words[0] and calls it with all the words. A trap in rl code, or no method
+// (error 22), comes back as an *modules.RLError that carries the trap.
+func (s *Session) callGeneric(generic string, words ...uint64) (uint64, error) {
+	if len(words) == 0 {
+		return 0, &modules.RLError{Code: 7}
+	}
+	g, err := s.internName(generic)
+	if err != nil {
+		return 0, err
+	}
+	proc, err := s.call("method_find", g, words[0])
+	if err != nil {
+		return 0, s.trapped(err)
+	}
+	return s.invoke(proc, words...)
+}
+
+// dispatcher is the Go function of an interface method: it calls the
+// receiver's method of the generic, as the generic the compiler writes for an
+// interface does.
 func (s *Session) dispatcher(generic string) modules.Func {
 	return func(c *modules.Call, args []modules.Value) (modules.Value, error) {
-		g, err := s.internName(generic)
-		if err != nil {
-			return modules.Value{}, err
-		}
-		proc, err := s.call("method_find", g, args[0].Word())
-		if err != nil {
-			return modules.Value{}, s.trapped(err)
-		}
 		words := make([]uint64, len(args))
 		for i, a := range args {
 			words[i] = a.Word()
 		}
-		w, err := s.invoke(proc, words...)
+		w, err := s.callGeneric(generic, words...)
 		if err != nil {
 			return modules.Value{}, err
 		}

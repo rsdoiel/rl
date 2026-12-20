@@ -20,6 +20,12 @@ type Runtime interface {
 	// Type gives the descriptor and the field count of a registered record
 	// type by its qualified name (Io.File).
 	Type(name string) (descriptor uint64, fields int, ok bool)
+	// CallGeneric finds the receiver's method of the qualified generic and
+	// calls it with the receiver and the rest, giving its value. An error is
+	// an *RLError; one from rl code carries the trap (RLError.Cause).
+	CallGeneric(generic string, words ...uint64) (uint64, error)
+	// HasMethod says whether the receiver has a method of the generic.
+	HasMethod(generic string, receiver uint64) (bool, error)
 }
 
 // Kind says what a Value is.
@@ -462,4 +468,41 @@ func (c *Call) MakeRecord(typeName string, fields ...Value) (Value, error) {
 		}
 	}
 	return r, nil
+}
+
+/** CallGeneric calls a generic procedure by its qualified name, such as
+ * Io.write, on a receiver: the receiver's type is looked up, its method found
+ * and called with the receiver and args. This is how a Go function calls back
+ * into rl; it can call a program's own record's method as well as a virtual
+ * one's. The result is rooted until the call returns.
+ *
+ * Returns:
+ *   Value — what the method gave
+ *   error — an *RLError: 22 when the receiver has no method (23 for a stale
+ *     record), or whatever the method raised. Return it unchanged.
+ *
+ * Example:
+ *   n, err := c.CallGeneric("Io.write", w, text)
+ */
+func (c *Call) CallGeneric(name string, receiver Value, args ...Value) (Value, error) {
+	words := make([]uint64, 0, len(args)+1)
+	words = append(words, receiver.word())
+	for _, a := range args {
+		words = append(words, a.word())
+	}
+	w, err := c.rt.CallGeneric(name, words...)
+	if err != nil {
+		return Value{}, err
+	}
+	return c.root(w)
+}
+
+/** HasMethod says whether the receiver's type has a method of the generic.
+ * It never fails for a receiver that is not a record: that is false.
+ *
+ * Example:
+ *   ok, err := c.HasMethod("Fmt.string", args[0])
+ */
+func (c *Call) HasMethod(name string, receiver Value) (bool, error) {
+	return c.rt.HasMethod(name, receiver.word())
 }
