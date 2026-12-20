@@ -1,8 +1,10 @@
 # Robert's Lisp
 
-I like lisps but I never got a chance to use them professionally. `rl` is a Robert's Lisp. An experiment to better understand and explore Lisps with a portable runtime that can target common CPU like ARM, Intel and the browsers.
+I like lisps but I never got a chance to use them professionally. One concept from my exposure to list is that Lisp let's build a programming language to solve the problem at hand. `rl` is Robert's Lisp. It is an experiment to better understand and explore Lisps. Is is built on a portable runtime.  **rl** programs can can run on common CPU like common CPU like ARM, Intel. It runs on common operating systems like Raspberry Pi OS (Linux) and macOS. It can run in a web browser.
 
-The aim is for `rl` to provide a runtime, an interpreter with incremental and full compilation to WASM, and interactive development. Not all of that is built yet; the status below says what is.
+What got me thinking about Lisps again was WAT. It's syntax style looks like a Lisp. I remember seeing a Symbolic machine when my causin work for them and he showed me the Genera operating systems and how it was Lisp all the way down. The question that kept coming back to me was could you build a Lisp from WAT? If so could I build a Lisp with the features I wanted?
+
+The aim is for `rl` to provide a runtime, an interpreter with incremental and full compilation to WASM. Eventually I hope to include an interactive development environment based on ideas I liked from Oberon. Not all of this is built yet. It's an experiment after all. Status lists are below.
 
 ## Status: the bootstrap is complete, not yet a usable Lisp
 
