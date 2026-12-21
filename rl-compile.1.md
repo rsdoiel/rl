@@ -1,0 +1,42 @@
+%rl-compile(1) user manual | version 0.0.1 bfabc7a
+
+# NAME
+
+rl-compile - compile a module to Name.wasm and Name.symb
+
+# SYNOPSIS
+
+rl compile Name.rl
+
+# DESCRIPTION
+
+**compile** takes a source holding one module, (module Name ...), and writes
+Name.wasm and Name.symb beside it. The file must be named for its module, in
+the same case. The symbol file lists the module's imports and exports.
+
+Each imported module must be compiled first. rl.imports, found in the source's
+directory or the nearest one above it, says where its files are (see
+rl-imports(7)). The standard modules (Os, Io, Path, Strings, Fmt) are
+built into rl and need no entry.
+
+# EXIT STATUS
+
+0
+: the module compiled
+
+2
+: the command line is wrong
+
+65
+: the compiler refused the source, an import is missing or out of step, or the
+  file is not named for its module
+
+66
+: Name.rl is missing or unreadable
+
+70
+: Name.wasm or Name.symb could not be written
+
+# SEE ALSO
+
+rl(1), rl-build(1), rl-imports(7)

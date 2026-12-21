@@ -32,7 +32,7 @@ About this software
 
 ## rl 0.0.1
 
-First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. A Go program can embed rl. Errors end the program.
+First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt; rl help index lists a manual page for each verb and topic. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. A Go program can embed rl. Errors end the program.
 
 ## Authors
 

@@ -62,8 +62,7 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	switch {
 	case help:
-		fmt.Fprint(stdout, rl.FmtHelp(helpText, appName, rl.Version, rl.ReleaseDate, rl.ReleaseHash))
-		return exitOK
+		return helpVerb(appName, flags.Args(), stdout, fail)
 	case version:
 		fmt.Fprintf(stdout, "%s %s %s\n", appName, rl.Version, rl.ReleaseHash)
 		return exitOK
@@ -73,8 +72,14 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	verb := ""
 	rest := flags.Args()
-	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build" || rest[0] == "run" || rest[0] == "test" || rest[0] == "vet" || rest[0] == "fmt") {
+	if len(rest) > 0 && slices.Contains(verbs, rest[0]) {
 		verb, rest = rest[0], rest[1:]
+	}
+	if verb == "help" {
+		return helpVerb(appName, rest, stdout, fail)
+	}
+	if verb != "" && isHelp(rest) {
+		return showHelp(stdout, appName, verb, fail)
 	}
 	if verb == "test" {
 		return runTests(appName, rest, stdout, stderr, fail)
@@ -139,6 +144,20 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		return exitTrapped
 	}
 	return fail(exitInternal, "%s: %v", name, err)
+}
+
+// verbs are the words rl takes before its arguments.
+var verbs = []string{"compile", "build", "run", "test", "vet", "fmt", "help"}
+
+// helpVerb is rl help [index | TOPIC], and -help with the same arguments.
+func helpVerb(appName string, args []string, stdout io.Writer, fail func(int, string, ...any) int) int {
+	switch len(args) {
+	case 0:
+		return showHelp(stdout, appName, "", fail)
+	case 1:
+		return showHelp(stdout, appName, args[0], fail)
+	}
+	return fail(exitUsage, "help takes one topic (%s help index lists them)", appName)
 }
 
 // exited is what load gives when Os.exit ran; the caller reads the code from

@@ -52,7 +52,9 @@ work, since `make` first has to build the two modules the command embeds.
     bin/rl x.rl < input    # compile and run; the first (read) reads all of input
 
 `(write ...)` and `(write-bytevector ...)` go to standard output,
-`(write-error ...)` to standard error. `bin/rl -h` lists the exit codes.
+`(write-error ...)` to standard error. `bin/rl -h` is the manual page, and
+`bin/rl help index` lists the topics, one page each (`bin/rl help exit-status`
+for the exit codes).
 
 ## Working on a module: test, vet and fmt
 
@@ -94,7 +96,8 @@ in place and named; `-list` only names them and `-d` shows the difference.
 The output depends only on the forms, not on how they were broken before, so
 formatting twice changes nothing.
 
-`bin/rl -h` gives the full rules and the exit codes.
+`bin/rl help test`, `bin/rl help vet` and `bin/rl help fmt` (or `bin/rl VERB -h`)
+give the full rules and the exit codes.
 
 ## Building and testing rl
 

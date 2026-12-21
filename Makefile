@@ -8,13 +8,26 @@ VERSION = $(shell grep '"version":' codemeta.json | cut -d\"  -f 4)
 
 BRANCH = $(shell git branch --show-current)
 
-# The man pages as Markdown (rl.1.md), copied into each release archive.
+# Where install puts bin/rl and the man pages, and uninstall removes them:
+# make install PREFIX=/usr/local
+PREFIX ?= $(HOME)
+
+# The help topics, as `rl help index` lists them (a test checks this): the
+# verbs are section 1 pages (rl-TOPIC.1.md), the concepts section 7
+# (rl-TOPIC.7.md). make man-pages writes them from `rl help TOPIC`.
+TOPICS_1 = compile build run test vet fmt
+TOPICS_7 = imports exit-status
+
+MAN_PAGES_1 = rl.1 $(addprefix rl-,$(addsuffix .1,$(TOPICS_1)))
+MAN_PAGES_7 = $(addprefix rl-,$(addsuffix .7,$(TOPICS_7)))
+
+# The man pages as Markdown, copied into each release archive.
 DOCS = $(wildcard *.?.md)
 
 # tools/build-wasm writes runtime.wasm beside this one
 WASM = internal/host/wasm/compiler.wasm
 
-.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man \
+.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall \
 	setup_dist distribute_docs check-go-version check-committed check-release check-dist release
 
 all: seed rl
@@ -34,14 +47,38 @@ generate:
 	cmt codemeta.json CITATION.cff
 	cmt codemeta.json about.md
 
-# The man page: rl.1.md from the program's own help, and man/man1/rl.1 from it
-# with pandoc.
-rl.1.md: rl
+# man-pages writes the man pages' Markdown from the program's own help: rl.1.md
+# from `rl -help` and one page per topic from `rl help TOPIC`. They are
+# committed; a test fails when one is out of date.
+man-pages: rl
 	./bin/rl -help >rl.1.md
+	@for T in $(TOPICS_1); do ./bin/rl help $$T >rl-$$T.1.md; done
+	@for T in $(TOPICS_7); do ./bin/rl help $$T >rl-$$T.7.md; done
 
-man: rl.1.md
-	mkdir -p man/man1
-	pandoc rl.1.md --from markdown --to man -s >man/man1/rl.1
+# man renders the pages with pandoc into man/man1 and man/man7.
+man: man-pages
+	@mkdir -p man/man1 man/man7
+	@for P in $(MAN_PAGES_1); do pandoc $$P.md --from markdown --to man -s >man/man1/$$P; done
+	@for P in $(MAN_PAGES_7); do pandoc $$P.md --from markdown --to man -s >man/man7/$$P; done
+
+# install copies bin/rl to $(PREFIX)/bin and the man pages to $(PREFIX)/man;
+# uninstall removes the same files and nothing else.
+install: rl man
+	@echo "Installing programs in $(PREFIX)/bin"
+	@mkdir -p "$(PREFIX)/bin" "$(PREFIX)/man/man1" "$(PREFIX)/man/man7"
+	@for FNAME in $(PROGRAMS); do cp -v "./bin/$${FNAME}" "$(PREFIX)/bin/$${FNAME}"; done
+	@echo "Installing man pages in $(PREFIX)/man"
+	@for FNAME in $(MAN_PAGES_1); do cp -v "./man/man1/$${FNAME}" "$(PREFIX)/man/man1/$${FNAME}"; done
+	@for FNAME in $(MAN_PAGES_7); do cp -v "./man/man7/$${FNAME}" "$(PREFIX)/man/man7/$${FNAME}"; done
+	@echo ""
+	@echo "Make sure $(PREFIX)/bin is in your PATH and $(PREFIX)/man in your MANPATH"
+
+uninstall: .FORCE
+	@echo "Removing programs in $(PREFIX)/bin"
+	@for FNAME in $(PROGRAMS); do if [ -f "$(PREFIX)/bin/$${FNAME}" ]; then rm -v "$(PREFIX)/bin/$${FNAME}"; fi; done
+	@echo "Removing man pages in $(PREFIX)/man"
+	@for FNAME in $(MAN_PAGES_1); do if [ -f "$(PREFIX)/man/man1/$${FNAME}" ]; then rm -v "$(PREFIX)/man/man1/$${FNAME}"; fi; done
+	@for FNAME in $(MAN_PAGES_7); do if [ -f "$(PREFIX)/man/man7/$${FNAME}" ]; then rm -v "$(PREFIX)/man/man7/$${FNAME}"; fi; done
 
 # Assemble build/seed.wasm from seed/units/*.wat (needs wat2wasm: apt install wabt).
 seed:
@@ -140,6 +177,7 @@ distribute_docs:
 	@cp -v README.md dist/
 	@cp -v LICENSE dist/
 	@cp -v CHANGES.md dist/
+	@cp -v INSTALL.md dist/
 	@cp -vR man dist/
 	@for DNAME in $(DOCS); do cp -vR $$DNAME dist/; done
 
@@ -230,7 +268,7 @@ check-release: .FORCE
 # DIST_ALLOWED matches every path a release archive may hold: the program, the
 # manual page (rendered and as Markdown) and the project's own documents.
 # Anything else is a stray.
-DIST_ALLOWED = ^(LICENSE|codemeta\.json|CITATION\.cff|README\.md|CHANGES\.md|[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.[0-9]\.md|bin/|bin/[A-Za-z0-9_-]+(\.exe)?|man/|man/man[0-9]/|man/man[0-9]/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.[0-9])$$
+DIST_ALLOWED = ^(LICENSE|codemeta\.json|CITATION\.cff|README\.md|CHANGES\.md|INSTALL\.md|[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.[0-9]\.md|bin/|bin/[A-Za-z0-9_-]+(\.exe)?|man/|man/man[0-9]/|man/man[0-9]/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*\.[0-9])$$
 
 # check-dist fails when a zip in dist/ holds a file outside DIST_ALLOWED, and when
 # there is no zip to check. The release target runs it before it says it is ready.

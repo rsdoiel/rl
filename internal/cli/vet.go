@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/syntax"
 	"github.com/rsdoiel/rl/internal/vet"
 )
@@ -24,8 +23,7 @@ func runVet(appName string, args []string, stdout, stderr io.Writer, fail func(i
 		return fail(exitUsage, "vet: %v", err)
 	}
 	if help {
-		fmt.Fprint(stdout, rl.FmtHelp(helpText, appName, rl.Version, rl.ReleaseDate, rl.ReleaseHash))
-		return exitOK
+		return showHelp(stdout, appName, "vet", fail)
 	}
 	files, err := findFiles(flags.Args(), false)
 	if err != nil {

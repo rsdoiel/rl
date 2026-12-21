@@ -21,6 +21,10 @@ but it is not yet a usable Lisp.
     modules are.
   - `rl build [-o DIR] Name.rl` writes an application directory, and
     `rl run Name [ARG ...]` runs one, or a compiled module, without compiling.
+  - `rl help index` lists the help topics, and `rl help TOPIC` (or
+    `rl VERB -h`) shows one: a section 1 page for each verb and section 7
+    pages for imports and exit status. The pages are also shipped as Markdown
+    and as man pages.
   - `rl test`, `rl vet` and `rl fmt` work on source, after `go test`, `go vet`
     and `gofmt` (DR-0059). Tests live in `Name_test.rl` and use the `Test`
     module.

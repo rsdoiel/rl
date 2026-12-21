@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rsdoiel/rl"
 	"github.com/rsdoiel/rl/internal/host"
 	"github.com/rsdoiel/rl/internal/imports"
 	"github.com/rsdoiel/rl/internal/modules"
@@ -51,8 +50,7 @@ func runTests(appName string, args []string, stdout, stderr io.Writer, fail func
 		return fail(exitUsage, "test: %v", err)
 	}
 	if help {
-		fmt.Fprint(stdout, rl.FmtHelp(helpText, appName, rl.Version, rl.ReleaseDate, rl.ReleaseHash))
-		return exitOK
+		return showHelp(stdout, appName, "test", fail)
 	}
 	opts := testOptions{verbose: verbose, timeout: timeout}
 	if pattern != "" {
