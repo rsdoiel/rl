@@ -19,6 +19,8 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
 
+{app_name} fmt [-list] [-d] [PATH ...]
+
 {app_name} vet [PATH ...]
 
 {app_name} -h | -v | -l
@@ -76,6 +78,20 @@ the lines the test recorded, then FAIL. -v lists every test; -run takes a Go
 regular expression, unanchored, for the test names; -timeout (default 10m, 0 for
 none) bounds the whole run. A module with no tests prints "[no test files]".
 
+**fmt** lays out .rl files in the one way there is, with no options for style: two
+columns of indent, 80 wide. A form that fits on a line is written on it, but a
+define, define-macro, lambda, let or begin with more than one form in its body,
+a cond with more than one clause and every module break. A special form (define,
+define-macro, lambda, let, begin, module) keeps what comes before its body on
+its first line and puts the body two columns in; any other call that breaks puts
+its arguments under the first, one to a line, so an if has its then and else
+under its test; a list in (quote ...) is filled to the width. Comments are kept,
+one on a line of its own at the indent of the form after it and one at the end
+of a line one space after the form; blank lines between top-level forms are
+kept, at most one. A file that differs is rewritten in place and its name
+printed. -list lists those files and writes nothing; -d (or -diff) shows the
+difference and writes nothing. PATH is as for **vet**.
+
 **vet** reports the mistakes in .rl files that are very likely wrong, with no word
 on layout: an import nothing uses, a module imported twice, a main that takes
 arguments or is exported, a test- procedure that does not take one argument, a
@@ -114,6 +130,8 @@ any code from 0 to 255
 
 **test** exits 1 when a test failed, 2 when the run timed out and 65 when a
 module or its tests do not compile; with several modules, the highest code.
+**fmt** exits 0 whether or not a file changed, and 65 when a file cannot be read
+as rl (the file is left alone); with several files, the highest code.
 **vet** exits 1 when it reported a problem and 65 when a file cannot be read as
 rl (unbalanced parentheses); with several files, the highest code.
 
