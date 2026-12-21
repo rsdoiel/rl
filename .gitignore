@@ -8,5 +8,6 @@ testout/
 *.env
 build/
 testout-calibrate.log
+hailort.log
 dialog.txt
 __pycache__/
