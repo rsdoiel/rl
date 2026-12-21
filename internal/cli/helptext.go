@@ -80,7 +80,7 @@ help
 
 # EXIT STATUS
 
-For {app_name} FILE.rl:
+For {app_name} FILE.rl and **run**:
 
 ` + exitGeneral + `
 Each verb's page gives its own codes; {app_name}-exit-status(7) has them all.

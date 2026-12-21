@@ -15,10 +15,11 @@ line, and the sysexits codes 65, 66 and 70.
 For rl FILE.rl and **run**:
 
 0
-: the program ran, or called (Os.exit 0)
+: the program ran, or a module's main called (Os.exit 0) under **run**
 
 any code from 0 to 255
-: the program called (Os.exit CODE)
+: a module's main called (Os.exit CODE) under **run**; a bare program
+  (FILE.rl with no module form) cannot import Os, so it cannot choose its code
 
 1
 : the program trapped

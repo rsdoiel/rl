@@ -29,10 +29,11 @@ type Topic struct {
 // exitGeneral lists the exit codes of running a program, shared by rl(1) and
 // rl-exit-status(7) so the two cannot differ.
 const exitGeneral = `0
-: the program ran, or called (Os.exit 0)
+: the program ran, or a module's main called (Os.exit 0) under **run**
 
 any code from 0 to 255
-: the program called (Os.exit CODE)
+: a module's main called (Os.exit CODE) under **run**; a bare program
+  (FILE.rl with no module form) cannot import Os, so it cannot choose its code
 
 1
 : the program trapped

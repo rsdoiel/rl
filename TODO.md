@@ -7,7 +7,7 @@
 No order is agreed.
 
 - [x] Divide up the full system: decide the pieces beyond the compiler, which orders the items below (done, DR-0031 to DR-0036)
-- [ ] A program chooses its exit code, in a later phase with a verb and sub-verb DSL like the `go` command's. A trap exits 1 for now
+- [ ] A program chooses its exit code: [x] a module's `main` calls `(Os.exit CODE)` and `rl run` exits with that code (DR-0050); [ ] a bare program (`rl FILE.rl`) cannot, since it has no `import` clause (`(Os.exit 4)` there is rl error 5, unbound, exit 1); a trap exits 1. [ ] Later: a verb and sub-verb DSL like the `go` command's, for a program's own command line
 - [ ] `(read)` takes input as it arrives, so that it returns when one item is complete; today the first `(read)` reads all of standard input. To be decided with the TUI's commands
 - [ ] Line numbers on every compile error: the reader records positions and the compiler carries them. Today `rl` gives a line only for unmatched parentheses. Type errors will need this
 - [ ] Recover from an error: today any rl error ends the program (it traps, exit 1). A program needs a way to catch an error and go on; the form (for example `guard` or `with-exception-handler`) needs a DR
