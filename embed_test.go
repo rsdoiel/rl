@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/rsdoiel/rl"
+	"github.com/rsdoiel/rl/internal/host"
 )
 
 func embedSession(t *testing.T, opts ...rl.Option) *rl.Session {
@@ -396,5 +398,53 @@ func TestEmbedSessionCallGeneric(t *testing.T) {
 	var trap *rl.TrapError
 	if _, err := s.Call("Io.write", int64(3), "x"); !errors.As(err, &trap) || trap.Code != 22 {
 		t.Errorf("a receiver with no method gave %v", err)
+	}
+}
+
+// The collector keeps at most 640 permanent blocks (seed/units/020-alloc.wat).
+// Loading, unloading and evaluating must not take one each time, or a long
+// session would trap with rl error 34.
+func TestEmbedReloadKeepsPermanentBlocks(t *testing.T) {
+	s := embedSession(t)
+	const rounds = 1500 // more than twice the 640 blocks
+	for i := 0; i < rounds; i++ {
+		src := `(module Churn (export f) (define (f) ` + strconv.Itoa(i) + `))`
+		if err := s.LoadSource("Churn", src); err != nil {
+			t.Fatalf("round %d: load: %v", i, err)
+		}
+		got, err := s.Eval("(Churn.f)")
+		if err != nil || got != strconv.Itoa(i) {
+			t.Fatalf("round %d: eval gave %q, %v", i, got, err)
+		}
+		if _, err := s.Unload("Churn"); err != nil {
+			t.Fatalf("round %d: unload: %v", i, err)
+		}
+	}
+}
+
+// Reload takes the same path as a load: repeated reloads must not use up the
+// permanent blocks either.
+func TestEmbedReloadPathKeepsPermanentBlocks(t *testing.T) {
+	s := embedSession(t)
+	ctx := context.Background()
+	const rounds = 1500
+	for i := 0; i < rounds; i++ {
+		src := `(module Churn (export f) (define (f) ` + strconv.Itoa(i) + `))`
+		_, symbols, wasm, err := host.CompileModule(ctx, nil, []byte(src))
+		if err != nil {
+			t.Fatalf("round %d: compile: %v", i, err)
+		}
+		if i == 0 {
+			err = s.Load(symbols, wasm)
+		} else {
+			_, err = s.Reload("Churn", symbols, wasm)
+		}
+		if err != nil {
+			t.Fatalf("round %d: load: %v", i, err)
+		}
+		got, err := s.Eval("(Churn.f)")
+		if err != nil || got != strconv.Itoa(i) {
+			t.Fatalf("round %d: eval gave %q, %v", i, got, err)
+		}
 	}
 }
