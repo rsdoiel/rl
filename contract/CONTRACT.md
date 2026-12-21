@@ -139,7 +139,7 @@ Memory starts at 3 pages (192 KiB) and grows on demand. It is exported as
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
 | `$methods` | the method table: a list of `(generic . entries)` pairs, `generic` a symbol and `entries` a list of `(type . procedure)` pairs, `type` a descriptor and `procedure` a closure or compiled procedure (unit 046) | nil (2) |
-| `$gc_since` `$gc_limit` `$gc_due` | bytes `alloc` has handed out since the last collection, the threshold (1 MiB), and the flag `alloc` sets when the first passes the second (DR-0057; nothing reads it yet) | 0, 0x100000, 0 |
+| `$gc_since` `$gc_limit` `$gc_due` | bytes `alloc` has handed out since the last collection, the threshold (1 MiB), and the flag `alloc` sets when the first passes the second (DR-0057; `$gc_poll` reads it) | 0, 0x100000, 0 |
 | `$gc_roots` | the list `root_add` builds: values the collector treats as roots for good | nil (2) |
 | `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
@@ -640,7 +640,7 @@ is what a compiled module imports, under the name `rl`:
 
 ## Collector (DR-0057)
 
-Unit 097 is the mark phase and the sweep. The check that starts a collection (`$gc_due` at the evaluator step and at compiled entry) is not built yet; `gc_collect` runs one when the host asks.
+Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a safe point: when `$gc_due` is set, `$gc_on` is 1 and `$gc_hold` is 0. The evaluator's `run` calls it before each step. The compiled-function entry check is not built yet (DR-0057 step 5). `gc_collect` runs one when the host asks.
 
 | function | signature | meaning |
 |---|---|---|
@@ -648,6 +648,8 @@ Unit 097 is the mark phase and the sweep. The check that starts a collection (`$
 | `gc_is_marked` | `(v) -> 0\|1` | whether the object `v` points to was marked by the last `gc_mark`; 0 before the first |
 | `gc_sweep` | `() -> freed` | right after a `gc_mark` that returned 1: free every unmarked object and return the bytes freed (0 if there was no mark). Each run of unmarked objects becomes one block with one start bit, on a free list; a run that reaches `$hp` lowers `$hp` instead. The lists are rebuilt from nothing each time. Memory above `$hp` is zeroed again (the scratch of the mark and the old tail), so it is always zero. Sets `gc_freed`, `gc_live` (marked bytes, permanent blocks not counted), clears `gc_since` and `gc_due`, and sets `gc_limit` to the larger of 1 MiB and `gc_live` |
 | `gc_collect` | `() -> ok` | `gc_mark` then `gc_sweep`; 1 if it ran, 0 if the scratch could not be had |
+
+**Switches.** `gc_on` (exported global, 0 at start) turns collection on; the host sets it once every root is registered, so nothing collects by default. `gc_hold` (exported, 0 at start) is a count the host raises while a Go function runs: Go holds values the collector cannot see, so there is no collection until the count is back to 0. The host also calls `gc_collect` between calls (`Eval`, `Apply`, `RunMain`) when `gc_due` is set, and calls `root_add` for every record type descriptor it makes.
 
 **Free lists.** 32 lists for exact sizes (8 to 256 bytes in steps of 8) and one for larger blocks, with the heads at `0x8900` (list 0 is the large one). A free block's first word (an `i64`) is `0xFF` in its low byte and the address of the next block on the list (shifted left 8); a block of more than 256 bytes has its size at `+8`. `alloc` takes from the exact list for its size, then splits the smallest larger exact block, then the first large block that fits, then bumps `$hp`; a block taken from a list is zeroed, and a split leaves the rest on its list with a start bit. `alloc_perm` always bumps. `gc_freed`, `gc_live`, `gc_since`, `gc_limit` and `gc_due` are exported globals.
 

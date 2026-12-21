@@ -92,7 +92,7 @@ func (s *Session) loadedType(name string) (uint64, int, bool) {
 		if err != nil {
 			return 0, 0, false
 		}
-		desc, err := s.call("make_type", sym, uint64(t.Key)<<1|1)
+		desc, err := s.makeType(sym, uint64(t.Key)<<1|1)
 		if err != nil {
 			return 0, 0, false
 		}
@@ -171,7 +171,7 @@ func (s *Session) Register(m modules.Module) error {
 		if err != nil {
 			return err
 		}
-		desc, err := s.call("make_type", name, uint64(t.Key())<<1|1)
+		desc, err := s.makeType(name, uint64(t.Key())<<1|1)
 		if err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
@@ -336,6 +336,11 @@ func (s *Session) hostFunction(module string, e modules.Export) api.GoModuleFunc
 			_, err := s.call("arity_error", uint64(argc)) // the arguments are still on the stack
 			panic(err)
 		}
+		// Go holds values the collector cannot see: no collection until it returns
+		hold := s.runtime.ExportedGlobal("gc_hold").(api.MutableGlobal)
+		was := hold.Get()
+		hold.Set(was + 1)
+		defer hold.Set(was)
 		depth, err := s.call("stack_depth")
 		if err != nil {
 			panic(err)

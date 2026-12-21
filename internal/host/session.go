@@ -89,6 +89,13 @@ type Config struct {
 	Stdout      io.Writer
 	Stderr      io.Writer
 	MemoryPages uint32
+	// GC turns the collector on: the runtime collects at its safe points when
+	// the allocator asks, and between calls from the host (DR-0057). It is off
+	// until every root a loaded module keeps is registered.
+	GC bool
+	// GCLimit is the bytes allocated between collections; 0 keeps the runtime's
+	// 1 MiB (a test sets it small to collect often)
+	GCLimit uint32
 }
 
 /** NewSessionWith is NewSession with a limit. When ctx can be cancelled, a
@@ -133,6 +140,12 @@ func NewSessionWith(ctx context.Context, c Config) (*Session, error) {
 	if _, err := s.call("rt_init"); err != nil {
 		rt.Close(ctx)
 		return nil, err
+	}
+	if c.GC {
+		runtime.ExportedGlobal("gc_on").(api.MutableGlobal).Set(1)
+		if c.GCLimit != 0 {
+			runtime.ExportedGlobal("gc_limit").(api.MutableGlobal).Set(uint64(c.GCLimit))
+		}
 	}
 	if _, err := rt.InstantiateWithConfig(ctx, invokeModule(), wazero.NewModuleConfig().WithName("invoke").WithStartFunctions()); err != nil {
 		rt.Close(ctx)
@@ -182,6 +195,37 @@ func (s *Session) invoke(f uint64, args ...uint64) (uint64, error) {
 	return r[0], nil
 }
 
+// collect runs a collection if the allocator has asked for one and the
+// collector is on. It is a safe point only when no Go function is running (the
+// hold) and the caller holds no rl value it has not rooted.
+func (s *Session) collect() {
+	if s.ctx.Err() != nil {
+		return
+	}
+	if s.runtime.ExportedGlobal("gc_on").Get() == 0 || s.runtime.ExportedGlobal("gc_due").Get() == 0 ||
+		s.runtime.ExportedGlobal("gc_hold").Get() != 0 {
+		return
+	}
+	if ok, err := s.call("gc_collect"); err == nil && ok == 0 {
+		// no scratch memory: skip this one and wait for another gc_limit bytes
+		s.runtime.ExportedGlobal("gc_since").(api.MutableGlobal).Set(0)
+		s.runtime.ExportedGlobal("gc_due").(api.MutableGlobal).Set(0)
+	}
+}
+
+// makeType makes a record type descriptor and roots it: nothing in the runtime
+// refers to it until a record does (DR-0057, decision 5).
+func (s *Session) makeType(name, key uint64) (uint64, error) {
+	desc, err := s.call("make_type", name, key)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := s.call("root_add", desc); err != nil {
+		return 0, err
+	}
+	return desc, nil
+}
+
 // guarded runs f and, after a trap, puts the stack back to its depth before
 // the call (DS-0001), so loaded modules keep their roots.
 func (s *Session) guarded(f func() error) error {
@@ -189,6 +233,7 @@ func (s *Session) guarded(f func() error) error {
 	if err != nil {
 		return err
 	}
+	defer s.collect()
 	if err := f(); err != nil {
 		was, _ := s.call("err_code") // stack_reset clears it
 		var message string

@@ -26,6 +26,8 @@
 (global $gc_since (export "gc_since") (mut i32) (i32.const 0))
 (global $gc_limit (export "gc_limit") (mut i32) (i32.const 0x100000))
 (global $gc_due (export "gc_due") (mut i32) (i32.const 0))
+(global $gc_on (export "gc_on") (mut i32) (i32.const 0))
+(global $gc_hold (export "gc_hold") (mut i32) (i32.const 0))
 (global $fl_mask (mut i64) (i64.const 0))
 (global $gc_freed (export "gc_freed") (mut i32) (i32.const 0))
 (global $gc_live (export "gc_live") (mut i32) (i32.const 0))

@@ -351,3 +351,17 @@
   (if (i32.eqz (call $gc_mark)) (then (return (i32.const 0))))
   (drop (call $gc_sweep))
   (i32.const 1))
+
+;; gc_poll(): a safe point. Collects if the allocator has asked ($gc_due), the
+;; collector is on ($gc_on, set by the host once every root is registered) and
+;; no Go function is running ($gc_hold, which the host raises around one, since
+;; Go holds values the collector cannot see). A collection that cannot get its
+;; scratch memory is skipped, and the next try waits for another $gc_limit bytes.
+(func $gc_poll
+  (if (i32.and (global.get $gc_due)
+               (i32.and (global.get $gc_on) (i32.eqz (global.get $gc_hold))))
+    (then
+      (if (i32.eqz (call $gc_collect))
+        (then
+          (global.set $gc_since (i32.const 0))
+          (global.set $gc_due (i32.const 0)))))))

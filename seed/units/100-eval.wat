@@ -441,6 +441,7 @@
 ;; run(mode) -> $val: step the machine from that mode until a HALT frame
 (func $run (param $mode i32) (result i64)
   (loop $step
+    (call $gc_poll)
     (if (i32.eqz (local.get $mode))
       (then (local.set $mode (call $step_eval)))
       (else (local.set $mode (call $step_return))))
