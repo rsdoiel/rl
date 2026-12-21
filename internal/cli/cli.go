@@ -68,7 +68,7 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		fmt.Fprintf(stdout, "%s %s %s\n", appName, rl.Version, rl.ReleaseHash)
 		return exitOK
 	case license:
-		fmt.Fprintln(stdout, "GNU Affero General Public License, version 3. See the LICENSE file.")
+		fmt.Fprint(stdout, rl.LicenseText)
 		return exitOK
 	}
 	verb := ""

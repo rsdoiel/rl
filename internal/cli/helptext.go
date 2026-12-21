@@ -110,6 +110,17 @@ then as a directory in each absolute directory of PATH; none found exits 66 and
 names where it looked. A directory built by a newer {app_name} than this one is
 refused.
 
+# OPTIONS
+
+-h, -help
+: display this help
+
+-v, -version
+: display the version and the release hash
+
+-l, -license
+: display the license
+
 # EXIT STATUS
 
 0

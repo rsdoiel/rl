@@ -68,8 +68,9 @@ module in the working directory, a directory there, then a directory in each
 absolute `PATH` entry; the `rl-version` check is in `openApplication`. `rl compile` reads the module's `(import ...)`
 clause, finds `rl.imports` by walking up from the source (DR-0043), and puts each
 import's `Name.symb` ahead of the source on the compiler's input, so compile
-imports first. The standard library is built into `rl`, none is built yet
-(`imports.Standard`). The host does not yet load imports or compare keys.
+imports first. The standard modules are built into `rl` (`internal/stdlib`, see
+Virtual modules below). The loader (`host.Session`) loads imports first and
+compares each module's `_key` with the key in its `.symb` file.
 
 The tests build the expanded compiler once per run, which takes about 100 s on
 a Raspberry Pi 5. That is why the first test to need it is slow, and why

@@ -12,7 +12,8 @@
     }
   ],
   "dateCreated": "2026-10-25",
-  "dateModified": "2026-12-16",
+  "dateModified": "2026-12-21",
+  "datePublished": "2026-12-21",
   "description": "Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.",
   "keywords": [
     "lisp",
@@ -29,16 +30,17 @@
   ],
   "softwareRequirements": [
     "Go >= 1.27.5",
-    "wabt >= 1.0.36 (wat2wasm, development time only)"
+    "wabt >= 1.0.36 (wat2wasm, development time only)",
+    "wasmtime >= 48.0.11 (development time only)"
   ],
   "softwareSuggestions": [
     "CMTools >= 0.0.45b",
     "GNU Make >= 3"
   ],
-  "version": "0.0.0",
+  "version": "0.0.1",
   "developmentStatus": "concept",
   "issueTracker": "https://github.com/rsdoiel/rl/issues",
-  "releaseNotes": "Not released. The compiler compiles itself; there is no garbage collector yet.",
+  "releaseNotes": "First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. A Go program can embed rl. Errors end the program.",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel"
 }

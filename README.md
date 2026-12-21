@@ -10,8 +10,8 @@ The aim is for `rl` to provide a runtime, an interpreter with incremental and fu
 
 The seed, written by hand in WebAssembly text, reads and evaluates rl. The
 compiler, written in rl, compiles itself to a byte-identical `.wasm`. A garbage
-collector (DR-0057) is on by default. There is no release yet, and errors end
-the program.
+collector (DR-0057) is on by default. Errors end the program. `CHANGES.md`
+lists what each release brought.
 
 The seed (`seed/units/NNN-name.wat`) is assembled with `wat2wasm` from wabt. It
 imports only WASI and does not depend on Go. `contract/CONTRACT.md` is the one

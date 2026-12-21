@@ -1,0 +1,41 @@
+# Changes
+
+## v0.0.1 — 2026-12-21
+
+The first release. rl is a concept-stage experiment: the bootstrap is complete,
+but it is not yet a usable Lisp.
+
+### Added
+
+- **The seed**, written by hand in WebAssembly text (`seed/units/`), reads and
+  evaluates rl. It imports only WASI. `contract/CONTRACT.md` fixes the value
+  tags, memory layout, function signatures and the conventions of compiled
+  modules.
+- **The compiler**, written in rl (`compiler/`), compiles itself to a
+  byte-identical module (`make fixpoint`, `make self`).
+- **The `rl` command** embeds the seed and the compiler and runs them with
+  wazero, so nothing else needs to be installed to use it.
+  - `rl FILE.rl` compiles and runs a program.
+  - `rl compile Name.rl` writes a module's `Name.wasm` and `Name.symb`.
+    `rl.imports`, found by walking up from the source, says where imported
+    modules are.
+  - `rl build [-o DIR] Name.rl` writes an application directory, and
+    `rl run Name [ARG ...]` runs one, or a compiled module, without compiling.
+  - `rl test`, `rl vet` and `rl fmt` work on source, after `go test`, `go vet`
+    and `gofmt` (DR-0059). Tests live in `Name_test.rl` and use the `Test`
+    module.
+- **The language** has modules with imports and exports, a loader that checks
+  each module's key, strings (UTF-8), records, methods and interfaces, and a
+  standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
+- **A garbage collector** (mark and sweep, at safe points), on by default
+  (DR-0057). Modules can be unloaded and reloaded (DR-0058).
+- **An embedding API**: a Go program can load rl modules, call them, and add
+  modules of its own written in Go (DR-0056).
+
+### Known limits
+
+- Errors end the program.
+- The first `(read)` reads all of standard input.
+- Compile errors give a line number only for unmatched parentheses.
+- Building `rl` from source needs `wat2wasm` (wabt) and `wasmtime` as well as
+  Go; see `DEVELOPER_NOTES.md`.
