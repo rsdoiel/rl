@@ -5,5 +5,6 @@
 (define (c:dump forms)
   (if (null? forms)
       #t
-      (begin (write (car forms)) (c:dump (cdr forms)))))
+      (begin (write (car forms))
+        (c:dump (cdr forms)))))
 (c:dump (c:expand-program (c:read-all)))

@@ -4,11 +4,11 @@
 ; where they were, for the module to install when it runs (DR-0021). What
 ; DR-0024 does not accept is rejected here.
 
-(define c:macros (quote ()))    ; (name . expander)
-(define c:seen (quote ()))      ; globals used, defined or set! so far
-(define c:assigned (quote ()))  ; globals the source defines or sets (DR-0015)
-(define c:records (quote ()))   ; (name (field ...)) of the module's records, newest first
-(define c:methods (quote ()))   ; (generic type argc) of its methods, newest first
+(define c:macros (quote ())) ; (name . expander)
+(define c:seen (quote ())) ; globals used, defined or set! so far
+(define c:assigned (quote ())) ; globals the source defines or sets (DR-0015)
+(define c:records (quote ())) ; (name (field ...)) of the module's records, newest first
+(define c:methods (quote ())) ; (generic type argc) of its methods, newest first
 (define c:method-inits (quote ())) ; the expressions that install them, newest first
 (define c:interfaces (quote ())) ; (name (method argc) ...) of its interfaces, newest first
 
@@ -17,13 +17,11 @@
           symbol? not make-bytevector bytevector-length bytevector-u8-ref
           bytevector-u8-set! bitwise-and bitwise-or bitwise-xor arithmetic-shift
           list length append apply bytevector? symbol->bytevector read
-          eof-object? write-bytevector write eval
-          write-error bytevector->symbol)))
+          eof-object? write-bytevector write eval write-error
+          bytevector->symbol)))
 
 (define (c:note name)
-  (if (c:memq name c:seen)
-      #f
-      (set! c:seen (cons name c:seen))))
+  (if (c:memq name c:seen) #f (set! c:seen (cons name c:seen))))
 
 (define (c:assign name)
   (c:note name)
@@ -39,7 +37,8 @@
 (define (c:check form min max)
   (c:cond ((not (c:proper? form)) (c:fail form (quote bad-form)))
           ((< (length form) min) (c:fail form (quote bad-form)))
-          ((c:and (> max 0) (> (length form) max)) (c:fail form (quote bad-form)))
+          ((c:and (> max 0) (> (length form) max))
+           (c:fail form (quote bad-form)))
           (else #t)))
 
 ; a name starting with % is reserved for what the compiler writes (DR-0051)
@@ -50,55 +49,50 @@
 
 (define (c:reserved? name)
   (let ((bytes (symbol->bytevector name)))
-    (c:and (> (bytevector-length bytes) 0)
-           (= (bytevector-u8-ref bytes 0) 37))))
+    (c:and (> (bytevector-length bytes) 0) (= (bytevector-u8-ref bytes 0) 37))))
 
 ; the names a parameter list binds, added to scope
 (define (c:param-scope params scope form)
   (c:param-loop params (quote ()) scope form))
 
 (define (c:param-loop params names scope form)
-  (c:cond
-    ((null? params) (c:revappend names scope))
-    ((pair? params)
-     (let ((name (c:check-name (car params) form)))
-       (c:param-loop (cdr params) (cons name names) scope form)))
-    (else (let ((name (c:check-name params form)))
-            (c:revappend (cons name names) scope)))))
+  (c:cond ((null? params) (c:revappend names scope))
+          ((pair? params)
+           (let ((name (c:check-name (car params) form)))
+             (c:param-loop (cdr params) (cons name names) scope form)))
+          (else (let ((name (c:check-name params form)))
+                  (c:revappend (cons name names) scope)))))
 
 (define (c:expand-list forms scope)
   (c:map (lambda (form) (c:expand form scope)) forms))
 
 ; one expression, below top level or not itself a definition
 (define (c:expand form scope)
-  (c:cond
-    ((symbol? form)
-     (if (c:memq form scope) #f (c:note form))
-     form)
-    ((not (pair? form)) form)
-    (else (c:expand-pair form (car form) scope))))
+  (c:cond ((symbol? form) (if (c:memq form scope) #f (c:note form)) form)
+          ((not (pair? form)) form)
+          (else (c:expand-pair form (car form) scope))))
 
 (define (c:expand-pair form head scope)
-  (c:cond
-    ((eq? head (quote quote))
-     (c:check form 2 2)
-     form)
-    ((eq? head (quote if))
-     (c:check form 3 4)
-     (cons head (c:expand-list (cdr form) scope)))
-    ((eq? head (quote begin))
-     (c:check form 1 0)
-     (cons head (c:expand-list (cdr form) scope)))
-    ((eq? head (quote lambda))
-     (c:expand-lambda form (car (cdr form)) (cdr (cdr form)) scope))
-    ((eq? head (quote let)) (c:expand-let form scope))
-    ((eq? head (quote set!)) (c:expand-set form scope))
-    ((c:or (eq? head (quote define)) (eq? head (quote define-macro)))
-     (c:fail form (quote define-below-top-level)))
-    ((eq? head (quote record)) (c:fail form (quote record-below-top-level)))
-    ((eq? head (quote interface)) (c:fail form (quote interface-below-top-level)))
-    ((eq? head (quote method)) (c:fail form (quote method-below-top-level)))
-    (else (c:expand-use form (c:macro head scope) scope))))
+  (c:cond ((eq? head (quote quote)) (c:check form 2 2) form)
+          ((eq? head (quote if))
+           (c:check form 3 4)
+           (cons head (c:expand-list (cdr form) scope)))
+          ((eq? head (quote begin))
+           (c:check form 1 0)
+           (cons head (c:expand-list (cdr form) scope)))
+          ((eq? head (quote lambda))
+           (c:expand-lambda form (car (cdr form)) (cdr (cdr form)) scope))
+          ((eq? head (quote let)) (c:expand-let form scope))
+          ((eq? head (quote set!)) (c:expand-set form scope))
+          ((c:or (eq? head (quote define)) (eq? head (quote define-macro)))
+           (c:fail form (quote define-below-top-level)))
+          ((eq? head (quote record))
+           (c:fail form (quote record-below-top-level)))
+          ((eq? head (quote interface))
+           (c:fail form (quote interface-below-top-level)))
+          ((eq? head (quote method))
+           (c:fail form (quote method-below-top-level)))
+          (else (c:expand-use form (c:macro head scope) scope))))
 
 ; a macro use or a call
 (define (c:expand-use form macro scope)
@@ -141,23 +135,24 @@
 ; The top level. Each of these gives a list of forms, since a begin splices.
 
 (define (c:top form)
-  (c:cond
-    ((not (pair? form)) (list (c:expand form (quote ()))))
-    ((eq? (car form) (quote define-macro)) (c:top-macro form))
-    ((eq? (car form) (quote define)) (c:top-define form))
-    ((eq? (car form) (quote record)) (c:fail form (quote record-outside-module)))
-    ((eq? (car form) (quote interface)) (c:fail form (quote interface-outside-module)))
-    ((eq? (car form) (quote method)) (c:fail form (quote method-outside-module)))
-    ((eq? (car form) (quote begin))
-     (c:check form 1 0)
-     (c:expand-program (cdr form)))
-    (else (c:top-use form (c:macro (car form) (quote ()))))))
+  (c:cond ((not (pair? form)) (list (c:expand form (quote ()))))
+          ((eq? (car form) (quote define-macro)) (c:top-macro form))
+          ((eq? (car form) (quote define)) (c:top-define form))
+          ((eq? (car form) (quote record))
+           (c:fail form (quote record-outside-module)))
+          ((eq? (car form) (quote interface))
+           (c:fail form (quote interface-outside-module)))
+          ((eq? (car form) (quote method))
+           (c:fail form (quote method-outside-module)))
+          ((eq? (car form) (quote begin))
+           (c:check form 1 0)
+           (c:expand-program (cdr form)))
+          (else (c:top-use form (c:macro (car form) (quote ()))))))
 
 ; a macro use at top level may expand to a definition
 (define (c:top-use form macro)
   (if macro
-      (begin
-        (c:check form 1 0)
+      (begin (c:check form 1 0)
         (c:top (apply (cdr macro) (cdr form))))
       (list (c:expand form (quote ())))))
 
@@ -165,10 +160,10 @@
   (c:check form 3 0)
   (let ((target (car (cdr form))))
     (if (pair? target)
-        (c:define form (car target)
+        (c:define form
+                  (car target)
                   (cons (quote lambda) (cons (cdr target) (cdr (cdr form)))))
-        (begin
-          (c:check form 3 3)
+        (begin (c:check form 3 3)
           (c:define form target (car (cdr (cdr form))))))))
 
 (define (c:define form name value)
@@ -185,17 +180,18 @@
   (let ((target (car (cdr form))))
     (if (pair? target) #f (c:fail form (quote bad-form)))
     (let ((name (c:check-name (car target) form)))
-      (c:cond
-        ((c:assq name c:macros) (c:fail form (quote macro-defined-twice)))
-        ((c:memq name c:seen) (c:fail form (quote macro-used-above-its-definition)))
-        ((c:memq name c:primitive-names)
-         (c:fail form (quote macro-named-like-a-primitive)))
-        (else #t))
+      (c:cond ((c:assq name c:macros) (c:fail form (quote macro-defined-twice)))
+              ((c:memq name c:seen)
+               (c:fail form (quote macro-used-above-its-definition)))
+              ((c:memq name c:primitive-names)
+               (c:fail form (quote macro-named-like-a-primitive)))
+              (else #t))
       (c:param-scope (cdr target) (quote ()) form)
       (eval form)
       (set! c:macros
-            (cons (cons name (eval (cons (quote lambda)
-                                         (cons (cdr target) (cdr (cdr form))))))
+            (cons (cons name
+                        (eval (cons (quote lambda)
+                                    (cons (cdr target) (cdr (cdr form))))))
                   c:macros))
       (list form))))
 
@@ -245,38 +241,62 @@
 
 (define (c:module-exports name imports forms)
   (if (c:clause? forms (quote export))
-      (c:module-body name imports (c:clause-names (car forms)) (cdr forms)
-                     (quote ()) (quote ()))
+      (c:module-body name
+                     imports
+                     (c:clause-names (car forms))
+                     (cdr forms)
+                     (quote ())
+                     (quote ()))
       (c:module-body name imports (quote ()) forms (quote ()) (quote ()))))
 
 ; done holds the definitions so far, newest first, and names what they define
 (define (c:module-body name imports exports forms done names)
-  (c:cond
-    ((null? forms)
-     (c:module-result name imports exports done names (quote ())))
-    ((c:clause? forms (quote begin))
-     (c:check (car forms) 1 0)
-     (if (null? (cdr forms)) #f (c:fail (car forms) (quote begin-not-last)))
-     (c:module-result name imports exports done names
-                      (c:expand-list (cdr (car forms)) (quote ()))))
-    (else
-     (c:module-add name imports exports (cdr forms) done names
-                   (c:definitions (car forms))))))
+  (c:cond ((null? forms)
+           (c:module-result name imports exports done names (quote ())))
+          ((c:clause? forms (quote begin))
+           (c:check (car forms) 1 0)
+           (if (null? (cdr forms))
+               #f
+               (c:fail (car forms) (quote begin-not-last)))
+           (c:module-result name
+                            imports
+                            exports
+                            done
+                            names
+                            (c:expand-list (cdr (car forms)) (quote ()))))
+          (else (c:module-add name
+                              imports
+                              exports
+                              (cdr forms)
+                              done
+                              names
+                              (c:definitions (car forms))))))
 
 (define (c:module-add name imports exports forms done names new)
   (if (null? new)
       (c:module-body name imports exports forms done names)
       (let ((defined (car (cdr (car new)))))
         (if (c:memq defined names) (c:fail defined (quote defined-twice)) #f)
-        (c:module-add name imports exports forms
-                      (cons (car new) done) (cons defined names) (cdr new)))))
+        (c:module-add name
+                      imports
+                      exports
+                      forms
+                      (cons (car new) done)
+                      (cons defined names)
+                      (cdr new)))))
 
 (define (c:module-result name imports exports done names init)
   (c:check-exports exports names)
   (c:check-receivers c:methods c:records)
-  (list (quote module) name imports exports (c:reverse done)
+  (list (quote module)
+        name
+        imports
+        exports
+        (c:reverse done)
         (append (c:reverse c:method-inits) init)
-        (list (c:reverse c:records) (c:reverse c:methods) (c:reverse c:interfaces))))
+        (list (c:reverse c:records)
+              (c:reverse c:methods)
+              (c:reverse c:interfaces))))
 
 ; a method's type is a record of the module, wherever the forms stand
 (define (c:check-receivers methods records)
@@ -292,14 +312,13 @@
 
 ; the definitions a form of a module's body stands for
 (define (c:definitions form)
-  (c:cond
-    ((not (pair? form)) (c:fail form (quote not-a-definition)))
-    ((eq? (car form) (quote define)) (c:top-define form))
-    ((eq? (car form) (quote define-macro)) (c:top-macro form) (quote ()))
-    ((eq? (car form) (quote record)) (c:record form))
-    ((eq? (car form) (quote interface)) (c:interface form))
-    ((eq? (car form) (quote method)) (c:method form))
-    (else (c:defining-use form (c:macro (car form) (quote ()))))))
+  (c:cond ((not (pair? form)) (c:fail form (quote not-a-definition)))
+          ((eq? (car form) (quote define)) (c:top-define form))
+          ((eq? (car form) (quote define-macro)) (c:top-macro form) (quote ()))
+          ((eq? (car form) (quote record)) (c:record form))
+          ((eq? (car form) (quote interface)) (c:interface form))
+          ((eq? (car form) (quote method)) (c:method form))
+          (else (c:defining-use form (c:macro (car form) (quote ()))))))
 
 (define (c:defining-use form macro)
   (if macro #f (c:fail form (quote not-a-definition)))
@@ -308,12 +327,11 @@
 
 ; what a macro gave: a begin splices
 (define (c:spliced form)
-  (c:cond
-    ((not (pair? form)) (c:definitions form))
-    ((eq? (car form) (quote begin))
-     (c:check form 1 0)
-     (c:append-map c:spliced (cdr form)))
-    (else (c:definitions form))))
+  (c:cond ((not (pair? form)) (c:definitions form))
+          ((eq? (car form) (quote begin))
+           (c:check form 1 0)
+           (c:append-map c:spliced (cdr form)))
+          (else (c:definitions form))))
 ;
 ; Records (DR-0051). (record Name field ...) stands for ordinary definitions that
 ; call the intrinsics %type, %make-record, %record-ref, %record-set! and
@@ -365,33 +383,37 @@
 (define (c:join-copy parts out at)
   (if (null? parts)
       out
-      (begin
-        (c:copy-bytes (car parts) out at 0)
+      (begin (c:copy-bytes (car parts) out at 0)
         (c:join-copy (cdr parts) out (+ at (bytevector-length (car parts)))))))
 
 (define (c:copy-bytes from out at i)
   (if (< i (bytevector-length from))
-      (begin
-        (bytevector-u8-set! out (+ at i) (bytevector-u8-ref from i))
+      (begin (bytevector-u8-set! out (+ at i) (bytevector-u8-ref from i))
         (c:copy-bytes from out at (+ i 1)))
       #f))
 
 ; the definitions, as source for c:top-define
 (define (c:record-defs name fields)
   (let ((type (c:sym name "%type")))
-    (cons (list (quote define) type (list (quote %type) (list (quote quote) name)))
+    (cons (list (quote define)
+                type
+                (list (quote %type) (list (quote quote) name)))
           (cons (c:make-def name fields type)
-                (cons (list (quote define) (list (c:sym name "?") (quote v))
+                (cons (list (quote define)
+                            (list (c:sym name "?") (quote v))
                             (list (quote %record-is) (quote v) type))
                       (c:accessor-defs name fields type 0))))))
 
 (define (c:make-def name fields type)
   (let ((temp (c:sym name "%r")))
-    (list (quote define) (cons (c:sym "make-" name) fields)
+    (list (quote define)
+          (cons (c:sym "make-" name) fields)
           (list (quote let)
-                (list (list temp (list (quote %make-record) type (length fields))))
+                (list (list temp
+                            (list (quote %make-record) type (length fields))))
                 (cons (quote begin)
-                      (append (c:field-sets temp type fields 0) (list temp)))))))
+                      (append (c:field-sets temp type fields 0)
+                              (list temp)))))))
 
 (define (c:field-sets temp type fields i)
   (if (null? fields)
@@ -403,10 +425,13 @@
 (define (c:accessor-defs name fields type i)
   (if (null? fields)
       (quote ())
-      (cons (list (quote define) (list (c:sym name "-" (car fields)) (quote r))
+      (cons (list (quote define)
+                  (list (c:sym name "-" (car fields)) (quote r))
                   (list (quote %record-ref) (quote r) type i))
             (cons (list (quote define)
-                        (list (c:sym "set-" name "-" (car fields) "!") (quote r) (quote v))
+                        (list (c:sym "set-" name "-" (car fields) "!")
+                              (quote r)
+                              (quote v))
                         (list (quote %record-set!) (quote r) type i (quote v)))
                   (c:accessor-defs name (cdr fields) type (+ i 1))))))
 
@@ -435,13 +460,15 @@
 
 (define (c:interface-defs name methods)
   (append (c:map (lambda (m) (c:generic-def (car m) (car (cdr m)))) methods)
-          (list (list (quote define) (list (c:sym name "?") (quote v))
+          (list (list (quote define)
+                      (list (c:sym name "?") (quote v))
                       (c:has-all methods)))))
 
 ; (define (m a1 ... an) ((%method-find (quote m) a1) a1 ... an))
 (define (c:generic-def m argc)
   (let ((params (c:param-syms 1 argc)))
-    (list (quote define) (cons m params)
+    (list (quote define)
+          (cons m params)
           (cons (list (quote %method-find) (list (quote quote) m) (car params))
                 params))))
 
@@ -468,7 +495,9 @@
   (if (null? methods)
       #t
       (list (quote if)
-            (list (quote %method-has) (list (quote quote) (car (car methods))) (quote v))
+            (list (quote %method-has)
+                  (list (quote quote) (car (car methods)))
+                  (quote v))
             (c:has-all (cdr methods))
             #f)))
 
@@ -486,7 +515,8 @@
       (c:check-method-unique generic type form c:methods)
       (set! c:methods (cons (list generic type (length params)) c:methods))
       (set! c:method-inits
-            (cons (c:expand (list (quote %method-define) (list (quote quote) generic)
+            (cons (c:expand (list (quote %method-define)
+                                  (list (quote quote) generic)
                                   (c:sym type "%type")
                                   (cons (quote lambda) (cons params body)))
                             (quote ()))
