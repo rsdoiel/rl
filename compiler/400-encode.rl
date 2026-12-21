@@ -77,7 +77,8 @@
           (make_type (i64 i64) (i64)) (make_record (i64 i64) (i64))
           (record_ref (i64 i64 i64) (i64)) (record_set (i64 i64 i64 i64) (i64))
           (record_is (i64 i64) (i32)) (method_define (i64 i64 i64) (i64))
-          (method_find (i64 i64) (i64)) (method_has (i64 i64) (i32)))))
+          (method_find (i64 i64) (i64)) (method_has (i64 i64) (i32))
+          (gc_poll () ()) (root_add (i64) ()))))
 
 (define (c:function-index name imports i)
   (if (eq? name (car (car imports)))

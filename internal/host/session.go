@@ -89,10 +89,9 @@ type Config struct {
 	Stdout      io.Writer
 	Stderr      io.Writer
 	MemoryPages uint32
-	// GC turns the collector on: the runtime collects at its safe points when
-	// the allocator asks, and between calls from the host (DR-0057). It is off
-	// until every root a loaded module keeps is registered.
-	GC bool
+	// NoGC turns the collector off. By default the runtime collects at its safe
+	// points when the allocator asks, and between calls from the host (DR-0057).
+	NoGC bool
 	// GCLimit is the bytes allocated between collections; 0 keeps the runtime's
 	// 1 MiB (a test sets it small to collect often)
 	GCLimit uint32
@@ -141,7 +140,7 @@ func NewSessionWith(ctx context.Context, c Config) (*Session, error) {
 		rt.Close(ctx)
 		return nil, err
 	}
-	if c.GC {
+	if !c.NoGC {
 		runtime.ExportedGlobal("gc_on").(api.MutableGlobal).Set(1)
 		if c.GCLimit != 0 {
 			runtime.ExportedGlobal("gc_limit").(api.MutableGlobal).Set(uint64(c.GCLimit))

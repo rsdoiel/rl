@@ -9,7 +9,7 @@ import (
 
 func gcSession(t *testing.T, limit uint32) *Session {
 	t.Helper()
-	s, err := NewSessionWith(context.Background(), Config{GC: true, GCLimit: limit})
+	s, err := NewSessionWith(context.Background(), Config{GCLimit: limit})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestCollectorBoundsAChurningLoop(t *testing.T) {
 // The same loop without the collector grows past the bound: the test above
 // would pass for the wrong reason otherwise.
 func TestNoCollectorGrows(t *testing.T) {
-	s, err := NewSessionWith(context.Background(), Config{})
+	s, err := NewSessionWith(context.Background(), Config{NoGC: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,5 +113,75 @@ func TestCollectorKeepsTypeDescriptors(t *testing.T) {
 	out, err := s.Eval(`(Bare.type-name p)`)
 	if err != nil || out != `"Bare.Box"` {
 		t.Fatalf("got %q, %v", out, err)
+	}
+}
+
+// A loadable module's private cells and the constants it keeps in Wasm globals
+// are held by its instance only: with the collector on they must survive a
+// collection (DR-0057 decision 5).
+func TestCollectorKeepsModulePrivateData(t *testing.T) {
+	s := gcSession(t, 2048)
+	src := `(module Priv (export table-sum names size)
+  (define table (list 1 2 3 4 5))
+  (define label (string-append "pri" "vate"))
+  (define (table-sum) (+ (car table) (+ (car (cdr table)) (+ 3 (+ 4 5)))))
+  (define (names) (quote (alpha beta gamma)))
+  (define (size) (string-length label)))`
+	module, symbols, wasm, err := CompileModule(s.Context(), nil, []byte(src))
+	if err != nil || module != "Priv" {
+		t.Fatalf("compile: %q %v", module, err)
+	}
+	if _, err := s.Load(symbols, wasm); err != nil {
+		t.Fatal(err)
+	}
+	if s.runtime.ExportedGlobal("gc_roots").Get() == 2 {
+		t.Fatal("the module registered no roots")
+	}
+	before := heapUsed(t, s)
+	for _, e := range []string{
+		`(define (churn n) (if (= n 0) 0 (begin (cons n (cons n n)) (churn (- n 1)))))`,
+		`(churn 100000)`,
+	} {
+		if _, err := s.Eval(e); err != nil {
+			t.Fatalf("%s: %v", e, err)
+		}
+	}
+	if used := heapUsed(t, s); used > before+(2<<20) {
+		t.Errorf("heap grew from %d to %d: nothing was collected", before, used)
+	}
+	for call, want := range map[string]string{"(Priv.table-sum)": "15", "(Priv.names)": "(alpha beta gamma)", "(Priv.size)": "7"} {
+		got, err := s.Eval(call)
+		if err != nil || got != want {
+			t.Errorf("%s = %q, %v; want %s", call, got, err, want)
+		}
+	}
+}
+
+// A collection inside a nested evaluator run (compiled code calling eval) must
+// keep what the compiled caller holds.
+func TestCollectorInANestedRun(t *testing.T) {
+	s := gcSession(t, 2048)
+	src := `(module Nest (export run)
+  (define (run n)
+    (let ((keep (list 1 2 3)) (other (quote (x y))))
+      (eval (list (quote churn) n))
+      (list keep other))))`
+	module, symbols, wasm, err := CompileModule(s.Context(), nil, []byte(src))
+	if err != nil || module != "Nest" {
+		t.Fatalf("compile: %q %v", module, err)
+	}
+	if _, err := s.Load(symbols, wasm); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Eval(`(define (churn n) (if (= n 0) 0 (begin (cons n (cons n n)) (churn (- n 1)))))`); err != nil {
+		t.Fatal(err)
+	}
+	before := heapUsed(t, s)
+	got, err := s.Eval(`(Nest.run 100000)`)
+	if err != nil || got != "((1 2 3) (x y))" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	if used := heapUsed(t, s); used > before+(2<<20) {
+		t.Errorf("heap grew from %d to %d: nothing was collected", before, used)
 	}
 }

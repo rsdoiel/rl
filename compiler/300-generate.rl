@@ -434,7 +434,8 @@
           (let ((boxes (c:box-params 0 total)))
             (let ((code (c:gen body #t)))
               (cons (- c:next 2)
-                    (append check gather take self kept boxes code)))))))))
+                    (append check gather take self kept boxes
+                            (c:call (quote gc_poll)) code)))))))))
 
 (define (c:gen-procs procs) (c:map c:gen-proc procs))
 
@@ -626,6 +627,18 @@
               (c:call (quote global_bind))))
     exports))
 
+; A loadable module's cells and constants live in Wasm globals only; the
+; collector cannot read them, so init gives it one list of them (DR-0057).
+(define (c:gen-roots lo hi)
+  (let ((acc (c:temp)))
+    (append (c:value 2) (c:set acc)
+            (c:append-map
+              (lambda (g)
+                (append (c:op1 (quote global.get) g) (c:get acc)
+                        (c:call (quote cons)) (c:set acc)))
+              (c:range lo (- (+ hi 1) lo)))
+            (c:get acc) (c:call (quote root_add)))))
+
 (define (c:gen-init top constants entries own exports nprocs)
   (set! c:base 0)
   (set! c:next (car top))
@@ -635,5 +648,8 @@
         (cells (c:gen-module-cells entries c:cells 2 own (quote ()))))
     (let ((built (c:gen-constants constants (c:constant-global 0))))
       (let ((code (c:gen-forms (cdr (cdr top)))))
-        (cons c:next
-              (append slots cells built code (c:gen-binds exports)))))))
+        (let ((roots (c:gen-roots 2 (+ 1 (+ (length c:cells)
+                                            (length constants))))))
+          (cons c:next
+                (append slots cells built code (c:gen-binds exports)
+                        roots)))))))

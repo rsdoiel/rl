@@ -357,7 +357,7 @@
 ;; no Go function is running ($gc_hold, which the host raises around one, since
 ;; Go holds values the collector cannot see). A collection that cannot get its
 ;; scratch memory is skipped, and the next try waits for another $gc_limit bytes.
-(func $gc_poll
+(func $gc_poll (export "gc_poll")
   (if (i32.and (global.get $gc_due)
                (i32.and (global.get $gc_on) (i32.eqz (global.get $gc_hold))))
     (then

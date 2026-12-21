@@ -640,7 +640,7 @@ is what a compiled module imports, under the name `rl`:
 
 ## Collector (DR-0057)
 
-Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a safe point: when `$gc_due` is set, `$gc_on` is 1 and `$gc_hold` is 0. The evaluator's `run` calls it before each step. The compiled-function entry check is not built yet (DR-0057 step 5). `gc_collect` runs one when the host asks.
+Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a safe point: when `$gc_due` is set, `$gc_on` is 1 and `$gc_hold` is 0. The evaluator's `run` calls it before each step. Every compiled function calls it too, after its live values are pushed (the entry check, DR-0057 step 5), and a loadable module's `_init` ends by giving the collector one list of its cells and constants with `root_add`. `gc_collect` runs one when the host asks.
 
 | function | signature | meaning |
 |---|---|---|
@@ -649,7 +649,7 @@ Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a sa
 | `gc_sweep` | `() -> freed` | right after a `gc_mark` that returned 1: free every unmarked object and return the bytes freed (0 if there was no mark). Each run of unmarked objects becomes one block with one start bit, on a free list; a run that reaches `$hp` lowers `$hp` instead. The lists are rebuilt from nothing each time. Memory above `$hp` is zeroed again (the scratch of the mark and the old tail), so it is always zero. Sets `gc_freed`, `gc_live` (marked bytes, permanent blocks not counted), clears `gc_since` and `gc_due`, and sets `gc_limit` to the larger of 1 MiB and `gc_live` |
 | `gc_collect` | `() -> ok` | `gc_mark` then `gc_sweep`; 1 if it ran, 0 if the scratch could not be had |
 
-**Switches.** `gc_on` (exported global, 0 at start) turns collection on; the host sets it once every root is registered, so nothing collects by default. `gc_hold` (exported, 0 at start) is a count the host raises while a Go function runs: Go holds values the collector cannot see, so there is no collection until the count is back to 0. The host also calls `gc_collect` between calls (`Eval`, `Apply`, `RunMain`) when `gc_due` is set, and calls `root_add` for every record type descriptor it makes.
+**Switches.** `gc_on` (exported global, 0 at start) turns collection on; the host sets it at start-up unless `Config.NoGC` says otherwise, so a session collects by default. `gc_hold` (exported, 0 at start) is a count the host raises while a Go function runs: Go holds values the collector cannot see, so there is no collection until the count is back to 0. The host also calls `gc_collect` between calls (`Eval`, `Apply`, `RunMain`) when `gc_due` is set, and calls `root_add` for every record type descriptor it makes.
 
 **Free lists.** 32 lists for exact sizes (8 to 256 bytes in steps of 8) and one for larger blocks, with the heads at `0x8900` (list 0 is the large one). A free block's first word (an `i64`) is `0xFF` in its low byte and the address of the next block on the list (shifted left 8); a block of more than 256 bytes has its size at `+8`. `alloc` takes from the exact list for its size, then splits the smallest larger exact block, then the first large block that fits, then bumps `$hp`; a block taken from a list is zeroed, and a split leaves the rest on its list with a start bit. `alloc_perm` always bumps. `gc_freed`, `gc_live`, `gc_since`, `gc_limit` and `gc_due` are exported globals.
 
@@ -777,6 +777,7 @@ are in the tables above.
 | strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
 | input and output | `read_datum` `write_bytes` `write_string` `write_value` `write_error` |
 | loading a module (DS-0001) | `global_bind` `slots_reserve` |
+| the collector (DR-0057) | `gc_poll` `root_add` |
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.
