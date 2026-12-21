@@ -75,6 +75,33 @@ The tests build the expanded compiler once per run, which takes about 100 s on
 a Raspberry Pi 5. That is why the first test to need it is slow, and why
 running tests in parallel helps little.
 
+## The source tools: test, vet and fmt (DR-0059)
+
+The three verbs read source with `internal/syntax`, not with the compiler's
+reader, which is written in rl and drops comments. `syntax` keeps comments,
+blank lines and every node's line, and builds nothing to run.
+
+- **test** (`internal/cli/test.go`, `internal/testmod`): `testmod.Combine`
+  merges `Name.rl` and `Name_test.rl` into one module source. It joins the
+  imports, adds `Test` and exports each `test-` procedure. The combined module
+  is compiled in memory, so nothing is written beside the sources. The `Test`
+  module is a virtual module: the results live in Go, and a `Test.T` record
+  holds only an id into the table the runner reads after each test.
+- **vet** (`internal/cli/vet.go`, `internal/vet`): checks the tree from
+  `syntax` without compiling (decision 10). Add a check in `vet.go` with a case
+  in `vet_test.go`. A check must be about something very likely wrong, never
+  about layout or taste.
+- **fmt** (`internal/cli/fmt.go`, `internal/format`): the layout rules are in
+  the package comment of `format.go` and in decision 9 of DR-0059. The output
+  depends only on the tree. The tests check each rule, the 80/81 column
+  boundary, and that every `.rl` in the repository formats to itself and keeps
+  its forms and comments. The diff for `-d` is written in Go, so no `diff`
+  program is needed.
+
+The compiler sources are kept formatted with `rl fmt ./...`. Layout does not
+change what the compiler builds: `make fixpoint` gave the same 107,565 bytes
+before and after the reformat.
+
 ## What happens when a tool is missing
 
 - Without `wat2wasm` or `wasmtime`, `make` cannot build `bin/rl`.

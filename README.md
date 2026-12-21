@@ -9,8 +9,9 @@ The aim is for `rl` to provide a runtime, an interpreter with incremental and fu
 ## Status: the bootstrap is complete, not yet a usable Lisp
 
 The seed, written by hand in WebAssembly text, reads and evaluates rl. The
-compiler, written in rl, compiles itself to a byte-identical `.wasm`. There is
-no garbage collector, no release, and errors end the program.
+compiler, written in rl, compiles itself to a byte-identical `.wasm`. A garbage
+collector (DR-0057) is on by default. There is no release yet, and errors end
+the program.
 
 The seed (`seed/units/NNN-name.wat`) is assembled with `wat2wasm` from wabt. It
 imports only WASI and does not depend on Go. `contract/CONTRACT.md` is the one
@@ -35,6 +36,10 @@ conventions of compiled modules.
     tools/fixpoint          the compiler compiles itself; the two modules must match
     tools/calibrate.py     throwaway driver: can a small local model write one function?
     internal/wat/          Go helper around wat2wasm
+    internal/syntax/       reads rl source with its comments, for the tools below
+    internal/testmod/      the Test module and the runner of rl test
+    internal/vet/          the checks of rl vet
+    internal/format/       the layout of rl fmt
 
 ## Try it
 
@@ -48,6 +53,50 @@ work, since `make` first has to build the two modules the command embeds.
 
 `(write ...)` and `(write-bytevector ...)` go to standard output,
 `(write-error ...)` to standard error. `bin/rl -h` lists the exit codes.
+
+## Working on a module: test, vet and fmt
+
+Beside compiling and running, `rl` has three verbs for working on source, after
+`go test`, `go vet` and `gofmt` (DR-0059). Each takes files, directories or
+`DIR/...` (the directory and those below it); with none, the current directory.
+
+    bin/rl test ./...      # run the tests of every module that has them
+    bin/rl vet ./...       # report mistakes that are very likely wrong
+    bin/rl fmt ./...       # lay out the source in the one rl way
+
+**test** runs the tests in `Name_test.rl`, beside `Name.rl`. The test file is
+one module form with the module's name, importing `Test`, with no export
+clause; each `(define (test-NAME t) ...)` is a test. It is compiled together
+with its module, so a test can reach private definitions, and it is never part
+of `compile`, `build` or `run`.
+
+    (module Calc
+      (import Test)
+      (define (test-twice t)
+        (if (= (twice 3) 6) #t (Test.error t "twice 3 is not 6"))))
+
+`t` takes `Test.error`, `Test.fatal`, `Test.log`, `Test.fail`, `Test.fail-now`,
+`Test.failed?` and `Test.skip`. The output reads like `go test`; `-v` lists
+every test, `-run` picks tests by a Go regular expression and `-timeout`
+(default 10m) bounds the run.
+
+**vet** reports an import nothing uses, a module imported twice, a `main` that
+takes arguments or is exported, a `test-` procedure that does not take one
+argument or sits outside a `_test.rl` file, and a definition with a
+primitive's name. It says nothing about layout. Problems go to standard error
+as `FILE:LINE: message`, and the exit code is 1.
+
+**fmt** has no style options: two columns of indent, 80 wide. A form that fits
+on a line goes on it, but a `define`, `lambda`, `let` or `begin` with a longer
+body, a `cond` with more than one clause and a `module` always break. Comments
+and blank lines between top-level forms are kept. Changed files are rewritten
+in place and named; `-list` only names them and `-d` shows the difference.
+The output depends only on the forms, not on how they were broken before, so
+formatting twice changes nothing.
+
+`bin/rl -h` gives the full rules and the exit codes.
+
+## Building and testing rl
 
     make test          # Go tests, the gate over every unit, and wasmtime if installed
     make gate N=30     # the gate for one unit (and the ones below it)
