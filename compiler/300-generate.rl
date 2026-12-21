@@ -352,6 +352,8 @@
     (append (c:pop-into first argc)
             (c:pops (- c:depth argc))
             (c:push-from first argc)
+            ; an empty loop: the one place wazero checks for a cancelled context
+            (c:op1 (quote loop) (quote ()))
             (c:invoke operator argc (quote return_call_indirect)))))
 
 ; pop n words into the locals from first on, the last one first

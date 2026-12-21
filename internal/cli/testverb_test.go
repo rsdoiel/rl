@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 const calcModule = `(module Calc (export twice)
@@ -66,8 +67,7 @@ func TestTestVerb(t *testing.T) {
 			"--- FAIL: test-trap (S)\n    \"noise\\n\"\n    rl error 1: not a pair\n--- FAIL: test-fatal (S)\n    before\n    stop here\nFAIL\nFAIL\tCalc\tS\n"},
 		{"nothing matches", []string{"-run", "zzz"}, 0, "ok  \tCalc\tS [no tests to run]\n"},
 		{"module path", []string{"-run", "twice", "Calc_test.rl"}, 0, "ok  \tCalc\tS\n"},
-		// the run ends when the time is up before a test has begun; a test
-		// already spinning in a loop is not interrupted (see the hand-off)
+		// the run ends when the time is up before a test has begun
 		{"timeout", []string{"-timeout", "1ns"}, 2,
 			"FAIL: test timed out after 1ns\nFAIL\tCalc\tS\n"},
 	} {
@@ -140,5 +140,23 @@ func TestTestVerbImports(t *testing.T) {
 	code, stdout, stderr := rlTest(t, dir, "Top.rl")
 	if code != 0 || !strings.HasPrefix(stdout, "ok  \tTop") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+}
+
+// A test spinning in a tail call loop is cut off when the time is up.
+func TestTestVerbTimeoutRunning(t *testing.T) {
+	dir := project(t, map[string]string{
+		"Spin.rl":      "(module Spin (export spin) (define (spin) (spin)))\n",
+		"Spin_test.rl": "(module Spin (import Test)\n  (define (test-spin t) (spin) (Test.log t \"no\")))\n",
+	})
+	start := time.Now()
+	code, stdout, stderr := rlTest(t, dir, "-timeout", "1s")
+	got := seconds.ReplaceAllString(stdout, "S")
+	want := "FAIL: test timed out after 1s, running test-spin\nFAIL\tSpin\tS\n"
+	if code != 2 || got != want {
+		t.Errorf("code %d, stdout %q, stderr %q\nwant code 2, stdout %q", code, got, stderr, want)
+	}
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("stopped after %v", d)
 	}
 }

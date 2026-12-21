@@ -49,7 +49,7 @@ measure:
 
 # The compiler, encoded and compiled by itself, gives what it gives on the seed (slow).
 self:
-	RL_SELF=1 go test -count=1 -run TestCompilerSelf -v .
+	RL_SELF=1 go test -count=1 -timeout 60m -run TestCompilerSelf -v .
 
 # compiler.wasm and the module it builds from the same source are identical
 # (DR-0022; slow, needs wasmtime).
