@@ -38,6 +38,17 @@ type loadedModule struct {
 	mod  api.Module
 	gen  int            // which load of its name this is
 	held map[string]int // the generation of each import when this module loaded
+
+	slotFirst, slotN int    // the table slots its procedures took (DR-0058)
+	rootCell         uint64 // the cell its _init put on gc_roots, 0 if none
+}
+
+// retiredModule is a module that Unload or Reload took out of use. It keeps its
+// instance, slots and root until a collection finds nothing that reaches one of
+// its procedures; then retire frees them (DR-0058).
+type retiredModule struct {
+	name string
+	m    *loadedModule
 }
 
 /** Session is one runtime with modules loaded into it, one after another
@@ -57,6 +68,7 @@ type Session struct {
 	types       map[string]typeInfo       // registered record types by qualified name (DR-0053)
 	loadedTypes map[string]typeInfo       // descriptors made for the record types of loaded modules
 	count       int
+	retired     []retiredModule
 }
 
 /** NewSession starts a runtime and the rl runtime module on it.
@@ -205,11 +217,143 @@ func (s *Session) collect() {
 		s.runtime.ExportedGlobal("gc_hold").Get() != 0 {
 		return
 	}
-	if ok, err := s.call("gc_collect"); err == nil && ok == 0 {
+	if ok, err := s.collectNow(); err == nil && !ok {
 		// no scratch memory: skip this one and wait for another gc_limit bytes
 		s.runtime.ExportedGlobal("gc_since").(api.MutableGlobal).Set(0)
 		s.runtime.ExportedGlobal("gc_due").(api.MutableGlobal).Set(0)
 	}
+}
+
+// Retired gives the names of the modules that were unloaded or replaced and
+// are still held, by a closure or a stale importer, or because no collection
+// has run since (DR-0058).
+func (s *Session) Retired() []string {
+	var names []string
+	for _, r := range s.retired {
+		names = append(names, r.name)
+	}
+	return names
+}
+
+// Collect runs a collection now, whatever the allocator has asked for, and
+// frees the retired modules nothing reaches. Call it between calls, never from
+// a Go function.
+func (s *Session) Collect() error {
+	if s.ctx.Err() != nil {
+		return s.ctx.Err()
+	}
+	if s.runtime.ExportedGlobal("gc_hold").Get() != 0 {
+		return errors.New("Collect called while a Go function is running")
+	}
+	ok, err := s.collectNow()
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("no memory for a collection")
+	}
+	return nil
+}
+
+// collectNow runs one collection. With no retired module it is gc_collect. With
+// some, their roots are taken off the list first, because a module's own root
+// reaches its procedures and would keep every one alive. gc_mark then shows
+// which retired modules something else reaches (a closure, a stale importer, or
+// another retired module that is itself reached); those get their roots back
+// and the mark runs again until no more come back. What is left is
+// unreachable: the sweep frees its cells, and its slots and instance are given
+// back (DR-0058). It reports false if no memory could be had for the mark.
+func (s *Session) collectNow() (bool, error) {
+	if len(s.retired) == 0 {
+		ok, err := s.call("gc_collect")
+		return ok != 0, err
+	}
+	detached := map[int]bool{}
+	reattach := func(i int) error {
+		m := s.retired[i].m
+		list, err := s.call("car", m.rootCell)
+		if err != nil {
+			return err
+		}
+		if _, err := s.call("root_add", list); err != nil {
+			return err
+		}
+		if m.rootCell, err = s.call("roots_head"); err != nil {
+			return err
+		}
+		delete(detached, i)
+		return nil
+	}
+	for i, r := range s.retired {
+		if r.m.rootCell == 0 {
+			continue
+		}
+		if _, err := s.call("root_remove", r.m.rootCell); err != nil {
+			return false, err
+		}
+		detached[i] = true
+	}
+	for {
+		ok, err := s.call("gc_mark")
+		if err != nil {
+			return false, err
+		}
+		if ok == 0 {
+			for i := range s.retired {
+				if detached[i] {
+					if err := reattach(i); err != nil {
+						return false, err
+					}
+				}
+			}
+			return false, nil
+		}
+		changed := false
+		for i := range s.retired {
+			if detached[i] && s.slotsMarked(s.retired[i].m) {
+				if err := reattach(i); err != nil {
+					return false, err
+				}
+				changed = true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	if _, err := s.call("gc_sweep"); err != nil {
+		return false, err
+	}
+	kept := s.retired[:0]
+	for i, r := range s.retired {
+		if !detached[i] && r.m.rootCell != 0 {
+			kept = append(kept, r)
+			continue
+		}
+		if r.m.rootCell == 0 && s.slotsMarked(r.m) {
+			kept = append(kept, r)
+			continue
+		}
+		if r.m.slotN > 0 {
+			s.call("slots_release", uint64(r.m.slotFirst), uint64(r.m.slotN))
+		}
+		r.m.mod.Close(s.ctx)
+	}
+	for i := len(kept); i < len(s.retired); i++ {
+		s.retired[i] = retiredModule{}
+	}
+	s.retired = kept
+	return true, nil
+}
+
+// slotsMarked says whether the last mark reached a procedure of m.
+func (s *Session) slotsMarked(m *loadedModule) bool {
+	for i := 0; i < m.slotN; i++ {
+		if v, err := s.call("slot_marked", uint64(m.slotFirst+i)); err != nil || v != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // makeType makes a record type descriptor and roots it: nothing in the runtime
@@ -316,17 +460,48 @@ func (s *Session) prepare(form imports.Form, module []byte) (map[string]int, api
 	return held, mod, nil
 }
 
-// start runs _init of a prepared module and records it as loaded.
+// start runs _init of a prepared module and records it as loaded. The slots it
+// takes and the root cell it adds are read around _init (DR-0058).
 func (s *Session) start(form imports.Form, held map[string]int, mod api.Module) ([]Stale, error) {
+	calls := s.runtime.ExportedGlobal("slot_calls").Get()
+	head, _ := s.call("roots_head")
+	depth, _ := s.call("stack_depth")
+	var first, n int
+	took := func() bool {
+		if s.runtime.ExportedGlobal("slot_calls").Get() == calls {
+			return false
+		}
+		first = int(s.runtime.ExportedGlobal("slot_last").Get())
+		n = int(s.runtime.ExportedGlobal("slot_last_n").Get())
+		return true
+	}
 	if err := s.guarded(func() error {
 		_, err := mod.ExportedFunction("_init").Call(s.ctx)
 		return err
 	}); err != nil {
+		if took() && n > 0 && s.ctx.Err() == nil {
+			s.call("slots_release", uint64(first), uint64(n))
+		}
 		mod.Close(s.ctx)
 		return nil, fmt.Errorf("loading %s: %w", form.Name, err)
 	}
+	// _init leaves the module's own cells on the stack as roots until it ends;
+	// its root list has them now, and a word left here would keep the module's
+	// procedures alive for good (DR-0058)
+	if _, err := s.call("stack_reset", depth); err != nil {
+		mod.Close(s.ctx)
+		return nil, fmt.Errorf("loading %s: %w", form.Name, err)
+	}
+	lm := &loadedModule{form: form, mod: mod, held: held}
+	if took() {
+		lm.slotFirst, lm.slotN = first, n
+	}
+	if now, err := s.call("roots_head"); err == nil && now != head {
+		lm.rootCell = now
+	}
 	s.gens[form.Name]++
-	s.loaded[form.Name] = &loadedModule{form: form, mod: mod, gen: s.gens[form.Name], held: held}
+	lm.gen = s.gens[form.Name]
+	s.loaded[form.Name] = lm
 	return s.staleOf(form.Name), nil
 }
 
@@ -560,8 +735,10 @@ func (s *Session) internName(name string) (uint64, error) {
 
 /** Unload takes a module's exports out of the global environment (DR-0034)
  * and the methods it defined for its record types out of the method table
- * (DR-0051). Its cells, constants and code stay, so what already holds them
- * keeps working. Importers are not unloaded.
+ * (DR-0051). Its cells, constants and code stay while anything reaches one of
+ * its procedures, so what already holds them keeps working; the collector frees
+ * them, its table slots and its instance once nothing does (DR-0058). Importers
+ * are not unloaded.
  *
  * Parameters:
  *   name (string) — the module
@@ -602,6 +779,7 @@ func (s *Session) Unload(name string) ([]string, error) {
 		}
 	}
 	delete(s.loaded, name)
+	s.retired = append(s.retired, retiredModule{name: name, m: m})
 	var importers []string
 	for _, other := range s.Loaded() {
 		for _, im := range s.loaded[other].form.Imports {

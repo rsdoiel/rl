@@ -13,6 +13,12 @@
 (global $gm_sp    (mut i32) (i32.const 0))
 (global $gm_fail  (mut i32) (i32.const 0))
 (global $gm_hi    (mut i32) (i32.const 0))
+;; DR-0058: the slot bitmap, a permanent 1 KiB block (one bit per table slot),
+;; allocated by the first gc_mark, cleared at the start of each mark and set for
+;; the code slot of every compiled procedure marked. $gc_count counts the
+;; collections that have swept.
+(global $slot_map (mut i32) (i32.const 0))
+(global $gc_count (export "gc_count") (mut i32) (i32.const 0))
 
 ;; try_grow_to(end) -> 1 if memory reaches end, else 0 (a collection that cannot
 ;; get its scratch does not run; the caller goes on)
@@ -91,6 +97,26 @@
   (if (i32.gt_u (global.get $gm_sp) (global.get $gm_hi))
     (then (global.set $gm_hi (global.get $gm_sp)))))
 
+;; slot_mark(slot): note that a compiled procedure with this code slot was reached
+(func $slot_mark (param $slot i32)
+  (local $byte i32)
+  (if (i32.or (i32.eqz (global.get $slot_map)) (i32.ge_u (local.get $slot) (i32.const 8192)))
+    (then (return)))
+  (local.set $byte (i32.add (global.get $slot_map) (i32.shr_u (local.get $slot) (i32.const 3))))
+  (i32.store8 (local.get $byte)
+    (i32.or (i32.load8_u (local.get $byte))
+            (i32.shl (i32.const 1) (i32.and (local.get $slot) (i32.const 7))))))
+
+;; slot_marked(slot) -> 1 if the last gc_mark reached a compiled procedure whose
+;; code is table slot slot (0 before any mark, and for a slot out of range)
+(func $slot_marked (export "slot_marked") (param $slot i32) (result i32)
+  (if (i32.or (i32.eqz (global.get $slot_map)) (i32.ge_u (local.get $slot) (i32.const 8192)))
+    (then (return (i32.const 0))))
+  (i32.and
+    (i32.shr_u (i32.load8_u (i32.add (global.get $slot_map) (i32.shr_u (local.get $slot) (i32.const 3))))
+               (i32.and (local.get $slot) (i32.const 7)))
+    (i32.const 1)))
+
 ;; mark_word(w): mark the object w points to, if it is one, and push what it holds
 (func $mark_word (param $w i64)
   (local $addr i32)
@@ -138,6 +164,7 @@
         (local.set $need (i32.add (i32.const 8) (i32.shl (local.get $len) (i32.const 3))))
         (if (i32.eqz (call $block_fits (local.get $addr) (local.get $need))) (then (return)))
         (call $mark_set (local.get $addr))
+        (call $slot_mark (i32.load offset=4 (local.get $addr)))
         (local.set $i (i32.const 0))
         (loop $cap
           (if (i32.lt_u (local.get $i) (local.get $len))
@@ -179,6 +206,13 @@
   (local $i i32)
   (local $n i32)
   (local $w i32)
+  (if (i32.eqz (global.get $slot_map))
+    (then
+      ;; a collection that cannot get the room does not run, as with its scratch
+      (if (i32.eqz (call $try_grow_to (i32.add (global.get $hp) (i32.const 1280))))
+        (then (return (i32.const 0))))
+      (global.set $slot_map (call $alloc_perm (i32.const 1024)))))
+  (memory.fill (global.get $slot_map) (i32.const 0) (i32.const 1024))
   (local.set $bytes
     (i32.and (i32.add (i32.shr_u (i32.sub (global.get $hp) (i32.const 0x29408)) (i32.const 6)) (i32.const 15)) (i32.const -8)))
   (local.set $map (global.get $hp))
@@ -336,6 +370,7 @@
   (memory.fill (global.get $hp) (i32.const 0) (i32.sub (local.get $end) (global.get $hp)))
   (global.set $gm_map (i32.const 0))
   (global.set $gc_freed (local.get $freed))
+  (global.set $gc_count (i32.add (global.get $gc_count) (i32.const 1)))
   (local.set $live (i32.sub (local.get $live) (local.get $perm)))
   (global.set $gc_live (local.get $live))
   (global.set $gc_since (i32.const 0))
@@ -365,3 +400,29 @@
         (then
           (global.set $gc_since (i32.const 0))
           (global.set $gc_due (i32.const 0)))))))
+
+;; root_remove(cell) -> 1 if cell, a pair root_add put on the list, was taken off
+;; it, else 0 (an absent or already removed cell). What it held may be freed by
+;; the next collection (DR-0058).
+(func $root_remove (export "root_remove") (param $cell i64) (result i32)
+  (local $l i64)
+  (if (i64.eq (global.get $gc_roots) (local.get $cell))
+    (then
+      (global.set $gc_roots (call $cdr (local.get $cell)))
+      (return (i32.const 1))))
+  (local.set $l (global.get $gc_roots))
+  (loop $next
+    (if (i32.eqz (call $is_pair (local.get $l)))
+      (then (return (i32.const 0))))
+    (if (i64.eq (call $cdr (local.get $l)) (local.get $cell))
+      (then
+        (drop (call $set_cdr (local.get $l) (call $cdr (local.get $cell))))
+        (return (i32.const 1))))
+    (local.set $l (call $cdr (local.get $l)))
+    (br $next))
+  (i32.const 0))
+
+;; roots_head() -> the head of the registered roots list: the cell the latest
+;; root_add made (the host keeps it to give to root_remove)
+(func $roots_head (export "roots_head") (result i64)
+  (global.get $gc_roots))

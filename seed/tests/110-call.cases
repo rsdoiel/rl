@@ -64,3 +64,42 @@ call err_code => 16
 call slots_reserve 8190 => trap
 call slots_reserve -1 => trap
 call slots_reserve 1 => 3
+
+== slots_release gives a range back; reserve takes the first fit (DR-0058)
+call slots_reserve 2 => 3
+call slots_reserve 3 => 5
+call slots_reserve 2 => 8
+call slots_release 5 3 =>
+call slots_reserve 4 => 10
+call slots_reserve 2 => 5
+call slots_reserve 1 => 7
+call slots_reserve 1 => 14
+
+== neighbouring ranges coalesce
+call slots_reserve 2 => 3
+call slots_reserve 2 => 5
+call slots_reserve 2 => 7
+call slots_reserve 1 => 9
+call slots_release 3 2 =>
+call slots_release 5 2 =>
+call slots_reserve 4 => 3
+call slots_reserve 1 => 10
+
+== a range freed at the top lowers slot_next
+call slots_reserve 2 => 3
+call slots_reserve 2 => 5
+call slots_release 5 2 =>
+call slots_reserve 1 => 5
+call slots_release 3 2 =>
+call slots_release 5 1 =>
+call slots_reserve 3 => 3
+
+== releasing a free slot again is harmless; a bad range traps
+call slots_reserve 4 => 3
+call slots_release 3 2 =>
+call slots_release 3 2 =>
+call slots_reserve 2 => 3
+call slots_release 2 1 => trap
+call err_code => 16
+call slots_release 3 9 => trap
+call slots_release 3 -1 => trap

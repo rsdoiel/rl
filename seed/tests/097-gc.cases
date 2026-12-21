@@ -149,6 +149,8 @@ call cons fix(0) fix(0) => $fresh
 
 == a run that reaches $hp lowers it
 call stack_init =>
+call gc_mark => 1
+call gc_sweep => _
 call cons fix(1) nil => $keep
 call cons fix(2) nil => $dead
 call heap_used => $before
@@ -195,3 +197,49 @@ call push $keep2 =>
 call gc_collect => 1
 call alloc 16 => 693272
 get 693272 16 => "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+
+== a marked compiled procedure sets the bit of its code slot (DR-0058)
+call stack_init =>
+call make_compiled 5 0 => $f
+call make_compiled 9 0 => $dead
+call push $f =>
+call slot_marked 5 => 0
+call gc_mark => 1
+call slot_marked 5 => 1
+call slot_marked 9 => 0
+call slot_marked 6 => 0
+call slot_marked 8192 => 0
+
+== the slot bitmap is cleared by the next mark
+call stack_init =>
+call make_compiled 5 0 => $f
+call push $f =>
+call gc_mark => 1
+call slot_marked 5 => 1
+call pop => $p
+call gc_mark => 1
+call slot_marked 5 => 0
+
+== a procedure reached through a root sets its slot
+call stack_init =>
+call make_compiled 7 0 => $f
+call cons $f nil => $l
+call root_add $l =>
+call gc_mark => 1
+call slot_marked 7 => 1
+
+== root_remove takes a root off the list; an absent or removed cell gives 0
+call stack_init =>
+call cons fix(1) nil => $a
+call root_add $a =>
+call roots_head => $ca
+call cons fix(2) nil => $b
+call root_add $b =>
+call roots_head => $cb
+call root_remove $ca => 1
+call root_remove $ca => 0
+call cons fix(3) nil => $x
+call root_remove $x => 0
+call root_remove $cb => 1
+call root_remove $cb => 0
+call roots_head => nil

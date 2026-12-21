@@ -181,6 +181,8 @@ Unit 020, heap:
 | `alloc_perm` | `(n) -> addr` | as `alloc`, and the block is recorded as one the collector never frees (the stack, the input buffer); not counted toward `$gc_due`. Error 16 after 640 of them |
 | `alloc_cont` | `(n) -> addr` | `n` more bytes continuing the block allocated last, with no start bit of their own; 0 if a map chunk would have to come between |
 | `root_add` | `(v) ->` | cons `v` onto `$gc_roots` |
+| `root_remove` | `(cell) -> ok` | take `cell`, a pair `root_add` put on `$gc_roots` (`roots_head` returns the latest), off the list; 1 if removed, 0 if absent. Its contents may be freed by the next collection (DR-0058) |
+| `roots_head` | `() -> v` | the head of `$gc_roots` |
 | `heap_used` | `() -> bytes` | `$hp - HEAP_START` (map chunks after stretch 0 included) |
 
 Unit 030, pairs:
@@ -617,7 +619,8 @@ A compiled call site calls slot `code_of(f)` with `self` = `f`:
 | function | signature | meaning |
 |---|---|---|
 | `code_of` | `(f) -> slot` | the slot that runs `f`; error 6 unless `f` is a procedure |
-| `slots_reserve` | `(n) -> first` | the first of `n` unused slots, counting from `code_base`; never given back (DR-0034); error 16 if the table has not that many left |
+| `slots_reserve` | `(n) -> first` | the first run of `n` slots given back by `slots_release`, else the next `n` unused slots counting from `code_base`; error 16 if the table has not that many left (DR-0058) |
+| `slots_release` | `(first, n) ->` | give `n` slots back (DR-0058): each table entry becomes null, so a stale call traps with an uninitialised element instead of running old code. The range must lie in `[code_base, slot_next)`, else error 16. Releasing a free slot again is harmless. Free slots are a permanent 1 KiB bitmap (allocated by the first release), so neighbouring ranges coalesce on their own; a run freed at the top lowers `slot_next`. `slot_next` is an exported global. `slot_calls`, `slot_last` and `slot_last_n` (exported globals) count the `slots_reserve` calls and give the latest range, which the host reads around a module's `_init` (the range need not end at `slot_next` once slots are reused) |
 | `rt_init` | `() -> ` | what `_start` and a compiled module do first: `eval_init`, errors to standard error. After it, the first `read_datum` reads all of standard input; `_start` reads it at once, since it is the program |
 
 The evaluator's `apply` calls a compiled procedure the same way. A closure or
@@ -648,6 +651,8 @@ Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a sa
 | `gc_is_marked` | `(v) -> 0\|1` | whether the object `v` points to was marked by the last `gc_mark`; 0 before the first |
 | `gc_sweep` | `() -> freed` | right after a `gc_mark` that returned 1: free every unmarked object and return the bytes freed (0 if there was no mark). Each run of unmarked objects becomes one block with one start bit, on a free list; a run that reaches `$hp` lowers `$hp` instead. The lists are rebuilt from nothing each time. Memory above `$hp` is zeroed again (the scratch of the mark and the old tail), so it is always zero. Sets `gc_freed`, `gc_live` (marked bytes, permanent blocks not counted), clears `gc_since` and `gc_due`, and sets `gc_limit` to the larger of 1 MiB and `gc_live` |
 | `gc_collect` | `() -> ok` | `gc_mark` then `gc_sweep`; 1 if it ran, 0 if the scratch could not be had |
+
+**Slot bitmap (DR-0058).** The first `gc_mark` takes a permanent 1 KiB block, one bit per table slot. Each `gc_mark` clears it and sets the bit of the code slot of every compiled procedure it marks; `slot_marked(slot)` reads it (0 for a slot out of range). The host uses it to see whether any live value still reaches a retired module's procedures. `gc_count` (exported global) counts the collections that have swept; the host stamps a retired module with it.
 
 **Switches.** `gc_on` (exported global, 0 at start) turns collection on; the host sets it at start-up unless `Config.NoGC` says otherwise, so a session collects by default. `gc_hold` (exported, 0 at start) is a count the host raises while a Go function runs: Go holds values the collector cannot see, so there is no collection until the count is back to 0. The host also calls `gc_collect` between calls (`Eval`, `Apply`, `RunMain`) when `gc_due` is set, and calls `root_add` for every record type descriptor it makes.
 
