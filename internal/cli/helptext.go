@@ -17,6 +17,8 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} run Name [ARG ...]
 
+{app_name} test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
+
 {app_name} -h | -v | -l
 
 # DESCRIPTION
@@ -59,6 +61,19 @@ reads it with (Os.args), a list of strings, which must be valid UTF-8 (exit 65
 if not). A module without main is an error. A changed module must be compiled
 again first; a file that is out of step with its symbol file is refused.
 
+**test** runs the tests of each module that has a Name_test.rl beside its
+Name.rl. PATH is a file, a directory (its own .rl files) or DIR/... (the
+directory and those below it); with none it is the current directory. The test
+file is one (module Name (import Test) ...) form with no export clause; each
+(define (test-NAME t) ...) in it is a test, and t is a Test.T record for the
+procedures of the Test module: error, fatal, log, fail, fail-now, failed? and
+skip. The test file is compiled together with its module, so tests reach its
+private definitions, and is never part of **compile**, **build** or **run**.
+Output follows go test: "ok  <TAB>Name<TAB>0.003s", or "--- FAIL: test-NAME" with
+the lines the test recorded, then FAIL. -v lists every test; -run takes a Go
+regular expression, unanchored, for the test names; -timeout (default 10m, 0 for
+none) bounds the whole run. A module with no tests prints "[no test files]".
+
 An application directory is one **build** wrote, or a hand-written one holding
 Name.wasm and Name.symb for its own name. Its rl.imports (in the directory
 itself, never searched for above it) names the entry module. An argument with a
@@ -85,6 +100,9 @@ any code from 0 to 255
 65
 : the compiler refused the source, or a module could not be loaded: an import is
   missing, its files are out of step, or the module has no main
+
+**test** exits 1 when a test failed, 2 when the run timed out and 65 when a
+module or its tests do not compile; with several modules, the highest code.
 
 66
 : FILE.rl, or a compiled file for **run**, is missing or unreadable

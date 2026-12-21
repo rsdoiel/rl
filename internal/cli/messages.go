@@ -35,6 +35,10 @@ var rejections = map[string]bool{
 	"interface-below-top-level": true, "interface-outside-module": true,
 	"method-below-top-level": true, "method-outside-module": true,
 	"record-below-top-level": true, "record-outside-module": true,
+	"unused-import": true, "unknown-name": true, "export-undefined": true,
+	"after-module": true, "begin-not-last": true, "dot-in-definition": true,
+	"method-arity": true, "method-receiver": true, "named-twice": true,
+	"set-of-import": true, "set-of-primitive": true, "unknown-method": true,
 }
 
 /** compileMessage words what the compiler wrote when it refused a source.
