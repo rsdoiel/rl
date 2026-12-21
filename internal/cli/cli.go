@@ -73,11 +73,14 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	verb := ""
 	rest := flags.Args()
-	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build" || rest[0] == "run" || rest[0] == "test") {
+	if len(rest) > 0 && (rest[0] == "compile" || rest[0] == "build" || rest[0] == "run" || rest[0] == "test" || rest[0] == "vet") {
 		verb, rest = rest[0], rest[1:]
 	}
 	if verb == "test" {
 		return runTests(appName, rest, stdout, stderr, fail)
+	}
+	if verb == "vet" {
+		return runVet(appName, rest, stdout, stderr, fail)
 	}
 	if verb == "build" {
 		return buildApplication(appName, rest, fail)

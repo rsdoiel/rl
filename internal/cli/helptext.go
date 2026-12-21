@@ -19,6 +19,8 @@ const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
 
 {app_name} test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
 
+{app_name} vet [PATH ...]
+
 {app_name} -h | -v | -l
 
 # DESCRIPTION
@@ -74,6 +76,15 @@ the lines the test recorded, then FAIL. -v lists every test; -run takes a Go
 regular expression, unanchored, for the test names; -timeout (default 10m, 0 for
 none) bounds the whole run. A module with no tests prints "[no test files]".
 
+**vet** reports the mistakes in .rl files that are very likely wrong, with no word
+on layout: an import nothing uses, a module imported twice, a main that takes
+arguments or is exported, a test- procedure that does not take one argument, a
+test- name defined outside a _test.rl file, and a definition with the name of a
+primitive. Each is a line "FILE:LINE: message" on standard error. A file that is not
+a (module ...) form is skipped. PATH is as for **test**, but
+every .rl file is vetted, a _test.rl file as itself; a module is read together
+with its _test.rl file, so an import only the tests use counts as used.
+
 An application directory is one **build** wrote, or a hand-written one holding
 Name.wasm and Name.symb for its own name. Its rl.imports (in the directory
 itself, never searched for above it) names the entry module. An argument with a
@@ -103,6 +114,8 @@ any code from 0 to 255
 
 **test** exits 1 when a test failed, 2 when the run timed out and 65 when a
 module or its tests do not compile; with several modules, the highest code.
+**vet** exits 1 when it reported a problem and 65 when a file cannot be read as
+rl (unbalanced parentheses); with several files, the highest code.
 
 66
 : FILE.rl, or a compiled file for **run**, is missing or unreadable

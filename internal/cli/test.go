@@ -90,7 +90,11 @@ func runTests(appName string, args []string, stdout, stderr io.Writer, fail func
 // commands take packages: nothing is the current directory, a directory is
 // its own .rl files, DIR/... is the directory and those below it, and a
 // Name_test.rl stands for Name.rl.
-func moduleFiles(args []string) ([]string, error) {
+func moduleFiles(args []string) ([]string, error) { return findFiles(args, true) }
+
+// findFiles is moduleFiles and, with modules false, the same walk that keeps
+// every .rl file, a _test.rl file as itself (rl vet).
+func findFiles(args []string, modules bool) ([]string, error) {
 	if len(args) == 0 {
 		args = []string{"."}
 	}
@@ -98,7 +102,7 @@ func moduleFiles(args []string) ([]string, error) {
 	seen := map[string]bool{}
 	add := func(p string) {
 		p = filepath.Clean(p)
-		if base := filepath.Base(p); strings.HasSuffix(base, "_test.rl") {
+		if base := filepath.Base(p); modules && strings.HasSuffix(base, "_test.rl") {
 			p = filepath.Join(filepath.Dir(p), strings.TrimSuffix(base, "_test.rl")+".rl")
 		}
 		if !seen[p] {
