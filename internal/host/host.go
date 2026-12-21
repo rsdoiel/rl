@@ -57,6 +57,7 @@ func (e *CompileError) Error() string {
  *   Err (error) — what wazero gave
  *   Code (int) — the rl error code the runtime recorded, 0 if none (CONTRACT.md, errors)
  *   Message (string) — the text a virtual module's Go function failed with (error 24)
+ *   Value (any) — the value of the error, converted by the session's Converter, or nil
  *
  * Example:
  *   var e *TrapError
@@ -67,6 +68,10 @@ type TrapError struct {
 	Err      error
 	Code     int
 	Message  string
+	// Value is what the error carried, as the Converter gives it, nil when the
+	// session has none, the code is 24 (Message has the text) or the value
+	// cannot be converted.
+	Value any
 }
 
 /** Error gives the first line of wazero's error, without its stack trace.

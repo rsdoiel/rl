@@ -29,6 +29,12 @@ var rejections = map[string]bool{
 	"macro-used-above-its-definition": true,
 	"macro-named-like-a-primitive":    true, "too-many-symbol-names": true,
 	"too-many-procedures": true,
+	"main-exported":       true, "bad-main": true, "defined-twice": true,
+	"reserved-name": true, "not-a-definition": true, "no-such-record": true,
+	"bad-record-name": true, "duplicate-method": true, "no-symbol-file": true,
+	"interface-below-top-level": true, "interface-outside-module": true,
+	"method-below-top-level": true, "method-outside-module": true,
+	"record-below-top-level": true, "record-outside-module": true,
 }
 
 /** compileMessage words what the compiler wrote when it refused a source.

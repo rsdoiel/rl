@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -22,6 +25,65 @@ func TestCompileMessages(t *testing.T) {
 		code, _, stderr := run(t, c.source, "")
 		if code != 65 || !strings.Contains(stderr, ".rl: "+c.want) || strings.Contains(stderr, "rl error") {
 			t.Errorf("%q: code %d, stderr %q, want %q", c.source, code, stderr, c.want)
+		}
+	}
+}
+
+// A module's main is private (DR-0042): the compile verb says so in words.
+func TestCompileMainMessages(t *testing.T) {
+	for _, c := range []struct{ name, source, want string }{
+		{"A", "(module A (export main) (define (main) 1))", "main exported: main"},
+		{"B", "(module B (define (main x) x))", "bad main: main"},
+	} {
+		file := filepath.Join(t.TempDir(), c.name+".rl")
+		if err := os.WriteFile(file, []byte(c.source), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr bytes.Buffer
+		code := Run("rl", []string{"compile", file}, strings.NewReader(""), &stdout, &stderr)
+		if code != 65 || !strings.Contains(stderr.String(), c.want) || strings.Contains(stderr.String(), "rl error") {
+			t.Errorf("%s: code %d, stderr %q, want %q", c.name, code, stderr.String(), c.want)
+		}
+	}
+}
+
+// A _test.rl file beside a module never reaches what rl builds (DR-0059,
+// decision 2): compile and build give the same bytes with and without one.
+func TestTestFileNotInBuild(t *testing.T) {
+	dir := t.TempDir()
+	source := "(module Calc (export twice)\n  (define (twice n) (* 2 n))\n  (define (main) (write (twice 21))))\n"
+	if err := os.WriteFile(filepath.Join(dir, "Calc.rl"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	build := func() map[string][]byte {
+		out := map[string][]byte{}
+		var stdout, stderr bytes.Buffer
+		if code := Run("rl", []string{"compile", filepath.Join(dir, "Calc.rl")}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+			t.Fatalf("compile: %d %s", code, stderr.String())
+		}
+		app := filepath.Join(dir, "app")
+		os.RemoveAll(app)
+		if code := Run("rl", []string{"build", "-o", app, filepath.Join(dir, "Calc.rl")}, strings.NewReader(""), &stdout, &stderr); code != 0 {
+			t.Fatalf("build: %d %s", code, stderr.String())
+		}
+		for _, f := range []string{"Calc.wasm", "Calc.symb", "app/Calc.wasm", "app/Calc.symb", "app/rl.imports"} {
+			b, err := os.ReadFile(filepath.Join(dir, f))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[f] = b
+		}
+		return out
+	}
+	before := build()
+	test := "(module Calc (import Test)\n  (define (test-twice t) (Test.error t \"never\")))\n"
+	if err := os.WriteFile(filepath.Join(dir, "Calc_test.rl"), []byte(test), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	after := build()
+	for f, b := range before {
+		if !bytes.Equal(b, after[f]) {
+			t.Errorf("%s changed when Calc_test.rl was added", f)
 		}
 	}
 }

@@ -448,3 +448,105 @@ func TestEmbedReloadPathKeepsPermanentBlocks(t *testing.T) {
 		}
 	}
 }
+
+// Collect frees an unloaded module, and Retired says so (DR-0058).
+func TestEmbedCollectRetired(t *testing.T) {
+	s := embedSession(t)
+	if err := s.LoadSource("Gone", `(module Gone (export f) (define (f) 1))`); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Retired(); len(got) != 0 {
+		t.Fatalf("Retired before an unload: %v", got)
+	}
+	if _, err := s.Unload("Gone"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Retired(); !reflect.DeepEqual(got, []string{"Gone"}) {
+		t.Fatalf("Retired after Unload: %v", got)
+	}
+	if err := s.Collect(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Retired(); len(got) != 0 {
+		t.Errorf("Retired after Collect: %v", got)
+	}
+}
+
+// Reload and Collect together must hold memory steady: more rounds than the
+// 64 KiB pages a small limit allows, if retired modules were never freed.
+func TestEmbedReloadCollectChurn(t *testing.T) {
+	s := embedSession(t, rl.WithMemoryLimit(64))
+	ctx := context.Background()
+	const rounds = 1500
+	for i := 0; i < rounds; i++ {
+		src := `(module Churn (export f) (define (f) ` + strconv.Itoa(i) + `))`
+		_, symbols, wasm, err := host.CompileModule(ctx, nil, []byte(src))
+		if err != nil {
+			t.Fatalf("round %d: compile: %v", i, err)
+		}
+		if i == 0 {
+			err = s.Load(symbols, wasm)
+		} else {
+			_, err = s.Reload("Churn", symbols, wasm)
+		}
+		if err != nil {
+			t.Fatalf("round %d: load: %v", i, err)
+		}
+		if i%50 == 49 {
+			if err := s.Collect(); err != nil {
+				t.Fatalf("round %d: collect: %v", i, err)
+			}
+			if n := len(s.Retired()); n > 1 {
+				t.Fatalf("round %d: %d modules still retired after Collect", i, n)
+			}
+		}
+		got, err := s.Eval("(Churn.f)")
+		if err != nil || got != strconv.Itoa(i) {
+			t.Fatalf("round %d: eval gave %q, %v", i, got, err)
+		}
+	}
+}
+
+// A TrapError carries the value of the rl error (the 5 of "not a pair: 5").
+func TestEmbedTrapErrorValue(t *testing.T) {
+	s := embedSession(t)
+	src := `(module Trap (export pair num lst proc)
+  (define (pair) (car 5))
+  (define (num) (+ 1 (quote a)))
+  (define (lst) (car (quote ())))
+  (define (proc) (car (lambda (x) x))))`
+	if err := s.LoadSource("Trap", src); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		proc string
+		code int
+		want any
+	}{
+		{"Trap.pair", 1, int64(5)},
+		{"Trap.num", 2, rl.Symbol("a")},
+		{"Trap.lst", 1, []any{}},
+		{"Trap.proc", 1, nil}, // a closure cannot leave rl
+	} {
+		_, err := s.Call(c.proc)
+		var trap *rl.TrapError
+		if !errors.As(err, &trap) {
+			t.Errorf("%s: %v", c.proc, err)
+			continue
+		}
+		if trap.Code != c.code || !reflect.DeepEqual(trap.Value, c.want) {
+			t.Errorf("%s: code %d value %#v, want %d %#v", c.proc, trap.Code, trap.Value, c.code, c.want)
+		}
+	}
+	// a Go function's failure is error 24: the text is in Message and Value is nil
+	s2 := embedSession(t)
+	if err := s2.Register(rl.Module{Name: "Boom", Exports: []rl.Export{{Name: "go", Argc: 0,
+		Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) { return rl.Value{}, errors.New("it broke") }}}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s2.Eval("(Boom.go)")
+	var trap *rl.TrapError
+	if !errors.As(err, &trap) || trap.Code != 24 || trap.Message != "it broke" || trap.Value != nil {
+		t.Errorf("a Go failure: %#v", err)
+	}
+}

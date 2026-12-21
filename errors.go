@@ -102,12 +102,16 @@ func (e *CompileError) Error() string {
  * Fields:
  *   Code — the rl error code the runtime recorded, 0 if none
  *   Message — the text a Go function failed with (rl error 24)
+ *   Value — what the error carried, as Session.Call gives a value (the 5 of
+ *     "not a pair: 5"); nil when it carried nothing, when the code is 24 (the
+ *     text is in Message) and when the value cannot leave rl
  *   Reported — the runtime already wrote an "rl error" line on the session's
  *     standard error
  */
 type TrapError struct {
 	Code     int
 	Message  string
+	Value    any
 	Reported bool
 	err      error
 }
@@ -136,7 +140,7 @@ func sessionErr(err error) error {
 	}
 	var trap *host.TrapError
 	if errors.As(err, &trap) {
-		return &TrapError{Code: trap.Code, Message: trap.Message, Reported: trap.Reported, err: trap}
+		return &TrapError{Code: trap.Code, Message: trap.Message, Value: trap.Value, Reported: trap.Reported, err: trap}
 	}
 	var ce *host.CompileError
 	if errors.As(err, &ce) {

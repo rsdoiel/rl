@@ -142,6 +142,7 @@ func New(ctx context.Context, opts ...Option) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	h.SetConverter(func(c *modules.Call, v modules.Value) (any, error) { return fromValue(Value{v}) })
 	s := &Session{h: h, reg: modules.NewRegistry(), symbols: map[string][]byte{},
 		env: &stdlib.Env{Args: cfg.args, Stdin: cfg.stdin, Stdout: cfg.stdout, Stderr: cfg.stderr}}
 	for _, m := range stdlib.All(s.env) {
@@ -284,6 +285,27 @@ func (s *Session) Unload(name string) ([]string, error) {
 	}
 	return importers, sessionErr(err)
 }
+
+/** Collect runs a garbage collection now and frees the memory of the modules
+ * that were unloaded or replaced and nothing reaches any more. The allocator
+ * collects on its own when it needs to, but a retired module is freed only by
+ * a collection the host runs, so call Collect after Unload or Reload when the
+ * memory matters. Call it between calls, never from a Go function.
+ *
+ * Example:
+ *   _, err := s.Unload("Page")
+ *   err = s.Collect()
+ */
+func (s *Session) Collect() error { return s.finish(s.h.Collect()) }
+
+/** Retired gives the names of the modules that were unloaded or replaced and
+ * are still held: by a closure, by an importer that runs the old code, or
+ * because no Collect has run since. A name appears once for each old copy.
+ *
+ * Example:
+ *   held := s.Retired()
+ */
+func (s *Session) Retired() []string { return slices.Clone(s.h.Retired()) }
 
 /** Loaded gives the names of the loaded modules, sorted.
  *

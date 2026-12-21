@@ -69,7 +69,19 @@ type Session struct {
 	loadedTypes map[string]typeInfo       // descriptors made for the record types of loaded modules
 	count       int
 	retired     []retiredModule
+	convert     Converter
 }
+
+// Converter turns a value of the runtime into a Go value, while the Call is
+// valid. A session has one only if the embedding API gives it one.
+type Converter func(c *modules.Call, v modules.Value) (any, error)
+
+/** SetConverter says how a trap's value becomes a Go value (TrapError.Value).
+ *
+ * Example:
+ *   s.SetConverter(func(c *modules.Call, v modules.Value) (any, error) { ... })
+ */
+func (s *Session) SetConverter(f Converter) { s.convert = f }
 
 /** NewSession starts a runtime and the rl runtime module on it.
  *
@@ -380,13 +392,21 @@ func (s *Session) guarded(f func() error) error {
 	if err := f(); err != nil {
 		was, _ := s.call("err_code") // stack_reset clears it
 		var message string
+		var value any
 		if was == hostErrorCode {
 			val, _ := s.call("err_value")
 			message, _ = modules.NewCall(runtimeOf{s}).Arg(val).String()
+		} else if was != 0 && s.convert != nil {
+			// read before stack_reset and before any collection can free it
+			val, _ := s.call("err_value")
+			c := modules.NewCall(runtimeOf{s})
+			if v, cerr := s.convert(c, c.Arg(val)); cerr == nil {
+				value = v
+			}
 		}
 		s.call("stack_reset", depth)
 		code, cerr := s.call("err_code")
-		return &TrapError{Reported: cerr == nil && code != 0, Err: err, Code: int(was), Message: message}
+		return &TrapError{Reported: cerr == nil && code != 0, Err: err, Code: int(was), Message: message, Value: value}
 	}
 	return nil
 }
