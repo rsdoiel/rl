@@ -10,6 +10,9 @@ No order is agreed.
 - [ ] A program chooses its exit code, in a later phase with a verb and sub-verb DSL like the `go` command's. A trap exits 1 for now
 - [ ] `(read)` takes input as it arrives, so that it returns when one item is complete; today the first `(read)` reads all of standard input. To be decided with the TUI's commands
 - [ ] Line numbers on every compile error: the reader records positions and the compiler carries them. Today `rl` gives a line only for unmatched parentheses. Type errors will need this
+- [ ] Recover from an error: today any rl error ends the program (it traps, exit 1). A program needs a way to catch an error and go on; the form (for example `guard` or `with-exception-handler`) needs a DR
+- [ ] The everyday basics: there is no `newline` (programs write `(write-string "\n")`), and printing a value longer than the 15,872-byte output buffer (`OUTBUF`, `contract/CONTRACT.md`) traps. Survey what a small program needs and fill the gaps
+- [ ] An interactive session: there is no REPL; the Oberon-like TUI (DR-0031 to DR-0036) comes after the loader and is not started
 - [x] A garbage collector (DR-0006, DR-0016, DR-0057): mark and sweep with free lists, run at safe points only (`$gc_poll` before each evaluator step and at compiled-function entry, `gc_hold` raised around Go functions), module roots, the host rooting every type descriptor; on by default (DR-0057 steps 1 to 5, 2026-12-20). Module unload releases roots and slots (DR-0058)
 - [ ] Oberon-07-like modules (DR-0004): the compiler compiles them (DS-0001 steps 2 and 3); the loader is built (`host.Session`), `rl run` uses it
 - [x] `rl compile` and `rl build` verbs (DR-0042): `compile` writes `Name.wasm` and `Name.symb`, splitting the compiler's output at the first Wasm magic number (41f7183)
