@@ -33,6 +33,11 @@ but it is not yet a usable Lisp.
   standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
 - **Installers**: `installer.sh` (macOS, Linux) and `installer.ps1` (Windows)
   fetch a release, check its checksum and install `rl`; see `INSTALL.md`.
+- **A documentation website** at https://rsdoiel.github.io/rl/: the README, a
+  user manual, the manual pages for every verb and concept, and the install
+  notes, published as HTML and as Markdown with a `/.well-known/toc.opml`, so
+  BonBon browsers and cmarkbrowser can read it. The manual pages start with
+  YAML front matter.
 - **A worked example** in `examples/` (a library module, its tests and a
   program that imports it), walked through in the README and run by the tests.
 - **A garbage collector** (mark and sweep, at safe points), on by default
