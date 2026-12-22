@@ -46,6 +46,8 @@ generate:
 	cmt codemeta.json version.go
 	cmt codemeta.json CITATION.cff
 	cmt codemeta.json about.md
+	cmt codemeta.json installer.sh
+	cmt codemeta.json installer.ps1
 
 # man-pages writes the man pages' Markdown from the program's own help: rl.1.md
 # from `rl -help` and one page per topic from `rl help TOPIC`. They are
@@ -225,7 +227,7 @@ check-committed: .FORCE
 # check-release reads the files a release is cut from and fails when they
 # disagree; it writes nothing. Run it before `make release` (the release target
 # runs it too). It fails when
-#   - version.go or CITATION.cff carries a version other than codemeta.json's,
+#   - version.go, CITATION.cff or an installer carries a version other than codemeta.json's,
 #     or CITATION.cff's date-released is not datePublished (run `make generate`),
 #   - datePublished is not today's date, the release day,
 #   - v$(VERSION) is already tagged here or on origin (codemeta.json was not bumped),
@@ -245,6 +247,11 @@ check-release: .FORCE
 	PUB="$$(jq -r '.datePublished // empty' codemeta.json)"; \
 	[ "$$DR" = "$$PUB" ] || bad "CITATION.cff date-released is '$$DR', datePublished is '$$PUB' (run make generate)"; \
 	[ "$$PUB" = "$$TODAY" ] || bad "datePublished is '$$PUB', today is '$$TODAY': set datePublished and dateModified to the release day"; \
+	for F in installer.sh installer.ps1; do \
+		[ -f "$$F" ] || continue; \
+		IV="$$(grep -m1 'VERSION *= *"' "$$F" | sed 's/.*VERSION *= *"\([^"]*\)".*/\1/')"; \
+		[ "$$IV" = "$$V" ] || bad "$$F has '$$IV', codemeta.json has '$$V' (run make generate)"; \
+	done; \
 	if git rev-parse -q --verify "refs/tags/v$$V" >/dev/null; then bad "v$$V is already tagged here: codemeta.json was not bumped"; fi; \
 	if git ls-remote --exit-code --tags origin "refs/tags/v$$V" >/dev/null 2>&1; then bad "v$$V is already tagged on origin: codemeta.json was not bumped"; fi; \
 	NEW="$$(jq -r '.releaseNotes // empty' codemeta.json)"; \

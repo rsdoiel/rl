@@ -31,6 +31,8 @@ but it is not yet a usable Lisp.
 - **The language** has modules with imports and exports, a loader that checks
   each module's key, strings (UTF-8), records, methods and interfaces, and a
   standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
+- **Installers**: `installer.sh` (macOS, Linux) and `installer.ps1` (Windows)
+  fetch a release, check its checksum and install `rl`; see `INSTALL.md`.
 - **A worked example** in `examples/` (a library module, its tests and a
   program that imports it), walked through in the README and run by the tests.
 - **A garbage collector** (mark and sweep, at safe points), on by default
