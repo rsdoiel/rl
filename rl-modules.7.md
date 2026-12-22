@@ -83,7 +83,7 @@ read, write or close method is a reader, writer or closer too.
 : the same as a string; error 13 when it is not UTF-8
 
 (Io.write-line W S)
-: write the string S and a newline
+: write the string S and a newline, and give the number of bytes
 
 Interfaces: Io.Reader (read), Io.Writer (write), Io.Closer (close). Files are
 not buffered, and **run** and **test** close those a program left open. A
@@ -110,7 +110,8 @@ Byte offsets, with Go's strings package as the model. A cut inside a UTF-8
 character is error 12, never a broken string.
 
 (Strings.sub S START END)
-: the bytes from START up to END
+: the bytes from START up to END; error 12 when START is after END, or when
+  either is outside S or inside a character
 
 (Strings.index S T), (Strings.last-index S T)
 : the byte offset of the first or last T in S, or #f
@@ -134,10 +135,10 @@ character is error 12, never a broken string.
 : S without leading and trailing white space, or characters of CUTSET
 
 (Strings.replace S OLD NEW N)
-: replace the first N places, or all of them when N is -1
+: replace the first N places, or all of them when N is -1; N below -1 is error 12
 
 (Strings.repeat S N)
-: S N times; error 12 when N is negative
+: S N times; error 12 when N is negative or the result would be too long
 
 (Strings.to-upper S), (Strings.to-lower S)
 : change the case
@@ -149,8 +150,8 @@ character is error 12, never a broken string.
 : the code points, a list of integers
 
 (Strings.rune-at S I)
-: the code point starting at byte offset I; error 12 unless I is the start of
-  a character
+: the code point starting at byte offset I; error 12 unless I is inside S and
+  the start of a character
 
 (Strings.rune-width R)
 : the UTF-8 bytes of the code point R, 1 to 4
@@ -162,7 +163,8 @@ character is error 12, never a broken string.
 : the symbol's name
 
 (Strings.from-int N), (Strings.parse-int S)
-: N in decimal; the integer in S, or #f when S is not a decimal integer
+: N in decimal; the integer in S, which may have a sign, or #f when S is not a
+  decimal integer that fits
 
 Nothing converts silently: a number is not a string until from-int says so.
 
@@ -178,10 +180,17 @@ family writes to any writer, in one write, so a bad verb writes nothing.
 (Fmt.fprint W X ...), (Fmt.fprintln W X ...), (Fmt.fprintf W FORMAT X ...)
 : write to W and give the number of bytes
 
-The verbs are %v %s %d %x %q %c %t and %%, with the flags - and 0, a width and
-a precision (%5d, %-8s, %05d, %.3s). %v shows a value as print does, strings
-quoted; %s is the plain text. A verb given the wrong type is error 11; a
-missing or extra argument, or an unknown verb, is error 12.
+The verbs are %v %s %d %x %q %c %t and %%. %v shows any value as print does,
+strings quoted. %s takes a string, a bytevector holding UTF-8 (error 13 when it
+does not) or a record with Fmt.string, and gives the plain text. %d and %x take
+an integer, %q a string, %c an integer code point and %t a boolean, written
+true or false. A verb given the wrong type is error 11; a missing or extra
+argument, an unknown verb or a % at the end is error 12.
+
+Between the % and the verb may come the flags - (pad on the right) and 0 (pad
+with zeros, for %d and %x only), a width and a precision, as in %5d, %-8s,
+%05d and %.3s. A width counts characters; a precision is the most characters
+of %s, %v and %q, and the least digits of %d and %x.
 
 (Fmt.string X)
 : the Fmt.Stringer method; a record that defines it is shown by it in %v, %s

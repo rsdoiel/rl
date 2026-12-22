@@ -109,7 +109,7 @@ the same as a string; error 13 when it is not UTF-8
 </dd>
 <dt>(Io.write-line W S)</dt>
 <dd>
-write the string S and a newline
+write the string S and a newline, and give the number of bytes
 </dd>
 </dl>
 <p>Interfaces: Io.Reader (read), Io.Writer (write), Io.Closer (close).
@@ -141,7 +141,8 @@ UTF-8 character is error 12, never a broken string.</p>
 <dl>
 <dt>(Strings.sub S START END)</dt>
 <dd>
-the bytes from START up to END
+the bytes from START up to END; error 12 when START is after END, or
+when either is outside S or inside a character
 </dd>
 <dt>(Strings.index S T), (Strings.last-index S T)</dt>
 <dd>
@@ -174,11 +175,12 @@ S without leading and trailing white space, or characters of CUTSET
 </dd>
 <dt>(Strings.replace S OLD NEW N)</dt>
 <dd>
-replace the first N places, or all of them when N is -1
+replace the first N places, or all of them when N is -1; N below -1 is
+error 12
 </dd>
 <dt>(Strings.repeat S N)</dt>
 <dd>
-S N times; error 12 when N is negative
+S N times; error 12 when N is negative or the result would be too long
 </dd>
 <dt>(Strings.to-upper S), (Strings.to-lower S)</dt>
 <dd>
@@ -194,8 +196,8 @@ the code points, a list of integers
 </dd>
 <dt>(Strings.rune-at S I)</dt>
 <dd>
-the code point starting at byte offset I; error 12 unless I is the start
-of a character
+the code point starting at byte offset I; error 12 unless I is inside S
+and the start of a character
 </dd>
 <dt>(Strings.rune-width R)</dt>
 <dd>
@@ -212,7 +214,8 @@ the symbol’s name
 </dd>
 <dt>(Strings.from-int N), (Strings.parse-int S)</dt>
 <dd>
-N in decimal; the integer in S, or #f when S is not a decimal integer
+N in decimal; the integer in S, which may have a sign, or #f when S is
+not a decimal integer that fits
 </dd>
 </dl>
 <p>Nothing converts silently: a number is not a string until from-int
@@ -233,11 +236,18 @@ and sprintln always does and adds a newline
 write to W and give the number of bytes
 </dd>
 </dl>
-<p>The verbs are %v %s %d %x %q %c %t and %%, with the flags - and 0, a
-width and a precision (%5d, %-8s, %05d, %.3s). %v shows a value as print
-does, strings quoted; %s is the plain text. A verb given the wrong type
-is error 11; a missing or extra argument, or an unknown verb, is error
-12.</p>
+<p>The verbs are %v %s %d %x %q %c %t and %%. %v shows any value as
+print does, strings quoted. %s takes a string, a bytevector holding
+UTF-8 (error 13 when it does not) or a record with Fmt.string, and gives
+the plain text. %d and %x take an integer, %q a string, %c an integer
+code point and %t a boolean, written true or false. A verb given the
+wrong type is error 11; a missing or extra argument, an unknown verb or
+a % at the end is error 12.</p>
+<p>Between the % and the verb may come the flags - (pad on the right)
+and 0 (pad with zeros, for %d and %x only), a width and a precision, as
+in %5d, %-8s, %05d and %.3s. A width counts characters; a precision is
+the most characters of %s, %v and %q, and the least digits of %d and
+%x.</p>
 <dl>
 <dt>(Fmt.string X)</dt>
 <dd>
