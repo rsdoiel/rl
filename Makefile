@@ -27,7 +27,7 @@ DOCS = $(wildcard *.?.md)
 # tools/build-wasm writes runtime.wasm beside this one
 WASM = internal/host/wasm/compiler.wasm
 
-.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall \
+.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall website publish \
 	setup_dist distribute_docs check-go-version check-committed check-release check-dist release
 
 all: seed rl
@@ -124,6 +124,17 @@ fixpoint:
 
 clean:
 	rm -rf build bin testout internal/host/wasm dist
+
+# The website (website.mak): an HTML page beside each Markdown page, index.md
+# and /.well-known/toc.opml, all committed. Run make man-pages first if the
+# help text changed. publish pushes main and merges it into gh-pages
+# (publish.bash), so commit the built pages first: it commits only tracked files.
+website: .FORCE
+	$(MAKE) -f website.mak clean
+	$(MAKE) -f website.mak
+
+publish: website .FORCE
+	./publish.bash
 
 # Release (workspace DR-0012, DR-0013), ported from knowledge. The flow:
 # edit and commit codemeta.json and the sources, push, make generate, commit the

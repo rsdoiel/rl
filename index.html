@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="index.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="roberts-lisp">Robert’s Lisp</h1>
+<p>I like lisps but I never got a chance to use them professionally. A
+concept I first encountered writing Lisp was your program defines a Lisp
+such that you can solve the problem at hand. <code>rl</code>, Robert’s
+Lisp, is my experiment to better understand and explore Lisps. It is
+built on a portable runtime. The module system in <code>rl</code> uses
+WASM files alongside a symbol file made of s-expressions. A built
+program is a directory holding its modules’ WASM and symbol files and an
+<code>rl.imports</code> naming its entry.</p>
+<p>The <code>rl</code> command is a toolbox including a compiler,
+builder and runner among other abilities. <code>rl</code> is written in
+Go and includes a small set of virtual modules for writing software (Os,
+Io, Path, Strings and Fmt). These are inspired by Go’s standard
+packages, and the module system by Oberon’s.</p>
+<p>The <strong>rl</strong> command supports Raspberry Pi OS as its
+native environment, but because Go easily cross-compiles, releases are
+built for macOS, Windows and Linux on common CPUs like aarch64 and
+amd64. It has been tested on Raspberry Pi OS and only minimaly tested on
+macOS; Windows is not yet tested.</p>
+<p>What got me thinking about Lisps again was WAT. Its syntax style
+looks a lot like a Lisp. When I was young I remember seeing a Symbolics
+machine. My cousin showed me how it worked, how the operating system was
+Lisp all the way down to LAP. LAP stood for the Lisp Assembly Program,
+an assembly language written as s-expressions. I never had a chance to
+use a Symbolics machine but that demo stuck with me. When I eventually
+learned about Oberon Systems that Wirth designed I recognized a lot of
+commonality. At a hardware level these were a single user system, a
+system that assumed a graphics monitor, mouse, and network resources. At
+a software level these were system programmed and bootstrap from their
+own languages. When I was looking at WAT and learning about WASM, I
+remembered what I had read about and seen demonstrated on those two
+systems. What if something like that was available on a Raspberry Pi
+single board computier? Could you do something interesting from an SOC
+as limited as a Pi Zero? When Lisp Machines or Oberon Systems were
+invented there was allot of prior art to draw on but few standards set.
+Computers are commodity items now. We many standardized protocols and
+file formats. Much less needs to be invented today to explore the
+possibilities of a path less traveled.</p>
+<p>The aim is for <code>rl</code> to provide a runtime and a compiler
+for a Lisp-like language that emphasizes modularity and structure. It
+should take advantage of metadata expressed through s-expressions.
+Rather than focus on compiling to native code like a.out or ELF, why not
+focus on something portable like WASM? With that I think I can build an
+interactive environment, written in <code>rl</code>, that provides a
+REPL, TUI or other environment similar to Oberon’s. Not all of this is
+built yet. It’s an experiment after all. Status lists are below.</p>
+<h2
+id="status-the-bootstrap-is-complete-i-have-a-compilable-lisp">Status:
+the bootstrap is complete, I have a compilable Lisp</h2>
+<p>The seed, written by hand in WebAssembly text, reads and evaluates
+rl. The compiler, written in rl, compiles itself to a byte-identical
+<code>.wasm</code>. A garbage collector (DR-0057) is on by default.
+Errors end the program. <code>CHANGES.md</code> lists what each release
+brought.</p>
+<p>The seed (<code>seed/units/NNN-name.wat</code>) is assembled with
+<code>wat2wasm</code> from wabt. It imports only WASI and does not
+depend on Go. <code>contract/CONTRACT.md</code> is the one place that
+fixes value tags, memory layout, function signatures and the conventions
+of compiled modules.</p>
+<h2 id="layout">Layout</h2>
+<pre class="text"><code>contract/CONTRACT.md   tags, layouts, globals, signatures
+seed/units/            the seed, one numbered unit per file
+seed/tests/            test cases as data, one file per unit
+harness/               Go package: runs a case file against a module with wazero
+cmd/rlharness/         command line for the harness
+cmd/rl/                compile and run a program
+internal/cli/          the command line of rl
+internal/host/         compile and run with wazero; embeds the two modules
+tools/build-wasm       build the modules rl embeds
+tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
+testdata/              a hand-written stand-in for a compiled module
+tools/rlgate N         build units &lt;= N and run every case file up to N
+tools/build-compiler    expand the compiler&#39;s macros: build/compiler-expanded.rl
+tools/fixpoint          the compiler compiles itself; the two modules must match
+tools/calibrate.py     throwaway driver: can a small local model write one function?
+internal/wat/          Go helper around wat2wasm
+internal/syntax/       reads rl source with its comments, for the tools below
+internal/testmod/      the Test module and the runner of rl test
+internal/vet/          the checks of rl vet
+internal/format/       the layout of rl fmt
+examples/              a library module, its tests and a program that imports it</code></pre>
+<h2 id="try-it">Try it</h2>
+<p>Building needs Go, <code>wat2wasm</code>
+(<code>apt install wabt</code>) and <code>wasmtime</code>. The
+<code>rl</code> command that results needs nothing else installed.
+<code>go install</code> alone does not work, since <code>make</code>
+first has to build the two modules the command embeds. <a
+href="DEVELOPER_NOTES.html">DEVELOPER_NOTES.md</a> suggests a
+development environment.</p>
+<pre class="shell"><code>make               # the seed and bin/rl
+bin/rl x.rl &lt; input    # compile and run; the first (read) reads all of input</code></pre>
+<p>Running a single <code>.rl</code> file with no module form is a
+bootstrap feature: it is how the seed and the compiler were tested
+before modules existed, and it stays handy for small experiments.
+Programs are meant to be modules, compiled and built as the next section
+shows.</p>
+<p><code>(write ...)</code> and <code>(write-bytevector ...)</code> go
+to standard output, <code>(write-error ...)</code> to standard error.
+<code>bin/rl -h</code> is the manual page, and
+<code>bin/rl help index</code> lists the topics, one page each
+(<code>bin/rl help exit-status</code> for the exit codes).</p>
+<h2 id="a-program-in-modules">A program in modules</h2>
+<p>rl is used much as Go is: write modules, compile them ahead of time,
+import one from another, and build a program. There is no REPL yet. The
+files below are in <code>examples/</code>, and a Go test
+(<code>internal/cli/examples_test.go</code>) runs every step of this
+walkthrough.</p>
+<pre class="text"><code>examples/
+  lib/Greet.rl         a library module
+  lib/Greet_test.rl    its tests
+  hello/Hello.rl       a program module: it has a main
+  hello/rl.imports     says where Greet&#39;s compiled files are</code></pre>
+<p><code>Greet</code> imports the built-in <code>Strings</code> module
+and exports two procedures:</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>(module Greet</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">import</span> Strings)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">export</span> greeting shout)</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="co">; greeting is &quot;Hello, NAME!&quot;.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  (define (greeting name) (string-append <span class="st">&quot;Hello, &quot;</span> name <span class="st">&quot;!&quot;</span>))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="co">; shout is the greeting in capitals.</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  (define (shout name) (Strings.to-upper (greeting name))))</span></code></pre></div>
+<p><code>Hello</code> imports <code>Greet</code> and the built-in
+<code>Os</code>. Its <code>main</code> greets each name on the command
+line, or the world:</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>(module Hello</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">import</span> Greet Os)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="co">; greet-all writes a greeting for each name, one to a line.</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  (define (greet-all names)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? names)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>        <span class="dv">#t</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>        (begin (<span class="kw">write-string</span> (Greet.greeting (<span class="kw">car</span> names)))</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">write-string</span> <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>          (greet-all (<span class="kw">cdr</span> names)))))</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  (define (main)</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((names (Os.args)))</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>      (greet-all (<span class="kw">if</span> (null? names) (<span class="kw">list</span> <span class="st">&quot;world&quot;</span>) names)))))</span></code></pre></div>
+<p><code>hello/rl.imports</code> maps <code>Greet</code> to the
+<strong>directory</strong> that holds <code>Greet.wasm</code> and
+<code>Greet.symb</code>, relative to the <code>rl.imports</code> file.
+The built-in modules need no entry.</p>
+<div class="sourceCode" id="cb6"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>(imports (Greet <span class="st">&quot;../lib&quot;</span>))</span></code></pre></div>
+<p>Test and compile the library, then compile and run the program.
+<code>rl run</code> loads the compiled modules; it compiles nothing.</p>
+<pre class="shell"><code>cd examples
+rl test ./...                # ok  Greet
+rl compile lib/Greet.rl      # writes lib/Greet.wasm and lib/Greet.symb
+rl compile hello/Hello.rl    # imports must be compiled first
+rl run hello/Hello Ada       # Hello, Ada!</code></pre>
+<p><code>rl build</code> makes an application directory holding the
+program and every module it imports, with an <code>rl.imports</code>
+that names its entry. It runs from anywhere:</p>
+<pre class="shell"><code>rl build -o hello-app hello/Hello.rl
+rl run hello-app             # Hello, world!</code></pre>
+<p>A built program is a directory run with <code>rl run</code>, not a
+single executable. <code>rl help imports</code> says how
+<code>rl.imports</code> is found and how <code>run</code> finds a
+name.</p>
+<h2 id="s-expressions-knit-modules-and-programs-together">S-expressions
+knit modules and programs together</h2>
+<p>Everything that ties modules into a program is written as
+s-expressions, the same notation as the source, so a person or an rl
+program can read and write it. There are three kinds of file.</p>
+<p>A <strong>symbol file</strong>, <code>Name.symb</code>, is written by
+<code>rl compile</code> beside <code>Name.wasm</code>. It names the
+module, gives its key (a hash of its name and its exports), and lists
+what it imports, with the key it was compiled against, and what it
+exports, with each procedure’s number of arguments:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>(symbols Greet (key <span class="dv">2023608570</span>) (imports (Strings <span class="dv">1486323199</span>)) (exports (greeting <span class="dv">1</span>) (shout <span class="dv">1</span>)))</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>(symbols Hello (key <span class="dv">2039411102</span>) (imports (Greet <span class="dv">2023608570</span>) (Os <span class="dv">1906670426</span>)) (exports))</span></code></pre></div>
+<p><code>Hello.symb</code> records the key of the <code>Greet</code> it
+was compiled against. When a module is loaded, each import’s key must
+match. A change inside <code>Greet</code>’s procedures keeps its key, so
+<code>Hello</code> runs with the new <code>Greet</code> as it is. A
+change to what <code>Greet</code> exports changes the key, and
+<code>Hello</code> is refused until it is compiled again
+(<code>Hello was compiled against another Greet ...: compile Hello again</code>,
+exit 65), rather than run out of step. Records and interfaces add
+<code>(types ...)</code> and <code>(interfaces ...)</code> clauses.</p>
+<p>An <strong>import map</strong>, <code>rl.imports</code>, says where
+each imported module’s files are. In the source tree it points at
+directories:</p>
+<div class="sourceCode" id="cb10"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>(imports (Greet <span class="st">&quot;../lib&quot;</span>))</span></code></pre></div>
+<p>An <strong>application directory</strong>, written by
+<code>rl build</code>, holds a program’s modules side by side, the
+<code>.wasm</code> and <code>.symb</code> of each, and an
+<code>rl.imports</code> whose <code>(app ...)</code> form names the
+entry module and records how it was built:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>(imports</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>  (Greet <span class="st">&quot;.&quot;</span>))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>(app</span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>  (entry Hello)</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  (rl-version <span class="st">&quot;0.0.1&quot;</span>)</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  (date-built <span class="st">&quot;2026-12-22T00:54:41Z&quot;</span>))</span></code></pre></div>
+<p><code>rl run</code> reads that file and nothing else to start the
+program: no launcher script, no search for libraries.</p>
+<p>The application directory is the start of something larger. A program
+today is its modules and their metadata. When Lisp machines and Oberon
+were designed there was no Web, and multimedia was new and exotic. Today
+a program draws on standard resources: image, audio and video formats,
+documents, data, things found on the Web. A directory described by
+s-expressions can hold those beside the modules, and the
+<code>(app ...)</code> form can grow to name them, as the compiler and
+the language mature. None of that is built yet: <code>rl build</code>
+copies only modules.</p>
+<h2 id="working-on-a-module-test-vet-and-fmt">Working on a module: test,
+vet and fmt</h2>
+<p>Beside compiling and running, <code>rl</code> has three verbs for
+working on source, after <code>go test</code>, <code>go vet</code> and
+<code>gofmt</code> (DR-0059). Each takes files, directories or
+<code>DIR/...</code> (the directory and those below it); with none, the
+current directory.</p>
+<pre class="shell"><code>bin/rl test ./...      # run the tests of every module that has them
+bin/rl vet ./...       # report mistakes that are very likely wrong
+bin/rl fmt ./...       # lay out the source in the one rl way</code></pre>
+<p><strong>test</strong> runs the tests in <code>Name_test.rl</code>,
+beside <code>Name.rl</code>. The test file is one module form with the
+module’s name, importing <code>Test</code>, with no export clause; each
+<code>(define (test-NAME t) ...)</code> is a test. It is compiled
+together with its module, so a test can reach private definitions, and
+it is never part of <code>compile</code>, <code>build</code> or
+<code>run</code>.</p>
+<p>The tests of <code>Greet</code>,
+<code>examples/lib/Greet_test.rl</code>:</p>
+<div class="sourceCode" id="cb13"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>(module Greet</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">import</span> Test)</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  (define (test-greeting <span class="kw">t</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (Strings.<span class="kw">equal</span> (greeting <span class="st">&quot;rl&quot;</span>) <span class="st">&quot;Hello, rl!&quot;</span>)</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>        <span class="dv">#t</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>        (Test.<span class="kw">error</span> <span class="kw">t</span> <span class="st">&quot;greeting is wrong&quot;</span>)))</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  (define (test-shout <span class="kw">t</span>)</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (Strings.<span class="kw">equal</span> (shout <span class="st">&quot;rl&quot;</span>) <span class="st">&quot;HELLO, RL!&quot;</span>)</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>        <span class="dv">#t</span></span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>        (Test.<span class="kw">error</span> <span class="kw">t</span> <span class="st">&quot;shout is wrong&quot;</span>))))</span></code></pre></div>
+<p>The test file can use what its module imports (<code>Strings</code>
+here) without importing it again.</p>
+<p><code>t</code> takes <code>Test.error</code>,
+<code>Test.fatal</code>, <code>Test.log</code>, <code>Test.fail</code>,
+<code>Test.fail-now</code>, <code>Test.failed?</code> and
+<code>Test.skip</code>. The output reads like <code>go test</code>;
+<code>-v</code> lists every test, <code>-run</code> picks tests by a Go
+regular expression and <code>-timeout</code> (default 10m) bounds the
+run.</p>
+<p><strong>vet</strong> reports an import nothing uses, a module
+imported twice, a <code>main</code> that takes arguments or is exported,
+a <code>test-</code> procedure that does not take one argument or sits
+outside a <code>_test.rl</code> file, and a definition with a
+primitive’s name. It says nothing about layout. Problems go to standard
+error as <code>FILE:LINE: message</code>, and the exit code is 1.</p>
+<p><strong>fmt</strong> has no style options: two columns of indent, 80
+wide. A form that fits on a line goes on it, but a <code>define</code>,
+<code>lambda</code>, <code>let</code> or <code>begin</code> with a
+longer body, a <code>cond</code> with more than one clause and a
+<code>module</code> always break. Comments and blank lines between
+top-level forms are kept. Changed files are rewritten in place and
+named; <code>-list</code> only names them and <code>-d</code> shows the
+difference. The output depends only on the forms, not on how they were
+broken before, so formatting twice changes nothing.</p>
+<p><code>bin/rl help test</code>, <code>bin/rl help vet</code> and
+<code>bin/rl help fmt</code> (or <code>bin/rl VERB -h</code>) give the
+full rules and the exit codes.</p>
+<h2 id="building-and-testing-rl">Building and testing rl</h2>
+<pre class="shell"><code>make test          # Go tests, the gate over every unit, and wasmtime if installed
+make gate N=30     # the gate for one unit (and the ones below it)
+make fixpoint      # the compiler compiles itself (needs wasmtime)</code></pre>
+<p>After <code>make fixpoint</code>, compile and run a program. The
+compiler takes its mode as the first datum on standard input
+(<code>build</code> for a program, <code>compile</code> for a module;
+see <code>DEVELOPER_NOTES.md</code>):</p>
+<pre class="shell"><code>(echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm &gt; x.wasm
+wasmtime run --preload rl=build/runtime.wasm x.wasm &lt; input    # the first (read) reads all of it</code></pre>
+<p>A case file looks like this (the grammar is in
+<code>harness/harness.go</code>):</p>
+<pre class="text"><code>== cons car cdr
+call cons fix(1) nil =&gt; $p
+call car $p =&gt; fix(1)
+text read_print &quot;(1 (2 3))&quot; =&gt; &quot;(1 (2 3))&quot;</code></pre>
+<h2 id="documents">Documents</h2>
+<p>The design brief, decision records and the spike report live in the
+Laboratory workspace under <code>agents/projects/rl/</code>, not in this
+repository.</p>
+<h2 id="license">License</h2>
+<p>AGPL-3.0. See <code>LICENSE</code>.</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="index.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

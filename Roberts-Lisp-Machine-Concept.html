@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="Roberts-Lisp-Machine-Concept.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="roberts-lisp-machine-concept">Roberts Lisp Machine Concept</h1>
+<h2 id="summary">Summary</h2>
+<p>A single-user Lisp computing environment for Raspberry Pi 5, inspired
+by Symbolics-era Lisp machines.</p>
+<p>The system uses a minimal Linux substrate for hardware enablement and
+recovery, while Lisp provides the complete user-facing environment:
+editor, shell, debugger, object system, UI, services, applications, and
+persistent interactive world.</p>
+<p>The goal is not to emulate old Lisp-machine hardware exactly. It is
+to recreate its central experience: a live, inspectable, persistent,
+programmable computing environment.</p>
+<h2 id="core-principles">Core Principles</h2>
+<ul>
+<li>Lisp is the primary and visible operating environment.</li>
+<li>Linux exists mainly for hardware support, isolation, booting, and
+recovery.</li>
+<li>The system boots directly into a Lisp image.</li>
+<li>The running Lisp world can be checkpointed and restored.</li>
+<li>Lisp code accesses hardware through stable, high-level APIs.</li>
+<li>Unix details remain implementation details whenever possible.</li>
+<li>Recovery remains available even if a saved Lisp image is
+damaged.</li>
+</ul>
+<h2 id="platform">Platform</h2>
+<p>Initial target:</p>
+<table>
+<thead>
+<tr class="header">
+<th scope="col">Component</th>
+<th scope="col">Choice</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Board</td>
+<td>Raspberry Pi 5</td>
+</tr>
+<tr class="even">
+<td>CPU</td>
+<td>64-bit ARM</td>
+</tr>
+<tr class="odd">
+<td>Host substrate</td>
+<td>Minimal ARM64 Linux</td>
+</tr>
+<tr class="even">
+<td>User environment</td>
+<td>Single Lisp process and persistent image</td>
+</tr>
+<tr class="odd">
+<td>Utility/recovery layer</td>
+<td>BusyBox/initramfs</td>
+</tr>
+<tr class="even">
+<td>Storage</td>
+<td>Read-only system image plus writable data partition</td>
+</tr>
+</tbody>
+</table>
+<h2 id="system-architecture">System Architecture</h2>
+<pre class="text"><code>Pi firmware
+    ↓
+Bootloader
+    ↓
+Linux kernel + Device Tree + initramfs
+    ↓
+Minimal init process
+    ↓
+Lisp runtime restores persistent world image
+    ↓
+Lisp desktop, editor, inspector, debugger, shell, applications</code></pre>
+<p>The Lisp runtime should be PID 1, or be launched immediately by PID 1
+as the only normal user-facing program.</p>
+<h2 id="linux-substrate-responsibilities">Linux Substrate
+Responsibilities</h2>
+<p>Linux provides the parts of a modern system that are costly to
+reproduce:</p>
+<ul>
+<li>ARM64 boot and exception handling</li>
+<li>Virtual memory and memory protection</li>
+<li>Process scheduling</li>
+<li>Device drivers</li>
+<li>USB</li>
+<li>Wi-Fi and Ethernet</li>
+<li>Filesystems and storage</li>
+<li>Display and input hardware</li>
+<li>Audio</li>
+<li>Networking</li>
+<li>Power management</li>
+<li>Device-tree configuration</li>
+<li>Recovery and diagnostics</li>
+</ul>
+<p>BusyBox provides a minimal emergency environment for:</p>
+<ul>
+<li>Mounting filesystems</li>
+<li>Checking storage</li>
+<li>Updating system images</li>
+<li>Network diagnostics</li>
+<li>Dropping into a recovery shell</li>
+<li>Restarting or selecting an alternate Lisp world image</li>
+</ul>
+<h2 id="lisp-responsibilities">Lisp Responsibilities</h2>
+<p>Lisp owns the human-facing system:</p>
+<ul>
+<li>Graphical desktop or workspace</li>
+<li>Editor and development tools</li>
+<li>REPL</li>
+<li>Inspector</li>
+<li>Debugger</li>
+<li>Condition and restart system</li>
+<li>Object system</li>
+<li>Compiler and incremental compilation</li>
+<li>Task and service abstractions</li>
+<li>File and document interfaces</li>
+<li>Application framework</li>
+<li>Package management</li>
+<li>Persistent user world</li>
+</ul>
+<p>The user should not normally need a Unix shell, desktop environment,
+login screen, or conventional application launcher.</p>
+<h2 id="boot-process">Boot Process</h2>
+<p>A minimal <code>/init</code> script mounts essential
+pseudo-filesystems and launches Lisp:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">#!/bin/sh</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">mount</span> <span class="at">-t</span> proc proc /proc</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mount</span> <span class="at">-t</span> sysfs sysfs /sys</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">mount</span> <span class="at">-t</span> devtmpfs devtmpfs /dev</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="bu">exec</span> /lisp/bin/lisp-machine <span class="at">--image</span> /lisp/world.image</span></code></pre></div>
+<p>If the Lisp runtime exits unexpectedly, the init process should:</p>
+<ol type="1">
+<li>Attempt to restart from the newest known-good checkpoint.</li>
+<li>Fall back to a clean base image if restoration fails.</li>
+<li>Offer a BusyBox recovery shell when required.</li>
+<li>Allow explicit reboot or poweroff.</li>
+</ol>
+<h2 id="persistent-world-model">Persistent World Model</h2>
+<p>The defining feature is a durable live image.</p>
+<p>The system periodically saves:</p>
+<ul>
+<li>Lisp heap</li>
+<li>Object graph</li>
+<li>Open workspaces</li>
+<li>Editor buffers</li>
+<li>Application state</li>
+<li>Command history</li>
+<li>User configuration</li>
+<li>Development environment state</li>
+</ul>
+<p>User documents and external data should also be stored in normal
+filesystems rather than existing only inside the Lisp heap.</p>
+<h3 id="suggested-storage-layout">Suggested Storage Layout</h3>
+<pre class="text"><code>/boot       Boot firmware, kernel, Device Tree
+/system     Read-only base system image
+/lisp       Lisp runtime and base world image
+/data       User files, package cache, checkpoints
+/recovery   Known-good fallback image and tools</code></pre>
+<p>A checkpoint should be written atomically:</p>
+<ol type="1">
+<li>Write a new image to a temporary path.</li>
+<li>Verify its integrity.</li>
+<li>Mark it as bootable.</li>
+<li>Retain one or more older checkpoints.</li>
+<li>Remove obsolete images only after a successful reboot.</li>
+</ol>
+<h2 id="hardware-access">Hardware Access</h2>
+<p>Lisp should expose high-level APIs, with Linux-specific details
+isolated behind a narrow native bridge.</p>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>(gpio:write :pin <span class="dv">17</span> :value <span class="dv">1</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>(gpio:on-edge :pin <span class="dv">23</span> :rising</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>              (<span class="kw">lambda</span> (event)</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">format</span> <span class="kw">t</span> <span class="st">&quot;Button pressed: ~A~%&quot;</span> event)))</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>(i2c:transaction :bus <span class="dv">1</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>                 :address <span class="ch">#x</span>76</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>                 :write #(<span class="dv">0</span> <span class="ch">#x</span>F7)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>                 :read-length <span class="dv">8</span>)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>(spi:transfer :bus <span class="dv">0</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>              :chip-select <span class="dv">0</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>              :data #(<span class="dv">1</span> <span class="dv">2</span> <span class="dv">3</span> <span class="dv">4</span>))</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>(serial:open :port :uart0 :baud <span class="dv">115200</span>)</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>(pwm:set-duty-cycle :channel <span class="dv">0</span> :duty <span class="fl">0.5</span>)</span></code></pre></div>
+<h3 id="raspberry-pi-interfaces">Raspberry Pi Interfaces</h3>
+<table>
+<thead>
+<tr class="header">
+<th scope="col">Interface</th>
+<th scope="col">Typical Linux mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GPIO</td>
+<td>GPIO character device interface, <code>libgpiod</code></td>
+</tr>
+<tr class="even">
+<td>I²C</td>
+<td><code>/dev/i2c-*</code> and I²C ioctls</td>
+</tr>
+<tr class="odd">
+<td>SPI</td>
+<td><code>/dev/spidev*</code></td>
+</tr>
+<tr class="even">
+<td>UART</td>
+<td><code>/dev/tty*</code></td>
+</tr>
+<tr class="odd">
+<td>PWM</td>
+<td>Linux PWM framework</td>
+</tr>
+<tr class="even">
+<td>Audio</td>
+<td>ALSA or PipeWire-equivalent minimal layer</td>
+</tr>
+<tr class="odd">
+<td>Display</td>
+<td>DRM/KMS or framebuffer</td>
+</tr>
+<tr class="even">
+<td>Input</td>
+<td><code>evdev</code></td>
+</tr>
+<tr class="odd">
+<td>Networking</td>
+<td>Sockets and network configuration services</td>
+</tr>
+</tbody>
+</table>
+<p>Use Device Tree and overlays for pin multiplexing and attached
+peripherals.</p>
+<h2 id="hardware-safety">Hardware Safety</h2>
+<p>GPIO pins are 3.3 V logic and are not 5 V tolerant.</p>
+<p>Do not directly connect pins to:</p>
+<ul>
+<li>5 V logic signals</li>
+<li>Motors</li>
+<li>Relays</li>
+<li>High-current LEDs</li>
+<li>Inductive loads</li>
+<li>Unknown external circuits</li>
+</ul>
+<p>Use level shifters, transistors, MOSFETs, relay modules,
+optoisolators, flyback diodes, and dedicated driver boards as
+appropriate.</p>
+<h2 id="real-time-constraints">Real-Time Constraints</h2>
+<p>Ordinary Lisp code running on Linux should not be used for
+cycle-accurate bit-banging.</p>
+<p>For precise timing:</p>
+<ul>
+<li>Prefer hardware PWM.</li>
+<li>Prefer I²C, SPI, and UART controllers.</li>
+<li>Use DMA-capable hardware facilities where available.</li>
+<li>Use a dedicated microcontroller for strict real-time tasks.</li>
+<li>Consider an RP2040 as a companion processor for deterministic GPIO
+control.</li>
+</ul>
+<p>The Lisp machine can communicate with an RP2040 over USB, UART, SPI,
+or I²C.</p>
+<h2 id="runtime-design">Runtime Design</h2>
+<p>The runtime should include:</p>
+<table>
+<thead>
+<tr class="header">
+<th scope="col">Area</th>
+<th scope="col">Desired capability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Object representation</td>
+<td>64-bit tagged values</td>
+</tr>
+<tr class="even">
+<td>Garbage collection</td>
+<td>Precise, generational, low-pause collector</td>
+</tr>
+<tr class="odd">
+<td>Compilation</td>
+<td>ARM64 native compiler or JIT</td>
+</tr>
+<tr class="even">
+<td>Debugging</td>
+<td>Inspector, stack debugger, restart system</td>
+</tr>
+<tr class="odd">
+<td>Concurrency</td>
+<td>Lisp-level tasks, event loop, message passing</td>
+</tr>
+<tr class="even">
+<td>Persistence</td>
+<td>Heap/world-image checkpointing</td>
+</tr>
+<tr class="odd">
+<td>FFI</td>
+<td>Small C or Rust bridge to Linux facilities</td>
+</tr>
+</tbody>
+</table>
+<p>A practical starting runtime is an existing ARM64 Common Lisp
+implementation, with custom image construction and native libraries for
+hardware access.</p>
+<h2 id="native-bridge">Native Bridge</h2>
+<p>A small C or Rust library should provide:</p>
+<ul>
+<li>GPIO operations and edge events</li>
+<li>I²C and SPI transactions</li>
+<li>UART configuration</li>
+<li>Display and input integration</li>
+<li>Audio access</li>
+<li>Network and TLS primitives</li>
+<li>Filesystem watch events</li>
+<li>System power/reboot functions</li>
+<li>Device discovery</li>
+</ul>
+<p>This bridge should be intentionally narrow. Lisp APIs should not
+expose raw Linux file descriptors, ioctls, or device-specific behavior
+as the primary programming model.</p>
+<h2 id="development-phases">Development Phases</h2>
+<h3 id="phase-1-lisp-appliance">Phase 1: Lisp Appliance</h3>
+<ul>
+<li>Boot a minimal Linux image.</li>
+<li>Start Lisp automatically.</li>
+<li>Remove conventional desktop and login workflows.</li>
+<li>Build a custom Lisp image with editor, REPL, debugger, and
+inspector.</li>
+<li>Add persistent checkpoint and restore behavior.</li>
+</ul>
+<h3 id="phase-2-native-lisp-workspace">Phase 2: Native Lisp
+Workspace</h3>
+<ul>
+<li>Add a Lisp-native window/workspace system.</li>
+<li>Add document and file-browser interfaces.</li>
+<li>Build package and application management.</li>
+<li>Hide routine Linux administration behind Lisp tools.</li>
+</ul>
+<h3 id="phase-3-hardware-apis">Phase 3: Hardware APIs</h3>
+<ul>
+<li>Add GPIO, I²C, SPI, UART, and PWM libraries.</li>
+<li>Add Device Tree configuration tooling.</li>
+<li>Add event-driven hardware abstractions.</li>
+<li>Document safe electrical interfaces.</li>
+</ul>
+<h3 id="phase-4-resilience-and-recovery">Phase 4: Resilience and
+Recovery</h3>
+<ul>
+<li>Add multiple bootable Lisp images.</li>
+<li>Add automatic rollback after failed startup.</li>
+<li>Add a recovery UI and BusyBox maintenance path.</li>
+<li>Add image signing or integrity verification.</li>
+</ul>
+<h3 id="phase-5-deeper-lisp-machine-features">Phase 5: Deeper
+Lisp-Machine Features</h3>
+<ul>
+<li>Persistent graphical objects and workspaces.</li>
+<li>Hypertextual source browsing.</li>
+<li>Integrated documentation.</li>
+<li>System-wide inspector support.</li>
+<li>Live patching and upgrade tools.</li>
+<li>Lisp-native services and messaging.</li>
+</ul>
+<h2 id="non-goals">Non-Goals</h2>
+<p>Initial versions should not attempt to:</p>
+<ul>
+<li>Replace all Linux drivers.</li>
+<li>Recreate Symbolics hardware instructions.</li>
+<li>Support arbitrary multi-user Unix workflows.</li>
+<li>Provide hard real-time behavior from normal Lisp tasks.</li>
+<li>Hide every Linux concept before a usable system exists.</li>
+<li>Support all Raspberry Pi accessories immediately.</li>
+</ul>
+<h2 id="recommended-initial-implementation">Recommended Initial
+Implementation</h2>
+<ol type="1">
+<li>Build a minimal ARM64 Linux image for Raspberry Pi 5.</li>
+<li>Include BusyBox and a small initramfs.</li>
+<li>Configure automatic startup of a Common Lisp runtime.</li>
+<li>Build and restore a custom Lisp world image.</li>
+<li>Store checkpoints and user data on a writable partition.</li>
+<li>Implement a small C or Rust hardware bridge.</li>
+<li>Expose GPIO, I²C, SPI, UART, and PWM as Lisp libraries.</li>
+<li>Add a Lisp-native workspace and recovery interface.</li>
+</ol>
+<h2 id="success-criterion">Success Criterion</h2>
+<p>A successful early version behaves like this:</p>
+<ol type="1">
+<li>Power on the Raspberry Pi.</li>
+<li>It boots straight into a Lisp workspace.</li>
+<li>The user resumes their previous session.</li>
+<li>They can edit and compile Lisp code live.</li>
+<li>They can inspect and modify running objects.</li>
+<li>They can control GPIO-connected hardware from Lisp.</li>
+<li>If something fails, the system can restart a known-good Lisp world
+or enter a minimal recovery mode.</li>
+</ol>
+<h2 id="guiding-idea">Guiding Idea</h2>
+<p>The project is a modern Lisp machine built from commodity
+hardware:</p>
+<ul>
+<li>Linux supplies reliable access to contemporary devices.</li>
+<li>Lisp supplies the computing experience.</li>
+<li>The persistent world replaces the conventional “launch applications,
+edit files, quit applications” model.</li>
+<li>The system remains small enough for one person to understand,
+modify, and own.</li>
+</ul>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="Roberts-Lisp-Machine-Concept.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

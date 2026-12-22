@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-test.1.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-test - run the tests in Name_test.rl files</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>rl test [-v] [-run PATTERN] [-timeout DURATION] [PATH …]</p>
+<h1 id="description">DESCRIPTION</h1>
+<p><strong>test</strong> runs the tests of each module that has a
+Name_test.rl beside its Name.rl. PATH is a file, a directory (its own
+.rl files) or DIR/… (the directory and those below it); with none it is
+the current directory.</p>
+<p>The test file is one (module Name (import Test) …) form with no
+export clause; each (define (test-NAME t) …) in it is a test, and t is a
+Test.T record for the procedures of the Test module: error, fatal, log,
+fail, fail-now, failed? and skip. The test file is compiled together
+with its module, so tests reach its private definitions, and is never
+part of <strong>compile</strong>, <strong>build</strong> or
+<strong>run</strong>.</p>
+<p>Output follows go test: “ok <TAB>Name<TAB>0.003s”, or “— FAIL:
+test-NAME” with the lines the test recorded, then FAIL. A module with no
+tests prints “[no test files]”.</p>
+<h1 id="options">OPTIONS</h1>
+<dl>
+<dt>-v, -verbose</dt>
+<dd>
+list every test
+</dd>
+<dt>-run PATTERN</dt>
+<dd>
+run only the tests whose names match PATTERN, a Go regular expression,
+unanchored
+</dd>
+<dt>-timeout DURATION</dt>
+<dd>
+bound the whole run (default 10m, 0 for none)
+</dd>
+<dt>-h, -help</dt>
+<dd>
+display this page
+</dd>
+</dl>
+<h1 id="exit-status">EXIT STATUS</h1>
+<dl>
+<dt>0</dt>
+<dd>
+every test passed
+</dd>
+<dt>1</dt>
+<dd>
+a test failed
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong, or the run timed out
+</dd>
+<dt>65</dt>
+<dd>
+a module or its tests do not compile
+</dd>
+</dl>
+<p>With several modules, the highest code.</p>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-vet(1), rl-fmt(1)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-test.1.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

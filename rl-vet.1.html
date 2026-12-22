@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-vet.1.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-vet - report mistakes in .rl files that are very likely wrong</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>rl vet [PATH …]</p>
+<h1 id="description">DESCRIPTION</h1>
+<p><strong>vet</strong> reports the mistakes in .rl files that are very
+likely wrong, with no word on layout: an import nothing uses, a module
+imported twice, a main that takes arguments or is exported, a test-
+procedure that does not take one argument, a test- name defined outside
+a _test.rl file, and a definition with the name of a primitive. Each is
+a line “FILE:LINE: message” on standard error.</p>
+<p>PATH is as for <strong>test</strong>, but every .rl file is vetted, a
+_test.rl file as itself. A file that is not a (module …) form is
+skipped. A module is read together with its _test.rl file, so an import
+only the tests use counts as used.</p>
+<h1 id="options">OPTIONS</h1>
+<dl>
+<dt>-h, -help</dt>
+<dd>
+display this page
+</dd>
+</dl>
+<h1 id="exit-status">EXIT STATUS</h1>
+<dl>
+<dt>0</dt>
+<dd>
+nothing to report
+</dd>
+<dt>1</dt>
+<dd>
+a problem was reported
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong
+</dd>
+<dt>65</dt>
+<dd>
+a file cannot be read as rl (unbalanced parentheses)
+</dd>
+</dl>
+<p>With several files, the highest code.</p>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-test(1), rl-fmt(1)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-vet.1.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

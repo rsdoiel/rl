@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-compile.1.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-compile - compile a module to Name.wasm and Name.symb</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>rl compile Name.rl</p>
+<h1 id="description">DESCRIPTION</h1>
+<p><strong>compile</strong> takes a source holding one module, (module
+Name …), and writes Name.wasm and Name.symb beside it. The file must be
+named for its module, in the same case. The symbol file lists the
+module’s imports and exports.</p>
+<p>Each imported module must be compiled first. rl.imports, found in the
+source’s directory or the nearest one above it, says where its files are
+(see rl-imports(7)). The standard modules (Os, Io, Path, Strings, Fmt)
+are built into rl and need no entry.</p>
+<h1 id="exit-status">EXIT STATUS</h1>
+<dl>
+<dt>0</dt>
+<dd>
+the module compiled
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong
+</dd>
+<dt>65</dt>
+<dd>
+the compiler refused the source, an import is missing or out of step, or
+the file is not named for its module
+</dd>
+<dt>66</dt>
+<dd>
+Name.rl is missing or unreadable
+</dd>
+<dt>70</dt>
+<dd>
+Name.wasm or Name.symb could not be written
+</dd>
+</dl>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-build(1), rl-imports(7)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-compile.1.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

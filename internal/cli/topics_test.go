@@ -44,7 +44,7 @@ func TestEveryWayToAskForATopic(t *testing.T) {
 		{"test", "-h"}, {"test", "-help"},
 	} {
 		code, out, errs := run(t, "", "", args...)
-		if code != 0 || !strings.Contains(out, "rl-test(1) user manual") || !strings.Contains(out, "-run PATTERN") {
+		if code != 0 || !strings.HasPrefix(out, "---\ntitle: rl-test\nsection: 1\n") || !strings.Contains(out, "-run PATTERN") {
 			t.Errorf("%v: exit %d, stdout %.80q, stderr %q", args, code, out, errs)
 		}
 	}
@@ -57,7 +57,7 @@ func TestEveryVerbHasItsPage(t *testing.T) {
 			continue
 		}
 		code, out, errs := run(t, "", "", verb, "-h")
-		if code != 0 || !strings.HasPrefix(out, "%rl-"+verb+"(1) user manual") {
+		if code != 0 || !strings.HasPrefix(out, "---\ntitle: rl-"+verb+"\nsection: 1\n") {
 			t.Errorf("%s -h: exit %d, stdout %.80q, stderr %q", verb, code, out, errs)
 		}
 	}
@@ -122,14 +122,19 @@ func TestTopicsNameOnlyPagesThatExist(t *testing.T) {
 	}
 }
 
-// body drops the title block, which carries the version and the commit.
+// body drops the YAML front matter, which carries the version, the commit
+// and the date.
 func body(s string) string {
 	lines := strings.SplitAfter(s, "\n")
-	i := 0
-	for i < len(lines) && strings.HasPrefix(lines[i], "%") {
-		i++
+	if len(lines) == 0 || lines[0] != "---\n" {
+		return s
 	}
-	return strings.Join(lines[i:], "")
+	for i := 1; i < len(lines); i++ {
+		if lines[i] == "---\n" {
+			return strings.Join(lines[i+1:], "")
+		}
+	}
+	return s
 }
 
 // The committed pages are what `rl -help` and `rl help TOPIC` say now:

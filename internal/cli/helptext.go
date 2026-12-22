@@ -3,7 +3,14 @@ package cli
 // helpText is the rl(1) page. Each verb and concept has a page of its own in
 // topics.go; this one is the overview, and its EXIT STATUS shares exitGeneral
 // with rl-exit-status(7).
-const helpText = `%{app_name}(1) user manual | version {version} {release_hash}
+const helpText = `---
+title: {app_name}
+section: 1
+header: user manual
+footer: version {version} {release_hash}
+date: {release_date}
+author: R. S. Doiel
+---
 
 # NAME
 

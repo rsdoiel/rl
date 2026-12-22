@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-run.1.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-run - run an application directory or a compiled module</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>rl run Name [ARG …]</p>
+<h1 id="description">DESCRIPTION</h1>
+<p><strong>run</strong> takes the name of an application directory or of
+a compiled module and runs its main without compiling anything. A module
+may be given with or without .rl, .wasm or .symb; run loads Name.symb
+and Name.wasm, then each import first, found through rl.imports as for
+<strong>compile</strong>, and calls main, which takes no arguments. A
+module without main is an error. A changed module must be compiled again
+first; a file that is out of step with its symbol file is refused.</p>
+<p>The rest of the command line, ARG …, is the program’s own: it reads
+it with (Os.args), a list of strings, which must be valid UTF-8 (exit 65
+if not).</p>
+<p>How a name is found is in rl-imports(7).</p>
+<h1 id="exit-status">EXIT STATUS</h1>
+<dl>
+<dt>0</dt>
+<dd>
+the program ran, or called (Os.exit 0)
+</dd>
+<dt>any code from 0 to 255</dt>
+<dd>
+the program called (Os.exit CODE)
+</dd>
+<dt>1</dt>
+<dd>
+the program trapped
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong
+</dd>
+<dt>65</dt>
+<dd>
+a module could not be loaded: an import is missing, its files are out of
+step, the module has no main, or an argument is not UTF-8
+</dd>
+<dt>66</dt>
+<dd>
+no compiled module or application directory of that name
+</dd>
+<dt>70</dt>
+<dd>
+the compiled program could not be loaded
+</dd>
+</dl>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-build(1), rl-imports(7)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-run.1.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

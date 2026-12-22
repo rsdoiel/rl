@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-exit-status.7.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-exit-status - the exit codes of rl and each verb</p>
+<h1 id="description">DESCRIPTION</h1>
+<p>rl follows the workspace’s exit codes: 0 for success, 1 for a failure
+the verb reports (a trap, a failed test, a vet problem), 2 for a wrong
+command line, and the sysexits codes 65, 66 and 70.</p>
+<h1 id="running-a-program">RUNNING A PROGRAM</h1>
+<p>For rl FILE.rl and <strong>run</strong>:</p>
+<dl>
+<dt>0</dt>
+<dd>
+the program ran, or a module’s main called (Os.exit 0) under
+<strong>run</strong>
+</dd>
+<dt>any code from 0 to 255</dt>
+<dd>
+a module’s main called (Os.exit CODE) under <strong>run</strong>; a bare
+program (FILE.rl with no module form) cannot import Os, so it cannot
+choose its code
+</dd>
+<dt>1</dt>
+<dd>
+the program trapped
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong
+</dd>
+<dt>65</dt>
+<dd>
+the compiler refused the source, or a module could not be loaded: an
+import is missing, its files are out of step, or the module has no main
+</dd>
+<dt>66</dt>
+<dd>
+FILE.rl, or a compiled file for <strong>run</strong>, is missing or
+unreadable
+</dd>
+<dt>70</dt>
+<dd>
+the compiled program could not be loaded
+</dd>
+</dl>
+<h1 id="verbs">VERBS</h1>
+<p><strong>compile</strong> and <strong>build</strong>: 0, 2, 65
+(refused, import missing or out of step, no main for
+<strong>build</strong>), 66 (the source is missing), 70 (the files or
+the directory could not be written).</p>
+<p><strong>test</strong>: 1 when a test failed, 2 when the run timed out
+and 65 when a module or its tests do not compile; with several modules,
+the highest code.</p>
+<p><strong>vet</strong>: 1 when it reported a problem and 65 when a file
+cannot be read as rl (unbalanced parentheses); with several files, the
+highest code.</p>
+<p><strong>fmt</strong>: 0 whether or not a file changed, and 65 when a
+file cannot be read as rl (the file is left alone); with several files,
+the highest code.</p>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-exit-status.7.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

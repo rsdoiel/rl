@@ -1,4 +1,11 @@
-%rl-build(1) user manual | version 0.0.1 bfabc7a
+---
+title: rl-build
+section: 1
+header: user manual
+footer: version 0.0.1 bfabc7a
+date: 2026-12-21
+author: R. S. Doiel
+---
 
 # NAME
 

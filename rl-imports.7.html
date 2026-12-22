@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-imports.7.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-imports - rl.imports, application directories and how a module is
+found</p>
+<h1 id="description">DESCRIPTION</h1>
+<p>A module’s imports are named in its (import …) clause. rl.imports
+maps each imported module to the <strong>directory</strong> that holds
+its compiled files, Name.wasm and Name.symb, not to the files
+themselves:</p>
+<pre><code>(imports (Greet &quot;../lib&quot;) (Calc &quot;vendor/calc&quot;))</code></pre>
+<p>Here Greet is read from ../lib/Greet.symb and ../lib/Greet.wasm, and
+Calc from vendor/calc/Calc.symb and vendor/calc/Calc.wasm. The directory
+need not be named for the module, and one directory can hold several
+modules.</p>
+<p><strong>compile</strong> finds rl.imports in the source’s directory
+or the nearest one above it. A relative path is relative to the
+directory holding rl.imports. The standard modules (Os, Io, Path,
+Strings, Fmt) are built into rl and need no entry. examples/ in the
+source repository has a worked example.</p>
+<h1 id="application-directories">APPLICATION DIRECTORIES</h1>
+<p>An application directory is one <strong>build</strong> wrote, or a
+hand-written one holding Name.wasm and Name.symb for its own name. Its
+rl.imports (in the directory itself, never searched for above it) maps
+each module to the directory and names the entry module in an (app …)
+form. A directory built by a newer rl than this one is refused.</p>
+<h1 id="how-run-finds-a-name">HOW RUN FINDS A NAME</h1>
+<p>An argument with a path separator, or . or .., is used as given. A
+bare name is tried as a compiled module in the current directory, then
+as a directory in the current directory, then as a directory in each
+absolute directory of PATH; none found exits 66 and names where it
+looked.</p>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-compile(1), rl-build(1), rl-run(1)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-imports.7.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

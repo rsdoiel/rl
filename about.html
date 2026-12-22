@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="about.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="about-this-software">About this software</h1>
+<h2 id="rl-0.0.1">rl 0.0.1</h2>
+<p>First release. The seed, written by hand in WebAssembly text, and the
+compiler, written in rl, which compiles itself to a byte-identical
+module. The rl command (Go and wazero; nothing else to install) compiles
+and runs programs, compiles modules, builds and runs application
+directories, and works on source with test, vet and fmt; rl help index
+lists a manual page for each verb and topic. The language has modules
+with a loader, strings, records, methods and interfaces, a standard set
+of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage
+collector, on by default. A Go program can embed rl. Errors end the
+program.</p>
+<h2 id="authors">Authors</h2>
+<ul>
+<li><a href="https://orcid.org/0000-0003-0900-6903">R. S. Doiel</a></li>
+</ul>
+<p>Robert’s Lisp (rl) is an experiment in a Lisp that is bootstrapped
+from a small hand-written WebAssembly seed with a compiler, written in
+rl, that compiles itself. A Go program using wazero hosts the
+WebAssembly and tests it; the language itself does not depend on Go. The
+seed is written in small, test-gated pieces that small local language
+models can learn from.</p>
+<ul>
+<li><a href="https://www.gnu.org/licenses/agpl-3.0.txt">License</a></li>
+<li><a href="https://github.com/rsdoiel/rl">Code Repository</a>
+<ul>
+<li><a href="https://github.com/rsdoiel/rl/issues">Issue
+Tracker</a></li>
+</ul></li>
+</ul>
+<h2 id="programming-languages">Programming languages</h2>
+<ul>
+<li>Go &gt;= 1.27.5</li>
+<li>WebAssembly text format (WAT)</li>
+</ul>
+<h2 id="software-requirements">Software Requirements</h2>
+<ul>
+<li>Go &gt;= 1.27.5</li>
+<li>wabt &gt;= 1.0.36 (wat2wasm, development time only)</li>
+<li>wasmtime &gt;= 48.0.11 (development time only)</li>
+</ul>
+<h2 id="software-suggestions">Software Suggestions</h2>
+<ul>
+<li>CMTools &gt;= 0.0.45b</li>
+<li>GNU Make &gt;= 3</li>
+</ul>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="about.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

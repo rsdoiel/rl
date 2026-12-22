@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="CHANGES.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="changes">Changes</h1>
+<h2 id="v0.0.1-2026-12-21">v0.0.1 — 2026-12-21</h2>
+<p>The first release. rl is a concept-stage experiment: the bootstrap is
+complete, but it is not yet a usable Lisp.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li><strong>The seed</strong>, written by hand in WebAssembly text
+(<code>seed/units/</code>), reads and evaluates rl. It imports only
+WASI. <code>contract/CONTRACT.md</code> fixes the value tags, memory
+layout, function signatures and the conventions of compiled
+modules.</li>
+<li><strong>The compiler</strong>, written in rl
+(<code>compiler/</code>), compiles itself to a byte-identical module
+(<code>make fixpoint</code>, <code>make self</code>).</li>
+<li><strong>The <code>rl</code> command</strong> embeds the seed and the
+compiler and runs them with wazero, so nothing else needs to be
+installed to use it.
+<ul>
+<li><code>rl FILE.rl</code> compiles and runs a program.</li>
+<li><code>rl compile Name.rl</code> writes a module’s
+<code>Name.wasm</code> and <code>Name.symb</code>.
+<code>rl.imports</code>, found by walking up from the source, says where
+imported modules are.</li>
+<li><code>rl build [-o DIR] Name.rl</code> writes an application
+directory, and <code>rl run Name [ARG ...]</code> runs one, or a
+compiled module, without compiling.</li>
+<li><code>rl help index</code> lists the help topics, and
+<code>rl help TOPIC</code> (or <code>rl VERB -h</code>) shows one: a
+section 1 page for each verb and section 7 pages for imports and exit
+status. The pages are also shipped as Markdown and as man pages.</li>
+<li><code>rl test</code>, <code>rl vet</code> and <code>rl fmt</code>
+work on source, after <code>go test</code>, <code>go vet</code> and
+<code>gofmt</code> (DR-0059). Tests live in <code>Name_test.rl</code>
+and use the <code>Test</code> module.</li>
+</ul></li>
+<li><strong>The language</strong> has modules with imports and exports,
+a loader that checks each module’s key, strings (UTF-8), records,
+methods and interfaces, and a standard set of built-in modules:
+<code>Os</code>, <code>Io</code>, <code>Path</code>,
+<code>Strings</code> and <code>Fmt</code>.</li>
+<li><strong>Installers</strong>: <code>installer.sh</code> (macOS,
+Linux) and <code>installer.ps1</code> (Windows) fetch a release, check
+its checksum and install <code>rl</code>; see
+<code>INSTALL.md</code>.</li>
+<li><strong>A worked example</strong> in <code>examples/</code> (a
+library module, its tests and a program that imports it), walked through
+in the README and run by the tests.</li>
+<li><strong>A garbage collector</strong> (mark and sweep, at safe
+points), on by default (DR-0057). Modules can be unloaded and reloaded
+(DR-0058).</li>
+<li><strong>An embedding API</strong>: a Go program can load rl modules,
+call them, and add modules of its own written in Go (DR-0056).</li>
+</ul>
+<h3 id="known-limits">Known limits</h3>
+<ul>
+<li>Errors end the program.</li>
+<li>The first <code>(read)</code> reads all of standard input.</li>
+<li>Compile errors give a line number only for unmatched
+parentheses.</li>
+<li>Building <code>rl</code> from source needs <code>wat2wasm</code>
+(wabt) and <code>wasmtime</code> as well as Go; see
+<code>DEVELOPER_NOTES.md</code>.</li>
+</ul>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="CHANGES.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

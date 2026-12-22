@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl.1.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="rl.1.html">Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl - compile and run a Robert’s Lisp program</p>
+<h1 id="synopsis">SYNOPSIS</h1>
+<p>rl FILE.rl</p>
+<p>rl compile Name.rl</p>
+<p>rl build [-o DIR] Name.rl</p>
+<p>rl run Name [ARG …]</p>
+<p>rl test [-v] [-run PATTERN] [-timeout DURATION] [PATH …]</p>
+<p>rl vet [PATH …]</p>
+<p>rl fmt [-list] [-d] [PATH …]</p>
+<p>rl help [index | TOPIC]</p>
+<p>rl -h | -v | -l</p>
+<h1 id="description">DESCRIPTION</h1>
+<p>Compiles FILE.rl to WebAssembly and runs it with wazero. Nothing else
+needs to be installed.</p>
+<p>The program’s standard input, output and error are those of rl. Its
+first (read) reads <strong>all of standard input</strong>, so at a
+terminal it waits for end of file (Ctrl-D) before it gives the first
+item. A program that never reads does not wait.</p>
+<p>(write VALUE) and (write-bytevector BYTES) go to standard output;
+(write-error VALUE) goes to standard error.</p>
+<p>A program in modules is compiled, built and run with the verbs, and
+its source is tested, vetted and laid out with the others. Each verb has
+a page of its own: rl help VERB, or rl VERB -h.</p>
+<dl>
+<dt>compile</dt>
+<dd>
+compile a module to Name.wasm and Name.symb
+</dd>
+<dt>build</dt>
+<dd>
+write an application directory for a module that has a main
+</dd>
+<dt>run</dt>
+<dd>
+run an application directory or a compiled module
+</dd>
+<dt>test</dt>
+<dd>
+run the tests in Name_test.rl files
+</dd>
+<dt>vet</dt>
+<dd>
+report mistakes in .rl files that are very likely wrong
+</dd>
+<dt>fmt</dt>
+<dd>
+lay out .rl files in the one rl way
+</dd>
+<dt>help</dt>
+<dd>
+show this page, the list of topics (help index) or one topic’s page
+</dd>
+</dl>
+<h1 id="options">OPTIONS</h1>
+<dl>
+<dt>-h, -help [TOPIC]</dt>
+<dd>
+display this page, or one topic’s page; -help index lists the topics
+</dd>
+<dt>-v, -version</dt>
+<dd>
+display the version and the release hash
+</dd>
+<dt>-l, -license</dt>
+<dd>
+display the license
+</dd>
+</dl>
+<h1 id="exit-status">EXIT STATUS</h1>
+<p>For rl FILE.rl and <strong>run</strong>:</p>
+<dl>
+<dt>0</dt>
+<dd>
+the program ran, or a module’s main called (Os.exit 0) under
+<strong>run</strong>
+</dd>
+<dt>any code from 0 to 255</dt>
+<dd>
+a module’s main called (Os.exit CODE) under <strong>run</strong>; a bare
+program (FILE.rl with no module form) cannot import Os, so it cannot
+choose its code
+</dd>
+<dt>1</dt>
+<dd>
+the program trapped
+</dd>
+<dt>2</dt>
+<dd>
+the command line is wrong
+</dd>
+<dt>65</dt>
+<dd>
+the compiler refused the source, or a module could not be loaded: an
+import is missing, its files are out of step, or the module has no main
+</dd>
+<dt>66</dt>
+<dd>
+FILE.rl, or a compiled file for <strong>run</strong>, is missing or
+unreadable
+</dd>
+<dt>70</dt>
+<dd>
+the compiled program could not be loaded
+</dd>
+</dl>
+<p>Each verb’s page gives its own codes; rl-exit-status(7) has them
+all.</p>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl-compile(1), rl-build(1), rl-run(1), rl-test(1), rl-vet(1),
+rl-fmt(1), rl-imports(7), rl-exit-status(7)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl.1.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

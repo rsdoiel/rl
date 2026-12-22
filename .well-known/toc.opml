@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+	<head>
+		<title>rl</title>
+		<dateModified>Mon, 21 Dec 2026 17:12:40 -0800</dateModified>
+	</head>
+	<body>
+		<outline text="Pages">
+			<outline text="Robert's Lisp" url="https://rsdoiel.github.io/rl/index.md"></outline>
+			<outline text="rl" url="https://rsdoiel.github.io/rl/rl.1.md"></outline>
+			<outline text="rl-compile" url="https://rsdoiel.github.io/rl/rl-compile.1.md"></outline>
+			<outline text="rl-build" url="https://rsdoiel.github.io/rl/rl-build.1.md"></outline>
+			<outline text="rl-run" url="https://rsdoiel.github.io/rl/rl-run.1.md"></outline>
+			<outline text="rl-test" url="https://rsdoiel.github.io/rl/rl-test.1.md"></outline>
+			<outline text="rl-vet" url="https://rsdoiel.github.io/rl/rl-vet.1.md"></outline>
+			<outline text="rl-fmt" url="https://rsdoiel.github.io/rl/rl-fmt.1.md"></outline>
+			<outline text="rl-imports" url="https://rsdoiel.github.io/rl/rl-imports.7.md"></outline>
+			<outline text="rl-exit-status" url="https://rsdoiel.github.io/rl/rl-exit-status.7.md"></outline>
+			<outline text="Installing rl" url="https://rsdoiel.github.io/rl/INSTALL.md"></outline>
+			<outline text="INSTALL_NOTES_macOS" url="https://rsdoiel.github.io/rl/INSTALL_NOTES_macOS.md"></outline>
+			<outline text="INSTALL_NOTES_Windows" url="https://rsdoiel.github.io/rl/INSTALL_NOTES_Windows.md"></outline>
+			<outline text="Changes" url="https://rsdoiel.github.io/rl/CHANGES.md"></outline>
+			<outline text="rl" url="https://rsdoiel.github.io/rl/about.md"></outline>
+			<outline text="rl developer notes" url="https://rsdoiel.github.io/rl/DEVELOPER_NOTES.md"></outline>
+			<outline text="Roberts Lisp Machine Concept" url="https://rsdoiel.github.io/rl/Roberts-Lisp-Machine-Concept.md"></outline>
+		</outline>
+	</body>
+</opml>

@@ -408,10 +408,12 @@ rl (the file is left alone); with several files, the highest code.
 `},
 }
 
-// topicPage is the manual page of a topic: the title block, NAME, then the
-// body, with {app_name} and the version still to be filled by FmtHelp.
+// topicPage is the manual page of a topic: the YAML front matter (title,
+// section, version; pandoc reads it for the man page, a Markdown reader
+// strips it), NAME, then the body, with {app_name}, the version and the
+// date still to be filled by FmtHelp.
 func topicPage(t Topic) string {
-	return fmt.Sprintf("%%{app_name}-%s(%d) user manual | version {version} {release_hash}\n\n# NAME\n\n{app_name}-%s - %s\n\n%s",
+	return fmt.Sprintf("---\ntitle: {app_name}-%s\nsection: %d\nheader: user manual\nfooter: version {version} {release_hash}\ndate: {release_date}\nauthor: R. S. Doiel\n---\n\n# NAME\n\n{app_name}-%s - %s\n\n%s",
 		t.Name, t.Section, t.Name, t.Summary, t.Body)
 }
 
