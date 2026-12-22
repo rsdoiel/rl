@@ -143,6 +143,8 @@ rl run hello-app             # Hello, world!
 ~~~
 
 A built program is a directory run with `rl run`, not a single executable.
+The [tutorial](tutorial.md) goes further with the other two directories in
+`examples/`: a Markdown table of contents in two modules.
 `rl help imports` says how `rl.imports` is found and how `run` finds a name.
 
 ## S-expressions knit modules and programs together

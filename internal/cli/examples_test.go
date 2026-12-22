@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -75,6 +76,99 @@ func TestExamples(t *testing.T) {
 	for _, f := range []string{"Greet.wasm", "Greet.symb", "Hello.wasm", "Hello.symb", "rl.imports"} {
 		if _, err := os.Stat(filepath.Join(app, f)); err != nil {
 			t.Errorf("the application directory lacks %s", f)
+		}
+	}
+}
+
+// runRL runs the rl command in-process with stdin as standard input.
+func runRL(stdin string, args ...string) (code int, stdout, stderr string) {
+	var out, errs bytes.Buffer
+	code = Run("rl", args, strings.NewReader(stdin), &out, &errs)
+	return code, out.String(), errs.String()
+}
+
+// TestTutorial walks through tutorial.md: test, vet and fmt the sources,
+// compile the library and the program, run the program on the repository's
+// own Markdown, check a wrong command line, build it, and run the build.
+func TestTutorial(t *testing.T) {
+	dir := copyExamples(t)
+	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manual, err := os.ReadFile(filepath.Join("..", "..", "user_manual.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	toc := filepath.Join(dir, "toc", "Toc.rl")
+	mdtoc := filepath.Join(dir, "mdtoc", "MdToc.rl")
+	prog := strings.TrimSuffix(mdtoc, ".rl")
+	app := filepath.Join(dir, "mdtoc-app")
+	steps := []struct {
+		name   string
+		stdin  string
+		args   []string
+		code   int
+		stdout string // must be contained
+		stderr string // must be contained; "" means none at all
+	}{
+		{"test", "", []string{"test", "-v", filepath.Join(dir, "toc")}, 0, "--- PASS: test-same-text", ""},
+		{"vet", "", []string{"vet", dir + "/..."}, 0, "", ""},
+		{"compile the library", "", []string{"compile", toc}, 0, "", ""},
+		{"compile the program", "", []string{"compile", mdtoc}, 0, "", ""},
+		{"run on the README", string(readme), []string{"run", prog}, 0,
+			"- [Robert's Lisp](#roberts-lisp)\n  - [Status: the bootstrap is complete, I have a compilable Lisp](#status-the-bootstrap-is-complete-i-have-a-compilable-lisp)\n  - [Layout](#layout)\n  - [Try it](#try-it)\n  - [A program in modules](#a-program-in-modules)\n", ""},
+		{"depth 1", string(readme), []string{"run", prog, "-depth", "1"}, 0, "- [Robert's Lisp](#roberts-lisp)\n", ""},
+		{"depth 0", string(readme), []string{"run", prog, "-depth", "0"}, 2, "", "usage: MdToc [-depth N] < FILE.md\n"},
+		{"build", "", []string{"build", "-o", app, mdtoc}, 0, "", ""},
+		{"run the build", string(manual), []string{"run", app, "-depth", "2"}, 0, "  - [Quick Start](#quick-start)\n", ""},
+	}
+	for _, step := range steps {
+		code, stdout, stderr := runRL(step.stdin, step.args...)
+		if code != step.code || !strings.Contains(stdout, step.stdout) ||
+			(step.stderr == "" && stderr != "") || !strings.Contains(stderr, step.stderr) {
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q", step.name, code, stdout, stderr)
+		}
+	}
+	if code, stdout, _ := runRL(string(readme), "run", prog, "-depth", "1"); code != 0 || stdout != "- [Robert's Lisp](#roberts-lisp)\n" {
+		t.Errorf("depth 1 gives %q, want the title alone", stdout)
+	}
+	// The page's first example is the whole output for the user manual.
+	page, err := os.ReadFile(filepath.Join("..", "..", "tutorial.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile("(?s)~~~markdown\n(.*?)~~~\n").FindSubmatch(page)
+	if m == nil {
+		t.Fatal("tutorial.md has no ~~~markdown example")
+	}
+	if code, stdout, _ := runRL(string(manual), "run", prog); code != 0 || stdout != string(m[1]) {
+		t.Errorf("the page shows\n%s\nbut MdToc writes\n%s", m[1], stdout)
+	}
+}
+
+// TestTutorialCodeIsInTheExamples checks that every piece of rl code
+// tutorial.md shows is in one of the example files, as written there.
+func TestTutorialCodeIsInTheExamples(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "..", "tutorial.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sources strings.Builder
+	for _, f := range []string{"toc/Toc.rl", "toc/Toc_test.rl", "mdtoc/MdToc.rl", "mdtoc/rl.imports"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", "examples", f))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources.Write(data)
+	}
+	blocks := regexp.MustCompile("(?s)~~~lisp\n(.*?)~~~\n").FindAllSubmatch(page, -1)
+	if len(blocks) < 10 {
+		t.Fatalf("found %d lisp blocks in tutorial.md, expected more", len(blocks))
+	}
+	for _, b := range blocks {
+		if !strings.Contains(sources.String(), string(b[1])) {
+			t.Errorf("tutorial.md shows code that is not in examples/ as written:\n%s", b[1])
 		}
 	}
 }

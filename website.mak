@@ -25,7 +25,7 @@ TOPICS_7 = imports exit-status
 
 # Every published page, in the order of the table of contents, README.md first:
 # it is the home page. The files in NO_PUBLISH are not pages.
-PAGE_ORDER = README.md user_manual.md rl.1.md $(addprefix rl-,$(addsuffix .1.md,$(TOPICS_1))) $(addprefix rl-,$(addsuffix .7.md,$(TOPICS_7))) INSTALL.md INSTALL_NOTES_macOS.md INSTALL_NOTES_Windows.md CHANGES.md about.md DEVELOPER_NOTES.md Roberts-Lisp-Machine-Concept.md
+PAGE_ORDER = README.md user_manual.md tutorial.md rl.1.md $(addprefix rl-,$(addsuffix .1.md,$(TOPICS_1))) $(addprefix rl-,$(addsuffix .7.md,$(TOPICS_7))) INSTALL.md INSTALL_NOTES_macOS.md INSTALL_NOTES_Windows.md CHANGES.md about.md DEVELOPER_NOTES.md Roberts-Lisp-Machine-Concept.md
 
 # The roadmap stays unpublished. index.md is a copy of README.md.
 NO_PUBLISH = TODO.md index.md

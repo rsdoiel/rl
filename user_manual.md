@@ -11,7 +11,8 @@ the compiler itself, so it needs nothing else installed.
 
 1. **[Installation](INSTALL.md)**: the installer scripts, or building from the source
 2. **[A program in modules](README.md#a-program-in-modules)**: write a module, compile it, and use it from a program
-3. **[Command reference](rl.1.md)**: the `rl(1)` manual page, every verb and the exit status
+3. **[Tutorial](tutorial.md)**: a table of contents for Markdown, a useful program in two modules
+4. **[Command reference](rl.1.md)**: the `rl(1)` manual page, every verb and the exit status
 
 At the terminal, `rl help index` lists the topics below and `rl help TOPIC`
 (or `rl VERB -h`) shows one of them; each is the same text as its page here.
