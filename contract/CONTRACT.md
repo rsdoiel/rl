@@ -9,7 +9,7 @@ date: 2026-10-25
 The seed is one WebAssembly module assembled from `seed/units/NNN-name.wat`.
 This file is the only place layouts, tags and signatures are decided. A unit
 that disagrees with this file is wrong, not this file. Every function is
-exported under the name shown. A Lisp value is an `i64` (DR-0037). Addresses,
+exported under the name shown. A Lisp value is an `i64`. Addresses,
 table indexes, argument counts, predicate results and other raw numbers are
 `i32`; in the signatures below `v` and the names of values are `i64`. Any violation of a
 precondition below is a **trap** (`unreachable`); there is no other error path.
@@ -42,7 +42,7 @@ and the offending value in two globals, and the host reads them with
 `read_print` set the code back to 0 and the value to `unspecified` when they
 start. A trap leaves its frames on the evaluator stack; a host that carries on
 takes `stack_depth` before a call and gives it to `stack_reset` after a trap.
-A host function of a virtual module (DR-0050) reports an error of its own with `raise` `(code value) ->`,
+A host function of a virtual module reports an error of its own with `raise` `(code value) ->`,
 which sets the code and the value and traps; it never returns. It does not write the error on standard error for code 25.
 Definitions made before the error stay.
 
@@ -67,7 +67,7 @@ stack exhaustion) writes nothing.
 | 10 | not a proper list | the whole list |
 | 11 | wrong type of object (symbol, bytevector, string, record, closure, primitive) | the value |
 | 12 | index, byte or length out of range | the fixnum, or unspecified |
-| 13 | bad input text; a string literal that is not closed, has an unknown escape or is not UTF-8; `make_string` or `bytevector->string` given bytes that are not UTF-8 (DR-0049) | unspecified |
+| 13 | bad input text; a string literal that is not closed, has an unknown escape or is not UTF-8; `make_string` or `bytevector->string` given bytes that are not UTF-8 | unspecified |
 | 14 | `define` or `define-macro` below top level | the form |
 | 15 | evaluator stack full or empty | unspecified |
 | 16 | out of memory | unspecified |
@@ -76,16 +76,16 @@ stack exhaustion) writes nothing.
 | 19 | no such primitive | the id, as a fixnum |
 | 20 | internal error: unknown stack frame | unspecified |
 | 21 | input or output failed | the errno as a fixnum, or unspecified |
-| 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too (DR-0051) | the list `(generic receiver)`, the generic as a symbol |
-| 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields (DR-0051) | the record |
-| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error (DR-0050) | the text of the error, as a string |
+| 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too | the list `(generic receiver)`, the generic as a symbol |
+| 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields | the record |
+| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error | the text of the error, as a string |
 | 25 | exit requested: `Os.exit`; the host holds the code and ends the program with it, so this is not a failure | the code, a fixnum |
 
 ## Heap objects
 
 Every heap object starts with a 4-byte header: `(length << 8) | type`.
 `type` 1 is a symbol; `type` 2 is a bytevector; `type` 3 is a compiled
-procedure (DR-0009); `type` 4 is a string (DR-0049); `type` 5 is a record (DR-0051). For a symbol, bytevector or
+procedure; `type` 4 is a string; `type` 5 is a record. For a symbol, bytevector or
 string the name bytes (or the bytevector's or string's bytes) follow the header at
 `address + 4`, and the object's size is `align8(4 + length)`. A string is
 immutable and always well-formed UTF-8 (no overlong form, no surrogate, nothing
@@ -101,7 +101,7 @@ A record's `length` is its field count. Bytes 4 to 7 are unused. The type
 descriptor, a value, is at `address + 8` and field `i` (from 0) is at
 `address + 16 + 8 * i`, so the size is `8 + 8 * (1 + length)`. A descriptor is a
 pair `(name . key)`: `name` is the interned symbol of the qualified type name
-(`Geo.Point`) and `key` the layout key, a fixnum (DR-0051 items 5 and 6). Two
+(`Geo.Point`) and `key` the layout key, a fixnum. Two
 descriptors are the same type when their names are `eq` and their keys are `eq`;
 they need not be the same pair, so a reloaded module's descriptor equals the old
 one when the layout is unchanged. A record is mutable. It is not an environment
@@ -115,7 +115,7 @@ value or a procedure; it evaluates to itself.
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x7EFF` | output buffer, 15872 bytes (`OUTBUF` = 0x4100) |
 | `0x7F00 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
-| `0x8100 - 0x88FF` | the chunk table: 512 words, the address of the start-bit map of each 8 MiB stretch of heap, 0 if none yet (DR-0057) |
+| `0x8100 - 0x88FF` | the chunk table: 512 words, the address of the start-bit map of each 8 MiB stretch of heap, 0 if none yet |
 | `0x8900 - 0x89FF` | the free list heads (33 words; unused until the sweep) |
 | `0x8A00 - 0x9407` | permanent blocks: a count at 0x8A00 and up to 640 start addresses from 0x8A08 |
 | `0x9408 - 0x29407` | the start-bit map of stretch 0 (128 KiB) |
@@ -139,7 +139,7 @@ Memory starts at 3 pages (192 KiB) and grows on demand. It is exported as
 | `$stack_limit` | one past the last stack word (address) | 0 |
 | `$ex` `$env` `$val` | evaluator registers: form, local environment, value | nil, nil, unspecified (34) |
 | `$methods` | the method table: a list of `(generic . entries)` pairs, `generic` a symbol and `entries` a list of `(type . procedure)` pairs, `type` a descriptor and `procedure` a closure or compiled procedure (unit 046) | nil (2) |
-| `$gc_since` `$gc_limit` `$gc_due` | bytes `alloc` has handed out since the last collection, the threshold (1 MiB), and the flag `alloc` sets when the first passes the second (DR-0057; `$gc_poll` reads it) | 0, 0x100000, 0 |
+| `$gc_since` `$gc_limit` `$gc_due` | bytes `alloc` has handed out since the last collection, the threshold (1 MiB), and the flag `alloc` sets when the first passes the second (`$gc_poll` reads it) | 0, 0x100000, 0 |
 | `$gc_roots` | the list `root_add` builds: values the collector treats as roots for good | nil (2) |
 | `$s_quote` `$s_if` `$s_begin` `$s_lambda` `$s_define` `$s_set` `$s_let` `$s_define_macro` | the interned special form symbols, set by `eval_init` | 0 |
 
@@ -181,7 +181,7 @@ Unit 020, heap:
 | `alloc_perm` | `(n) -> addr` | as `alloc`, and the block is recorded as one the collector never frees (the stack, the input buffer); not counted toward `$gc_due`. Error 16 after 640 of them |
 | `alloc_cont` | `(n) -> addr` | `n` more bytes continuing the block allocated last, with no start bit of their own; 0 if a map chunk would have to come between |
 | `root_add` | `(v) ->` | cons `v` onto `$gc_roots` |
-| `root_remove` | `(cell) -> ok` | take `cell`, a pair `root_add` put on `$gc_roots` (`roots_head` returns the latest), off the list; 1 if removed, 0 if absent. Its contents may be freed by the next collection (DR-0058) |
+| `root_remove` | `(cell) -> ok` | take `cell`, a pair `root_add` put on `$gc_roots` (`roots_head` returns the latest), off the list; 1 if removed, 0 if absent. Its contents may be freed by the next collection |
 | `roots_head` | `() -> v` | the head of `$gc_roots` |
 | `heap_used` | `() -> bytes` | `$hp - HEAP_START` (map chunks after stretch 0 included) |
 
@@ -206,7 +206,7 @@ Unit 040, symbols:
 | `symbol_copy` | `(sym dst) -> len` | copy the name to `dst`; trap unless symbol |
 | `intern` | `(src len) -> sym` | the symbol with that name, creating and recording it in `$symtab` if absent |
 
-Unit 042, strings (DR-0049; implemented, 148 assertions in `seed/tests/042-strings.cases`).
+Unit 042, strings (implemented, 148 assertions in `seed/tests/042-strings.cases`).
 It sits after the symbols unit and before the reader, which calls `make_string`.
 `src` is an address and `len` a raw integer; `string_length` and `string_ref` take and give values:
 
@@ -232,7 +232,7 @@ Unit 045, compiled procedures (`seed/tests/045-compiled.cases`). `code`, `n` and
 | `compiled_code` | `(f) -> code` | the function table index; trap unless compiled |
 | `compiled_ref` `compiled_set` | `(f i)` `(f i v)` | captured value `i`; trap unless compiled and `i` < `n` |
 
-Unit 046, records and methods (DR-0051; implemented, `seed/tests/046-records.cases`; the printer's record
+Unit 046, records and methods (implemented, `seed/tests/046-records.cases`; the printer's record
 case is in `060-printer.cases`). It sits after the compiled procedures and before the reader and
 printer, since `print` shows records. Every argument and result is a value, as with the string
 functions, so a compiled module can import them; an index or count is a fixnum, and an address
@@ -252,15 +252,15 @@ never appears. A descriptor `t` is the pair of the heap section above.
 | `method_define` | `(g t proc) -> unspecified` | add `(t . proc)` to the entries of the generic `g`, making the entry for `g` if there is none; an entry whose type is the same as `t` is replaced, in place, so a reload keeps the order; error 11 unless `g` is a symbol and `t` a descriptor, error 6 unless `proc` is a closure or compiled procedure |
 | `method_find` | `(g r) -> proc` | the procedure of the entry of `g` whose type is the same as the type of `r`; error 22 (value `(g r)`) if there is none, or if `r` is not a record; error 23 (value `r`) if none matches but an entry has a type with the same name as `r`'s and a different key |
 | `method_has` | `(g r) -> 0/1` | 1 exactly when `method_find` would return; never traps on `r` (an interface check, `Name?`, is the `and` of this over its methods) |
-| `method_remove_type` | `(name) -> n` | remove every entry, of every generic, whose type has the name `name` (a symbol), whatever its key; `n` is the number removed, a fixnum; empty generic entries are dropped. The loader calls it for each type of a module it unloads (DR-0044) |
+| `method_remove_type` | `(name) -> n` | remove every entry, of every generic, whose type has the name `name` (a symbol), whatever its key; `n` is the number removed, a fixnum; empty generic entries are dropped. The loader calls it for each type of a module it unloads |
 
 There are no evaluator primitives for records: `record`, `interface` and `method` are forms of
-the compiler (DR-0051), and the seed's 512-byte primitive name table has no room for nine more names.
+the compiler, and the seed's 512-byte primitive name table has no room for nine more names.
 `print` shows a record as `#<` then its qualified name, then each field as a space and `print` of
 the field, then `>`, so `#<Geo.Point 1 2>`; the reader cannot read it back. `eq?` is identity.
 A generic procedure is an ordinary compiled procedure that calls `method_find` with its own name
 and its first argument, then calls the result with all its arguments, so unit 046 holds no call
-path. Nothing here is collected; a collector traces the descriptor and every field (DR-0006).
+path. Nothing here is collected; a collector traces the descriptor and every field.
 The names are not importable by compiled modules until the compiler uses them (see "What a module may import").
 
 Unit 050, reader. The reader reads from `$rp` to `$re`:
@@ -270,9 +270,9 @@ Unit 050, reader. The reader reads from `$rp` to `$re`:
 | `read_init` | `(len) -> ` | `$rp = INBUF`, `$re = INBUF + len` |
 | `peek` | `() -> c` | the next byte, or -1 at the end |
 | `skip_ws` | `() -> ` | skip spaces, tabs, CR, LF and `;` comments to end of line |
-| `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)`, `;` or `"` (DR-0049: a symbol ends at a quote, so `f"x"` is the symbol `f` and a string) |
+| `is_delim` | `(c) -> 0/1` | -1, space, tab, CR, LF, `(`, `)`, `;` or `"` (a symbol ends at a quote, so `f"x"` is the symbol `f` and a string) |
 | `is_digit` | `(c) -> 0/1` | `0`-`9` |
-| `read_string` | `() -> s` | after the opening `"` has been consumed; reads to the closing `"` and gives a string (DR-0049). Escapes: `\"` `\\` `\n` `\t` `\r` `\0`, `\xHH` (two hex digits, a byte below 0x80), `\u{H...}` (1 to 6 hex digits, a code point that is not a surrogate and is at most 10FFFF, written as its UTF-8). A raw newline and any other byte are kept as they are. Trap with error 13 at the end of input before the closing quote, on any other escape, or if the result is not UTF-8 |
+| `read_string` | `() -> s` | after the opening `"` has been consumed; reads to the closing `"` and gives a string. Escapes: `\"` `\\` `\n` `\t` `\r` `\0`, `\xHH` (two hex digits, a byte below 0x80), `\u{H...}` (1 to 6 hex digits, a code point that is not a surrogate and is at most 10FFFF, written as its UTF-8). A raw newline and any other byte are kept as they are. Trap with error 13 at the end of input before the closing quote, on any other escape, or if the result is not UTF-8 |
 | `read_atom` | `() -> v` | an integer (optional `+`/`-` then digits only); `true` or `false` for exactly `#t` or `#f`; else a symbol; a fixnum outside the 63-bit range traps |
 | `read_list` | `() -> v` | after `(` has been consumed; reads to the matching `)`; a lone `.` makes the next form the tail, as in `(a . b)`; trap at end of input, or unless the dot has a form before it and exactly one after it |
 | `read` | `() -> v` | one form, where a `"` starts a string (`read_string`); `eof` (26) at end of input; trap on `)` with no `(`, or a lone `.` outside a list. `...` and `.a` are symbols |
@@ -285,7 +285,7 @@ Unit 060, printer. The printer writes to `$op`:
 | `out_len` | `() -> n` | `$op - OUTBUF` |
 | `out_byte` | `(c) -> ` | append a byte; trap if the buffer is full |
 | `print_int` | `(n) -> ` | decimal, `-` for negatives |
-| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), a string as `"..."` with `\"` `\\` `\n` `\t` `\r` for those characters, `\xHH` for any other byte below 0x20 and for 0x7F, and every other byte as it is, so the reader reads it back, a record as `#<Geo.Point 1 2>` (DR-0051, unit 046; the name of its type, then each field, the reader cannot read it back), `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
+| `print` | `(v) -> ` | fixnum, symbol, list `(a b)`, dotted tail `(a . b)`, `()`, `#t`, `#f`, `#u8(1 2 3)` for a bytevector (the reader cannot read it back), a string as `"..."` with `\"` `\\` `\n` `\t` `\r` for those characters, `\xHH` for any other byte below 0x20 and for 0x7F, and every other byte as it is, so the reader reads it back, a record as `#<Geo.Point 1 2>` (unit 046; the name of its type, then each field, the reader cannot read it back), `#<closure>` (a compiled procedure too), `#<macro>`, `#<primitive>`, `#<unspecified>`, `#<eof>`; trap on anything else |
 | `is_macro` | `(v) -> 0/1` | a closure whose fourth cell word is 1 |
 
 Unit 070, entry:
@@ -304,12 +304,12 @@ unchanged; the evaluator only fills the slots they reserved.
 | value | encoding |
 |---|---|
 | `unspecified` | immediate 34 (`0x22`); result of `define`, `set!`, a body-less `begin` |
-| `unbound` | immediate 42 (`0x2A`); what a global cell holds before the global is defined (DR-0014). No Lisp expression gives it |
+| `unbound` | immediate 42 (`0x2A`); what a global cell holds before the global is defined. No Lisp expression gives it |
 | primitive | immediate `(id << 8) \| 0x42`; `id` indexes the primitive table; no allocation |
 | closure | tag `110`: `address \| 6`; cell at `address`: `params` (list of symbols), `body` (non-empty list of forms), `env`, `0` |
 | macro | a closure cell whose fourth word is `1` |
 | bytevector | heap object type 2; header length is the byte count; bytes follow the header (see Primitives) |
-| record | heap object type 5 (DR-0051, see Heap objects); evaluates to itself |
+| record | heap object type 5 (see Heap objects); evaluates to itself |
 
 ### Environments
 
@@ -417,7 +417,7 @@ Unit 080, environments (implemented, 110 assertions in `seed/tests/080-env.cases
 | `env_extend` | `(params args env) -> env` | one pair per parameter, the rest parameter included; trap on too few or too many arguments |
 | `check_params` | `(params) -> ` | trap unless `params` is a symbol or a list of symbols ending in nil or a symbol |
 | `global_define` | `(sym v) -> ` | update or add the binding in `$genv` |
-| `global_bind` | `(cell) -> ` | make `cell`, a `(sym . value)` pair, the binding of `sym`; a name already bound takes the new cell (DR-0039); trap unless a pair with a symbol in its car |
+| `global_bind` | `(cell) -> ` | make `cell`, a `(sym . value)` pair, the binding of `sym`; a name already bound takes the new cell; trap unless a pair with a symbol in its car |
 | `global_unbind` | `(sym) -> ` | remove the binding of `sym`; nothing if there is none; trap unless symbol |
 | `list_reverse` | `(l) -> l` | new list, order reversed; trap on a non-list |
 | `list_length` | `(l) -> n` | trap on an improper list |
@@ -444,11 +444,11 @@ Unit 092, tier 2 functions (implemented, `seed/tests/092-tier2.cases`). It holds
 | `bytevector_length` `bytevector_ref` `bytevector_set` | `(bv)` `(bv i)` `(bv i byte)` | as the primitives |
 | `bit_and` `bit_or` `bit_xor` `arithmetic_shift` | `(a b) -> v` | the fixnum result |
 | `symbol_bytes` | `(sym) -> bv` | a new bytevector of the name; trap unless symbol |
-| `bytevector_to_symbol` | `(bv) -> sym` | the interned symbol whose name is the bytes (DR-0051); trap with error 11 unless a bytevector, error 12 if it is empty. Any bytes are a name, as `intern` takes them |
+| `bytevector_to_symbol` | `(bv) -> sym` | the interned symbol whose name is the bytes; trap with error 11 unless a bytevector, error 12 if it is empty. Any bytes are a name, as `intern` takes them |
 | `list_append` | `(args) -> v` | `args` is the list of lists |
 | `apply_spread` | `(args) -> l` | `(a b (c d))` to `(a b c d)`; trap unless non-empty and ending in a proper list |
 
-Unit 093, input and output (implemented, `seed/tests/093-io.cases`; DR-0007). The module
+Unit 093, input and output (implemented, `seed/tests/093-io.cases`). The module
 imports only `fd_read` and `fd_write` from `wasi_snapshot_preview1`.
 
 | function | signature | meaning |
@@ -457,8 +457,8 @@ imports only `fd_read` and `fd_write` from `wasi_snapshot_preview1`.
 | `is_eof` | `(v) -> 0/1` | `v` is the end-of-file object |
 | `write_bytes` | `(bv) -> v` | the bytes to standard output (fd 1) |
 | `write_value` | `(v) -> v` | `v` as `print` shows it, to standard output (fd 1), with no newline |
-| `write_error` | `(v) -> v` | the same to standard error (fd 2) (DR-0038) |
-| `write_string` | `(s) -> v` | the string's bytes to standard output (fd 1), no quotes (DR-0049); error 11 unless a string |
+| `write_error` | `(v) -> v` | the same to standard error (fd 2) |
+| `write_string` | `(s) -> v` | the string's bytes to standard output (fd 1), no quotes; error 11 unless a string |
 
 The program and its data share one input: `(read)` takes the form that follows the
 one being evaluated.
@@ -480,7 +480,7 @@ value is `(id << 8) | 0x42`; the id is the position of the name in the table at 
 | 8 | `cons` | 2 | | | |
 | 9 | `eq?` | 2 | | | |
 
-The string set (DR-0049; implemented, `seed/tests/095-prims.cases`; ids 37 to 43, after `write-error`; the
+The string set (implemented, `seed/tests/095-prims.cases`; ids 37 to 43, after `write-error`; the
 name table at 0x7F00 holds them too, the whole table staying under its 512 bytes, about 420 used):
 
 | id | name | args | meaning |
@@ -493,7 +493,7 @@ name table at 0x7F00 holds them too, the whole table staying under its 512 bytes
 | 42 | `bytevector->string` | 1 | a new string; error 13 unless UTF-8 |
 | 43 | `write-string` | 1 | the bytes to standard output, no quotes (`write_bytes` of the bytes); error 11 unless a string |
 
-One more (DR-0051; ids 44, after `write-string`, the name table about 440 of its 512 bytes):
+One more (ids 44, after `write-string`, the name table about 440 of its 512 bytes):
 
 | id | name | args | meaning |
 |---|---|---|---|
@@ -539,7 +539,7 @@ primitives are not variadic.
   traps, because only the evaluator can call a procedure.
 - `(eval form)` evaluates `form` in the global environment, whatever the local
   environment of the call, so a `define` or `define-macro` given to it is at top
-  level (DR-0011). In tail position it adds no frame. `call_prim` with id 35 traps.
+  level. In tail position it adds no frame. `call_prim` with id 35 traps.
 
 | function | signature | meaning |
 |---|---|---|
@@ -579,10 +579,10 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
 - Environment lookup is linear. Interning is already linear.
 - Errors are traps; there are no condition values, so a program cannot
   catch its own error.
-- GC (when it comes) does not move objects (DR-0006). It scans every word of
+- GC (when it comes) does not move objects. It scans every word of
   `$stack_base .. $sp` and ignores any that does not point into the heap. The
   raw words there, frame kinds and counts, are below `HEAP_START`, so no frame
-  has to be recognised (DR-0016). A count that reaches `HEAP_START` would break
+  has to be recognised. A count that reaches `HEAP_START` would break
   this.
 - `let` allocates a closure cell and an argument list for every evaluation.
 
@@ -595,19 +595,19 @@ Unit 120, entry (implemented, `seed/tests/120-main.cases`; `eval_print` calls `e
    before trapping the seed stores an error code and the offending value in two
    globals the host can read. **Built 2026-12-16** (see Errors).
 3. Overflow. **Answered 2026-12-16:** overflow traps, as built; the width became
-   63 bits on 2026-12-17 (DR-0037).
+   63 bits on 2026-12-17.
 4. Stack. **Answered 2026-12-16:** it stays allocated from the heap.
 5. `define` in a procedure with no parameters. **Answered 2026-12-16:** refused,
    like any other body (built).
 
-## Calling procedures (DR-0008, DR-0010, DR-0012)
+## Calling procedures
 
 The seed exports its function table as `table`, 8192 slots. Slot 0 is the error
 reporter, slot 1 runs a closure and slot 2 a primitive. A compiled module puts its
 procedures from slot `code_base`, an exported constant global (3), with an element
 segment at that imported global. Only one compiled module can be loaded at a time
 this way; it does not call `slots_reserve`, so it must not share an instance with
-modules that do (DS-0001).
+modules that do.
 
 Every procedure in slots 1 and up has the Wasm type `(self argc) -> value`, with
 `self` and the value `i64` and `argc` `i32`. The
@@ -619,8 +619,8 @@ A compiled call site calls slot `code_of(f)` with `self` = `f`:
 | function | signature | meaning |
 |---|---|---|
 | `code_of` | `(f) -> slot` | the slot that runs `f`; error 6 unless `f` is a procedure |
-| `slots_reserve` | `(n) -> first` | the first run of `n` slots given back by `slots_release`, else the next `n` unused slots counting from `code_base`; error 16 if the table has not that many left (DR-0058) |
-| `slots_release` | `(first, n) ->` | give `n` slots back (DR-0058): each table entry becomes null, so a stale call traps with an uninitialised element instead of running old code. The range must lie in `[code_base, slot_next)`, else error 16. Releasing a free slot again is harmless. Free slots are a permanent 1 KiB bitmap (allocated by the first release), so neighbouring ranges coalesce on their own; a run freed at the top lowers `slot_next`. `slot_next` is an exported global. `slot_calls`, `slot_last` and `slot_last_n` (exported globals) count the `slots_reserve` calls and give the latest range, which the host reads around a module's `_init` (the range need not end at `slot_next` once slots are reused) |
+| `slots_reserve` | `(n) -> first` | the first run of `n` slots given back by `slots_release`, else the next `n` unused slots counting from `code_base`; error 16 if the table has not that many left |
+| `slots_release` | `(first, n) ->` | give `n` slots back: each table entry becomes null, so a stale call traps with an uninitialised element instead of running old code. The range must lie in `[code_base, slot_next)`, else error 16. Releasing a free slot again is harmless. Free slots are a permanent 1 KiB bitmap (allocated by the first release), so neighbouring ranges coalesce on their own; a run freed at the top lowers `slot_next`. `slot_next` is an exported global. `slot_calls`, `slot_last` and `slot_last_n` (exported globals) count the `slots_reserve` calls and give the latest range, which the host reads around a module's `_init` (the range need not end at `slot_next` once slots are reused) |
 | `rt_init` | `() -> ` | what `_start` and a compiled module do first: `eval_init`, errors to standard error. After it, the first `read_datum` reads all of standard input; `_start` reads it at once, since it is the program |
 
 The evaluator's `apply` calls a compiled procedure the same way. A closure or
@@ -628,7 +628,7 @@ primitive reached from compiled code runs the evaluator on top of the frames
 already on the stack. Compiled and evaluated procedures that keep tail calling
 each other, and compiled code that loops through `apply`, grow the Wasm stack.
 
-The build writes two files from the same units (DR-0013). `seed.wasm` has `_start`
+The build writes two files from the same units. `seed.wasm` has `_start`
 and runs a program by itself. `runtime.wasm` is the same without that export, and
 is what a compiled module imports, under the name `rl`:
 
@@ -641,18 +641,18 @@ is what a compiled module imports, under the name `rl`:
 |---|---|---|
 | `arity_error` | `(argc) ->` | error 7; the value is the list of the `argc` arguments, which are still on the stack. Never returns |
 
-## Collector (DR-0057)
+## Collector
 
-Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a safe point: when `$gc_due` is set, `$gc_on` is 1 and `$gc_hold` is 0. The evaluator's `run` calls it before each step. Every compiled function calls it too, after its live values are pushed (the entry check, DR-0057 step 5), and a loadable module's `_init` ends by giving the collector one list of its cells and constants with `root_add`. `gc_collect` runs one when the host asks.
+Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a safe point: when `$gc_due` is set, `$gc_on` is 1 and `$gc_hold` is 0. The evaluator's `run` calls it before each step. Every compiled function calls it too, after its live values are pushed (the entry check), and a loadable module's `_init` ends by giving the collector one list of its cells and constants with `root_add`. `gc_collect` runs one when the host asks.
 
 | function | signature | meaning |
 |---|---|---|
-| `gc_mark` | `() -> ok` | mark every object reachable from the roots: `$symtab`, `$genv`, `$methods`, `$ex`, `$env`, `$val`, `$err_value`, `$gc_roots`, and every word of the explicit stack that looks like a pointer to an object (conservatively, DR-0016). The mark bitmap (one bit per 8 bytes from `HEAP_START`) and the mark stack are scratch above `$hp`, which is heap again after the collection; the bitmap stays until the next `gc_mark`. Permanent blocks are marked first. Returns 1, or 0 if the scratch memory could not be had (nothing may be freed after a 0). Call it only where the probe says it is safe |
+| `gc_mark` | `() -> ok` | mark every object reachable from the roots: `$symtab`, `$genv`, `$methods`, `$ex`, `$env`, `$val`, `$err_value`, `$gc_roots`, and every word of the explicit stack that looks like a pointer to an object (conservatively). The mark bitmap (one bit per 8 bytes from `HEAP_START`) and the mark stack are scratch above `$hp`, which is heap again after the collection; the bitmap stays until the next `gc_mark`. Permanent blocks are marked first. Returns 1, or 0 if the scratch memory could not be had (nothing may be freed after a 0). Call it only where the probe says it is safe |
 | `gc_is_marked` | `(v) -> 0\|1` | whether the object `v` points to was marked by the last `gc_mark`; 0 before the first |
 | `gc_sweep` | `() -> freed` | right after a `gc_mark` that returned 1: free every unmarked object and return the bytes freed (0 if there was no mark). Each run of unmarked objects becomes one block with one start bit, on a free list; a run that reaches `$hp` lowers `$hp` instead. The lists are rebuilt from nothing each time. Memory above `$hp` is zeroed again (the scratch of the mark and the old tail), so it is always zero. Sets `gc_freed`, `gc_live` (marked bytes, permanent blocks not counted), clears `gc_since` and `gc_due`, and sets `gc_limit` to the larger of 1 MiB and `gc_live` |
 | `gc_collect` | `() -> ok` | `gc_mark` then `gc_sweep`; 1 if it ran, 0 if the scratch could not be had |
 
-**Slot bitmap (DR-0058).** The first `gc_mark` takes a permanent 1 KiB block, one bit per table slot. Each `gc_mark` clears it and sets the bit of the code slot of every compiled procedure it marks; `slot_marked(slot)` reads it (0 for a slot out of range). The host uses it to see whether any live value still reaches a retired module's procedures. `gc_count` (exported global) counts the collections that have swept; the host stamps a retired module with it.
+**Slot bitmap.** The first `gc_mark` takes a permanent 1 KiB block, one bit per table slot. Each `gc_mark` clears it and sets the bit of the code slot of every compiled procedure it marks; `slot_marked(slot)` reads it (0 for a slot out of range). The host uses it to see whether any live value still reaches a retired module's procedures. `gc_count` (exported global) counts the collections that have swept; the host stamps a retired module with it.
 
 **Switches.** `gc_on` (exported global, 0 at start) turns collection on; the host sets it at start-up unless `Config.NoGC` says otherwise, so a session collects by default. `gc_hold` (exported, 0 at start) is a count the host raises while a Go function runs: Go holds values the collector cannot see, so there is no collection until the count is back to 0. The host also calls `gc_collect` between calls (`Eval`, `Apply`, `RunMain`) when `gc_due` is set, and calls `root_add` for every record type descriptor it makes.
 
@@ -660,7 +660,7 @@ Unit 097 is the mark phase and the sweep. `$gc_poll` starts a collection at a sa
 
 A word is taken for a pointer only when its low three bits are 000, 100 or 110, its high 32 bits are 0, it lies in `[HEAP_START, $hp)`, an object starts at its address (the start bit) and the object has the size its tag or header says (no start bit inside it). A pair needs 16 bytes, a closure 32, a symbol, string or bytevector `align8(4 + length)`, a compiled procedure `8 + 8 * length`, a record `16 + 8 * length`. Anything else (a stale word, a fixnum that looks like an address, a free block) is ignored. Marking a block of more than a few words checks the start bits of every 8 bytes of it, so a 16 MiB string costs about two million checks per collection.
 
-## Compiled modules (DR-0014 to DR-0021)
+## Compiled modules
 
 A module starts with `rt_init`, then runs the source's top-level forms in order.
 
@@ -693,7 +693,7 @@ prologue that sees the wrong `argc` calls `arity_error`.
 **Macros.** In the place of each `define-macro` the module calls `eval` on the
 quoted form.
 
-### Loadable modules (DS-0001, DR-0040 to DR-0043)
+### Loadable modules
 
 A module compiled in `compile` mode (not `build`) is loaded into a running
 session. It does not start the runtime, so it never calls `rt_init`, and it
@@ -702,8 +702,8 @@ exports `_init` in place of `_start`. All of these are fixed by the compiler:
 | export | meaning |
 |---|---|
 | `_init` | `() ->`: reserve table slots, make the module's cells, build its constants, run its `begin` body, and last bind its exports as `Module.name` |
-| `_main` | `() ->`, only for a module that defines `main`: call `main` and drop the value. The engine calls it to run the module as a program (DR-0042) |
-| `_key` | an `i32` global, the interface key (DR-0041) |
+| `_main` | `() ->`, only for a module that defines `main`: call `main` and drop the value. The engine calls it to run the module as a program |
+| `_key` | an `i32` global, the interface key |
 
 The export order is `_init`, `_main` when there is one, `_key`. `main` is
 private: it is not exported by name, is not in the symbol form and does not
@@ -712,18 +712,18 @@ arguments, is a compile error (`main-exported`, `bad-main`). A module that
 imports the names below is a module in this sense; the table slots it reserves
 come from `slots_reserve` and it binds exports with `global_bind`.
 
-The compiler writes to standard output the symbol form and then the Wasm module
-(DR-0040). The form is `(symbols name (key k) (imports (name key) ...)
+The compiler writes to standard output the symbol form and then the Wasm module.
+The form is `(symbols name (key k) (imports (name key) ...)
 (exports entry ...))`; the Go command splits the stream at the first
 `00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
-of its own module, found through `rl.imports` (DR-0043).
+of its own module, found through `rl.imports`.
 
-An entry of `exports` is `(name)`, `(name n)` or `(name n rest)` (at least `n`). The module may be virtual
-(DR-0050): its form is written by the host's registry, with `(imports)` and a key hashed from its name and its
+An entry of `exports` is `(name)`, `(name n)` or `(name n rest)` (at least `n`). The module may be virtual:
+its form is written by the host's registry, with `(imports)` and a key hashed from its name and its
 `name/argc` pairs, and no `.wasm` or `.symb` file exists. A virtual export is a compiled procedure whose slot
 holds a host function of the usual `(self argc) -> value` type, so a call site cannot tell it from any other.
 
-### Records, methods and interfaces (DR-0051; built through pass 3)
+### Records, methods and interfaces (built through pass 3)
 
 These are fixed by the compiler when it learns the forms; unit 046 gives the runtime.
 
@@ -757,13 +757,13 @@ These are fixed by the compiler when it learns the forms; unit 046 gives the run
   longer of the type (`Name?` is false, an accessor is error 23).
 - **The symbol form** gains `(types (Name (key k) (fields f ...)) ...)` and
   `(interfaces (Name (method argc) ...) ...)` after `exports`, in module order; the exact written
-  form, which the interface key hashes (DR-0041), is as written by `c:symbol-form`: each clause only when
+  form, which the interface key hashes, is as written by `c:symbol-form`: each clause only when
   it has entries, `types` before `interfaces`, a record's `(key k)` the hash of its field names. The methods a
   module defines for its own types are not in the form and do not change the key.
 
 ### What a module may import
 
-A compiled module imports from `rl` only the names below (DR-0019). Signatures
+A compiled module imports from `rl` only the names below. Signatures
 are in the tables above.
 
 | use | names |
@@ -777,12 +777,12 @@ are in the tables above.
 | numbers | `fix` `num_add` `num_sub` `num_mul` `num_quotient` `num_remainder` `num_eq` `num_lt` `num_gt` `bit_and` `bit_or` `bit_xor` `arithmetic_shift` |
 | predicates (these give 0 or 1; `make_bool` gives `#t` or `#f`) | `eq` `is_nil` `is_pair` `is_fix` `is_symbol` `is_bytevector` `is_eof` `make_bool` |
 | lists | `list_length` (a raw number; `fix` it) `list_append` (takes the list of lists) |
-| records and methods (DR-0051) | `make_type` `make_record` `record_ref` `record_set` `record_is` `method_define` `method_find` `method_has` |
+| records and methods | `make_type` `make_record` `record_ref` `record_set` `record_is` `method_define` `method_find` `method_has` |
 | bytes and symbols | `make_bytevector` `bytevector_length` `bytevector_ref` `bytevector_set` `symbol_bytes` `bytevector_to_symbol` |
-| strings (DR-0049) | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
+| strings | `is_string` `make_string` `string_length` `string_ref` `string_copy` `string_append` `string_to_bytevector` `bytevector_to_string` |
 | input and output | `read_datum` `write_bytes` `write_string` `write_value` `write_error` |
-| loading a module (DS-0001) | `global_bind` `slots_reserve` |
-| the collector (DR-0057) | `gc_poll` `root_add` |
+| loading a module | `global_bind` `slots_reserve` |
+| the collector | `gc_poll` `root_add` |
 
 `not` is a comparison with `#f` and `list` is a chain of `cons`, so neither has
 an import.

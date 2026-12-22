@@ -53,8 +53,8 @@ section 1 page for each verb and section 7 pages for imports and exit
 status. The pages are also shipped as Markdown and as man pages.</li>
 <li><code>rl test</code>, <code>rl vet</code> and <code>rl fmt</code>
 work on source, after <code>go test</code>, <code>go vet</code> and
-<code>gofmt</code> (DR-0059). Tests live in <code>Name_test.rl</code>
-and use the <code>Test</code> module.</li>
+<code>gofmt</code>. Tests live in <code>Name_test.rl</code> and use the
+<code>Test</code> module.</li>
 </ul></li>
 <li><strong>The language</strong> has modules with imports and exports,
 a loader that checks each module’s key, strings (UTF-8), records,
@@ -75,10 +75,9 @@ with YAML front matter.</li>
 library module, its tests and a program that imports it), walked through
 in the README and run by the tests.</li>
 <li><strong>A garbage collector</strong> (mark and sweep, at safe
-points), on by default (DR-0057). Modules can be unloaded and reloaded
-(DR-0058).</li>
+points), on by default. Modules can be unloaded and reloaded.</li>
 <li><strong>An embedding API</strong>: a Go program can load rl modules,
-call them, and add modules of its own written in Go (DR-0056).</li>
+call them, and add modules of its own written in Go.</li>
 </ul>
 <h3 id="known-limits">Known limits</h3>
 <ul>

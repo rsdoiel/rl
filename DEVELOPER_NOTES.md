@@ -41,13 +41,13 @@ The scripts in `tools/` look on `PATH` first and then in that directory.
 
 ## Running the compiler directly
 
-The compiler reads standard input. The first datum says what the source is
-(DR-0042) and the source follows:
+The compiler reads standard input. The first datum says what the source is and the
+source follows:
 
 | first datum | the source is | the output is |
 |---|---|---|
 | `build` | a program | the Wasm module |
-| `compile` | a module | its symbol form, then the Wasm module (DR-0040) |
+| `compile` | a module | its symbol form, then the Wasm module |
 
 Anything else, or empty input, fails with `bad-mode`. The `rl` command sends
 `build` itself; the scripts in `tools/` write the datum before the source.
@@ -60,13 +60,13 @@ A module's symbol form comes first and the module starts at the first
 module may define a private `main`; the compiler then exports `_main`.
 `rl compile Name.rl` does that split and writes `Name.wasm` and `Name.symb`
 (the file must be named for its module, same case); `rl build [-o DIR] Name.rl`
-writes an application directory (DR-0047, DR-0048): the module, the closure of its
+writes an application directory: the module, the closure of its
 imports copied in flat, and an `rl.imports` with an `(app (entry Name) ...)` form
 (`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `rl run`
 takes a directory or a name (`resolve.go`): a path as given; a bare name as a
 module in the working directory, a directory there, then a directory in each
 absolute `PATH` entry; the `rl-version` check is in `openApplication`. `rl compile` reads the module's `(import ...)`
-clause, finds `rl.imports` by walking up from the source (DR-0043), and puts each
+clause, finds `rl.imports` by walking up from the source, and puts each
 import's `Name.symb` ahead of the source on the compiler's input, so compile
 imports first. The standard modules are built into `rl` (`internal/stdlib`, see
 Virtual modules below). The loader (`host.Session`) loads imports first and
@@ -76,7 +76,7 @@ The tests build the expanded compiler once per run, which takes about 100 s on
 a Raspberry Pi 5. That is why the first test to need it is slow, and why
 running tests in parallel helps little.
 
-## The source tools: test, vet and fmt (DR-0059)
+## The source tools: test, vet and fmt
 
 The three verbs read source with `internal/syntax`, not with the compiler's
 reader, which is written in rl and drops comments. `syntax` keeps comments,
@@ -93,7 +93,7 @@ blank lines and every node's line, and builds nothing to run.
   in `vet_test.go`. A check must be about something very likely wrong, never
   about layout or taste.
 - **fmt** (`internal/cli/fmt.go`, `internal/format`): the layout rules are in
-  the package comment of `format.go` and in decision 9 of DR-0059. The output
+  the package comment of `format.go`. The output
   depends only on the tree. The tests check each rule, the 80/81 column
   boundary, and that every `.rl` in the repository formats to itself and keeps
   its forms and comments. The diff for `-d` is written in Go, so no `diff`
@@ -117,7 +117,7 @@ before and after the reformat.
 (ThreadSanitizer reports "unsupported VMA range"). Run it on another machine.
 It checks the Go code only, not the WebAssembly.
 
-## Strings (DR-0049)
+## Strings
 
 A string is heap type 4: a header `(length << 8) | 4` and the bytes, always well-formed UTF-8, immutable;
 `length` is the byte count. Unit 042 holds `utf8_valid`, `make_string` and the rest; the reader (`read_string`)
@@ -128,7 +128,7 @@ the symbol names (the 16 KiB names area) and `_init` calls `make_string` on them
 stack like a quoted list. The import list gains the eight functions in `c:imports` and in `compiled_wat_test.go`,
 and the test's `readSexps` reads strings. After changing the seed or the compiler run `make`, then `go test .`.
 
-## Records, methods and interfaces (DR-0051)
+## Records, methods and interfaces
 
 A record is heap type 5: header `(n << 8) | 5`, the type descriptor at `address + 8` (a pair of the interned
 qualified name and a fixnum layout key), fields from `address + 16`. Unit 046 holds the descriptor, the checked
@@ -145,7 +145,7 @@ Names are staged in the output buffer, not the input buffer, when the loader int
 instantiated, not started, whose names fill the input buffer.
 
 
-## Virtual modules (DR-0050)
+## Virtual modules
 
 A built-in module is Go code, not a `.wasm` file. `internal/modules` holds the data (`Module`, `Export`, `Registry`,
 the key and the symbol form) and the Go side of a call (`Value`, `Call`, `Func`); `internal/stdlib` is the standard set

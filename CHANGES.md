@@ -26,7 +26,7 @@ but it is not yet a usable Lisp.
     pages for imports and exit status. The pages are also shipped as Markdown
     and as man pages.
   - `rl test`, `rl vet` and `rl fmt` work on source, after `go test`, `go vet`
-    and `gofmt` (DR-0059). Tests live in `Name_test.rl` and use the `Test`
+    and `gofmt`. Tests live in `Name_test.rl` and use the `Test`
     module.
 - **The language** has modules with imports and exports, a loader that checks
   each module's key, strings (UTF-8), records, methods and interfaces, and a
@@ -40,10 +40,10 @@ but it is not yet a usable Lisp.
   YAML front matter.
 - **A worked example** in `examples/` (a library module, its tests and a
   program that imports it), walked through in the README and run by the tests.
-- **A garbage collector** (mark and sweep, at safe points), on by default
-  (DR-0057). Modules can be unloaded and reloaded (DR-0058).
+- **A garbage collector** (mark and sweep, at safe points), on by default.
+  Modules can be unloaded and reloaded.
 - **An embedding API**: a Go program can load rl modules, call them, and add
-  modules of its own written in Go (DR-0056).
+  modules of its own written in Go.
 
 ### Known limits
 

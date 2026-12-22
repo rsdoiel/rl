@@ -47,11 +47,11 @@ Lisp all the way down to LAP. LAP stood for the Lisp Assembly Program,
 an assembly language written as s-expressions. I never had a chance to
 use a Symbolics machine but that demo stuck with me. When I eventually
 learned about Oberon Systems that Wirth designed I recognized a lot of
-commonality. At a hardware, these were single user systems, systems that
-assumed a graphics monitor, mouse, and network resources. At a software
-level these were system programmed and bootstrapped from their own
-languages. When I was looking at WAT and learning about WASM, I
-remembered what I had read about and seen demonstrated on those two
+commonality. At a hardware level, these were single user systems,
+systems that assumed a graphics monitor, mouse, and network resources.
+At a software level these were system programmed and bootstrapped from
+their own languages. When I was looking at WAT and learning about WASM,
+I remembered what I had read about and seen demonstrated on those two
 systems. What if something like that was available on a Raspberry Pi
 single board computer? Could you do something interesting from an SOC as
 limited as a Pi Zero? When Lisp Machines or Oberon Systems were invented
@@ -72,9 +72,8 @@ id="status-the-bootstrap-is-complete-i-have-a-compilable-lisp">Status:
 the bootstrap is complete, I have a compilable Lisp</h2>
 <p>The seed, written by hand in WebAssembly text, reads and evaluates
 rl. The compiler, written in rl, compiles itself to a byte-identical
-<code>.wasm</code>. A garbage collector (DR-0057) is on by default.
-Errors end the program. <code>CHANGES.md</code> lists what each release
-brought.</p>
+<code>.wasm</code>. A garbage collector is on by default. Errors end the
+program. <code>CHANGES.md</code> lists what each release brought.</p>
 <p>The seed (<code>seed/units/NNN-name.wat</code>) is assembled with
 <code>wat2wasm</code> from wabt. It imports only WASI and does not
 depend on Go. <code>contract/CONTRACT.md</code> is the one place that
@@ -236,7 +235,7 @@ copies only modules.</p>
 vet and fmt</h2>
 <p>Beside compiling and running, <code>rl</code> has three verbs for
 working on source, after <code>go test</code>, <code>go vet</code> and
-<code>gofmt</code> (DR-0059). Each takes files, directories or
+<code>gofmt</code>. Each takes files, directories or
 <code>DIR/...</code> (the directory and those below it); with none, the
 current directory.</p>
 <pre class="shell"><code>bin/rl test ./...      # run the tests of every module that has them

@@ -86,13 +86,8 @@ make &amp;&amp; make test &amp;&amp; make fixpoint</code></pre>
 <h2 id="running-the-compiler-directly">Running the compiler
 directly</h2>
 <p>The compiler reads standard input. The first datum says what the
-source is (DR-0042) and the source follows:</p>
+source is and the source follows:</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th scope="col">first datum</th>
@@ -109,7 +104,7 @@ source is (DR-0042) and the source follows:</p>
 <tr class="even">
 <td><code>compile</code></td>
 <td>a module</td>
-<td>its symbol form, then the Wasm module (DR-0040)</td>
+<td>its symbol form, then the Wasm module</td>
 </tr>
 </tbody>
 </table>
@@ -125,17 +120,17 @@ hand:</p>
 <code>rl compile Name.rl</code> does that split and writes
 <code>Name.wasm</code> and <code>Name.symb</code> (the file must be
 named for its module, same case); <code>rl build [-o DIR] Name.rl</code>
-writes an application directory (DR-0047, DR-0048): the module, the
-closure of its imports copied in flat, and an <code>rl.imports</code>
-with an <code>(app (entry Name) ...)</code> form
-(<code>imports.ReadApp</code>). The module must have a <code>main</code>
-(<code>host.HasMain</code>). <code>rl run</code> takes a directory or a
-name (<code>resolve.go</code>): a path as given; a bare name as a module
-in the working directory, a directory there, then a directory in each
+writes an application directory: the module, the closure of its imports
+copied in flat, and an <code>rl.imports</code> with an
+<code>(app (entry Name) ...)</code> form (<code>imports.ReadApp</code>).
+The module must have a <code>main</code> (<code>host.HasMain</code>).
+<code>rl run</code> takes a directory or a name
+(<code>resolve.go</code>): a path as given; a bare name as a module in
+the working directory, a directory there, then a directory in each
 absolute <code>PATH</code> entry; the <code>rl-version</code> check is
 in <code>openApplication</code>. <code>rl compile</code> reads the
 module’s <code>(import ...)</code> clause, finds <code>rl.imports</code>
-by walking up from the source (DR-0043), and puts each import’s
+by walking up from the source, and puts each import’s
 <code>Name.symb</code> ahead of the source on the compiler’s input, so
 compile imports first. The standard modules are built into
 <code>rl</code> (<code>internal/stdlib</code>, see Virtual modules
@@ -145,8 +140,8 @@ compares each module’s <code>_key</code> with the key in its
 <p>The tests build the expanded compiler once per run, which takes about
 100 s on a Raspberry Pi 5. That is why the first test to need it is
 slow, and why running tests in parallel helps little.</p>
-<h2 id="the-source-tools-test-vet-and-fmt-dr-0059">The source tools:
-test, vet and fmt (DR-0059)</h2>
+<h2 id="the-source-tools-test-vet-and-fmt">The source tools: test, vet
+and fmt</h2>
 <p>The three verbs read source with <code>internal/syntax</code>, not
 with the compiler’s reader, which is written in rl and drops comments.
 <code>syntax</code> keeps comments, blank lines and every node’s line,
@@ -168,12 +163,11 @@ a case in <code>vet_test.go</code>. A check must be about something very
 likely wrong, never about layout or taste.</li>
 <li><strong>fmt</strong> (<code>internal/cli/fmt.go</code>,
 <code>internal/format</code>): the layout rules are in the package
-comment of <code>format.go</code> and in decision 9 of DR-0059. The
-output depends only on the tree. The tests check each rule, the 80/81
-column boundary, and that every <code>.rl</code> in the repository
-formats to itself and keeps its forms and comments. The diff for
-<code>-d</code> is written in Go, so no <code>diff</code> program is
-needed.</li>
+comment of <code>format.go</code>. The output depends only on the tree.
+The tests check each rule, the 80/81 column boundary, and that every
+<code>.rl</code> in the repository formats to itself and keeps its forms
+and comments. The diff for <code>-d</code> is written in Go, so no
+<code>diff</code> program is needed.</li>
 </ul>
 <p>The compiler sources are kept formatted with
 <code>rl fmt ./...</code>. Layout does not change what the compiler
@@ -196,7 +190,7 @@ is missing.</li>
 with Raspberry Pi OS (ThreadSanitizer reports “unsupported VMA range”).
 Run it on another machine. It checks the Go code only, not the
 WebAssembly.</p>
-<h2 id="strings-dr-0049">Strings (DR-0049)</h2>
+<h2 id="strings">Strings</h2>
 <p>A string is heap type 4: a header
 <code>(length &lt;&lt; 8) | 4</code> and the bytes, always well-formed
 UTF-8, immutable; <code>length</code> is the byte count. Unit 042 holds
@@ -215,8 +209,8 @@ eight functions in <code>c:imports</code> and in
 <code>compiled_wat_test.go</code>, and the test’s <code>readSexps</code>
 reads strings. After changing the seed or the compiler run
 <code>make</code>, then <code>go test .</code>.</p>
-<h2 id="records-methods-and-interfaces-dr-0051">Records, methods and
-interfaces (DR-0051)</h2>
+<h2 id="records-methods-and-interfaces">Records, methods and
+interfaces</h2>
 <p>A record is heap type 5: header <code>(n &lt;&lt; 8) | 5</code>, the
 type descriptor at <code>address + 8</code> (a pair of the interned
 qualified name and a fixnum layout key), fields from
@@ -246,7 +240,7 @@ unload with <code>method_remove_type</code>. Names are staged in the
 output buffer, not the input buffer, when the loader interns them:
 Reload has a new module instantiated, not started, whose names fill the
 input buffer.</p>
-<h2 id="virtual-modules-dr-0050">Virtual modules (DR-0050)</h2>
+<h2 id="virtual-modules">Virtual modules</h2>
 <p>A built-in module is Go code, not a <code>.wasm</code> file.
 <code>internal/modules</code> holds the data (<code>Module</code>,
 <code>Export</code>, <code>Registry</code>, the key and the symbol form)

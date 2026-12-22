@@ -14,7 +14,7 @@ The aim is for `rl` to provide a runtime and a compiler for a Lisp-like language
 
 The seed, written by hand in WebAssembly text, reads and evaluates rl. The
 compiler, written in rl, compiles itself to a byte-identical `.wasm`. A garbage
-collector (DR-0057) is on by default. Errors end the program. `CHANGES.md`
+collector is on by default. Errors end the program. `CHANGES.md`
 lists what each release brought.
 
 The seed (`seed/units/NNN-name.wat`) is assembled with `wat2wasm` from wabt. It
@@ -204,7 +204,7 @@ the language mature. None of that is built yet: `rl build` copies only modules.
 ## Working on a module: test, vet and fmt
 
 Beside compiling and running, `rl` has three verbs for working on source, after
-`go test`, `go vet` and `gofmt` (DR-0059). Each takes files, directories or
+`go test`, `go vet` and `gofmt`. Each takes files, directories or
 `DIR/...` (the directory and those below it); with none, the current directory.
 
 ~~~shell
