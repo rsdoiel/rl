@@ -5,7 +5,7 @@
 ;   compile  a module: write its symbol form and then the Wasm module
 
 (define (c:build)
-  (c:emit (c:encode (c:generate (c:analyze-program (c:expand-program (c:read-all)))))))
+  (c:emit (c:encode (c:generate (c:analyze-program (c:expand-whole-program (c:read-all)))))))
 
 (define (c:compile)
   (let ((analyzed (c:analyze-module (c:read-all))))

@@ -36,6 +36,8 @@ func TestGolden(t *testing.T) {
 			"(define (f x)\n  (if (some-long-test-name argument-number-one argument-number-two)\n      (then-branch-here x)\n      (else-branch-here x)))\n"},
 		{"let bindings aligned, body two in",
 			"(let ((a 1) (b 2)) (f a) (g b))", "(let ((a 1) (b 2))\n  (f a)\n  (g b))\n"},
+		{"let* is laid out as let",
+			"(let* ((a 1) (b a)) (f a) (g b))", "(let* ((a 1) (b a))\n  (f a)\n  (g b))\n"},
 		{"let bindings that do not fit go one to a line",
 			"(let ((first-binding-name (compute-something-long 1 2 3)) (second-binding-name (compute-another-one 4 5 6))) body)",
 			"(let ((first-binding-name (compute-something-long 1 2 3))\n      (second-binding-name (compute-another-one 4 5 6)))\n  body)\n"},

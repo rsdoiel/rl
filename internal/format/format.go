@@ -5,12 +5,13 @@
 //
 //   - two columns of indent, 80 columns wide;
 //   - a form that fits on the line is written on it, except a define,
-//     define-macro, lambda, let or begin with more than one form in its body, a
-//     cond with more than one clause, a module, and anything that holds a
-//     comment on a line of its own or a string that spans lines: these break;
-//   - define, define-macro, lambda, let, begin and module are special forms:
-//     what comes before the body stays on the first line, the body goes two
-//     columns in under the form, one form to a line;
+//     define-macro, lambda, let, let* or begin with more than one form in its
+//     body, a cond with more than one clause, a module, and anything that
+//     holds a comment on a line of its own or a string that spans lines: these
+//     break;
+//   - define, define-macro, lambda, let, let*, begin and module are special
+//     forms: what comes before the body stays on the first line, the body goes
+//     two columns in under the form, one form to a line;
 //   - any other call that breaks puts its arguments under the first argument,
 //     one to a line (so an if has its then and else under its test, and a cond
 //     its clauses under its first clause); a list that does not start with a
@@ -38,6 +39,7 @@ var special = map[string]int{
 	"define-macro": 1,
 	"lambda":       1,
 	"let":          1,
+	"let*":         1,
 	"begin":        0,
 	"module":       1,
 }

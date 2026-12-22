@@ -184,7 +184,7 @@ func readPassCases(t *testing.T, path string) []passCase {
 
 func TestCompilerExpand(t *testing.T) {
 	runPassCases(t, "compiler/tests/100-expand.cases",
-		"(write (c:expand-program (c:read-all)))")
+		"(write (c:expand-whole-program (c:read-all)))")
 }
 
 func TestCompilerExpandModule(t *testing.T) {

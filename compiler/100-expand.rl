@@ -6,7 +6,7 @@
 ; a macro used above its definition, defined twice, or also defined or set!,
 ; are rejected here.
 
-(define c:macros (quote ())) ; (name . expander)
+(define c:macros c:builtin-macros) ; (name . expander), the built-in ones first
 (define c:seen (quote ())) ; globals used, defined or set! so far
 (define c:assigned (quote ())) ; globals the source defines or sets
 (define c:records (quote ())) ; (name (field ...)) of the module's records, newest first
@@ -43,11 +43,18 @@
            (c:fail form (quote bad-form)))
           (else #t)))
 
-; a name starting with % is reserved for what the compiler writes
+; a name starting with % is reserved for what the compiler writes; one that
+; also holds a space can only come from the compiler (c:generated?)
 (define (c:check-name name form)
   (c:cond ((not (symbol? name)) (c:fail form (quote bad-form)))
-          ((c:reserved? name) (c:fail form (quote reserved-name)))
+          ((c:and (c:reserved? name) (not (c:generated? name)))
+           (c:fail form (quote reserved-name)))
           (else name)))
+
+; a global the program may not define or set!: a built-in's name
+(define (c:check-builtin name form)
+  (let ((reason (c:builtin-reason name)))
+    (if reason (c:fail form reason) name)))
 
 (define (c:reserved? name)
   (let ((bytes (symbol->bytevector name)))
@@ -112,6 +119,7 @@
   (c:check form 3 3)
   (let ((name (c:check-name (car (cdr form)) form)))
     (c:cond ((c:memq name scope) #f)
+            ((c:builtin-reason name) (c:check-builtin name form))
             ((c:assq name c:macros) (c:fail form (quote macro-name-reused)))
             (else (c:assign name)))
     (list (quote set!) name (c:expand (car (cdr (cdr form))) scope))))
@@ -170,6 +178,7 @@
 
 (define (c:define form name value)
   (c:check-name name form)
+  (c:check-builtin name form)
   (if (c:assq name c:macros)
       (c:fail form (quote macro-name-reused))
       (c:assign name))
@@ -181,7 +190,7 @@
   (c:check form 3 0)
   (let ((target (car (cdr form))))
     (if (pair? target) #f (c:fail form (quote bad-form)))
-    (let ((name (c:check-name (car target) form)))
+    (let ((name (c:check-builtin (c:check-name (car target) form) form)))
       (c:cond ((c:assq name c:macros) (c:fail form (quote macro-defined-twice)))
               ((c:memq name c:seen)
                (c:fail form (quote macro-used-above-its-definition)))
@@ -198,6 +207,13 @@
       (list form))))
 
 (define (c:expand-program forms) (c:append-map c:top forms))
+
+; A whole program: its forms expanded, after the definitions of the built-in
+; procedures it refers to. (c:expand-program alone is for the compiler's own
+; source, which refers to none.)
+(define (c:expand-whole-program forms)
+  (let ((expanded (c:expand-program forms)))
+    (append (c:builtin-definitions) expanded)))
 
 ; A module. (c:expand-module forms) takes the source, whose one form
 ; is (module name (import ...) (export ...) form...), and gives
@@ -294,7 +310,7 @@
         name
         imports
         exports
-        (c:reverse done)
+        (append (c:builtin-definitions) (c:reverse done))
         (append (c:reverse c:method-inits) init)
         (list (c:reverse c:records)
               (c:reverse c:methods)

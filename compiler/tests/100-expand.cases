@@ -151,3 +151,83 @@
 (method P (g p) p)
 --
 (method P (g p) p)rl error 1: method-outside-module
+
+== and expands to if
+(and) (and a) (and a b c)
+--
+(#t a (if a (if b c #f) #f))
+
+== or binds each value once
+(or) (or a) (or a b)
+--
+(#f a (let ((% or a)) (if % or % or b)))
+
+== cond: clauses, else, and a clause with no body
+(cond (a 1) (b 2 3) (else 4)) (cond (a 1)) (cond (a) (b 2))
+--
+((if a (begin 1) (if b (begin 2 3) (begin 4))) (if a (begin 1)) (let ((% or a)) (if % or % or (if b (begin 2)))))
+
+== cond with else not last
+(cond (else 1) (a 2))
+--
+(cond (else 1) (a 2))rl error 1: bad-form
+
+== cond with no clauses
+(cond)
+--
+(cond)rl error 1: bad-form
+
+== cond with a clause that is not a list
+(cond x)
+--
+(cond x)rl error 1: bad-form
+
+== let* nests lets
+(let* ((a 1) (b a)) b) (let* () 1)
+--
+((let ((a 1)) (let ((b a)) b)) (let () 1))
+
+== a local may shadow a built-in macro
+(define (f or) (or 1))
+--
+((define f (lambda (or) (or 1))))
+
+== a built-in macro's name cannot be defined
+(define (cond x) x)
+--
+(define (cond x) x)rl error 1: built-in-macro-name
+
+== a built-in macro's name cannot be a program's macro
+(define-macro (and a b) a)
+--
+(define-macro (and a b) a)rl error 1: built-in-macro-name
+
+== a built-in procedure's name cannot be defined
+(define (map f l) l)
+--
+(define (map f l) l)rl error 1: built-in-procedure-name
+
+== a built-in procedure's name cannot be set!
+(set! reverse 1)
+--
+(set! reverse 1)rl error 1: built-in-procedure-name
+
+== a generated name cannot be written in source, only a plain % name is refused
+(define %x 1)
+--
+(define %x 1)rl error 1: reserved-name
+
+== a program that refers to no built-in procedure gains nothing
+(define (f x) (car x))
+--
+((define f (lambda (x) (car x))))
+
+== the definitions of the built-in procedures used come first
+(write (<= 1 2))
+--
+((define <= (lambda (a b) (not (> a b)))) (write (<= 1 2)))
+
+== a built-in procedure brings those it uses
+(member 1 (list 1))
+--
+((define equal? (lambda (a b) (if (eq? a b) (begin #t) (if (string? a) (begin (if (string? b) (if (= (string-length a) (string-length b)) (let ((loop #f)) (set! loop (lambda (i) (if (= i (string-length a)) (begin #t) (if (= (string-byte-ref a i) (string-byte-ref b i)) (begin (loop (+ i 1))) (begin #f))))) (loop 0)) #f) #f)) (if (pair? a) (begin (if (pair? b) (if (equal? (car a) (car b)) (equal? (cdr a) (cdr b)) #f) #f)) (begin #f)))))) (define member (lambda (x items) (if (null? items) (begin #f) (if (equal? x (car items)) (begin items) (begin (member x (cdr items))))))) (member 1 (list 1)))

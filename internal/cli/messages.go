@@ -39,6 +39,7 @@ var rejections = map[string]bool{
 	"after-module": true, "begin-not-last": true, "dot-in-definition": true,
 	"method-arity": true, "method-receiver": true, "named-twice": true,
 	"set-of-import": true, "set-of-primitive": true, "unknown-method": true,
+	"built-in-macro-name": true, "built-in-procedure-name": true,
 }
 
 /** compileMessage words what the compiler wrote when it refused a source.
