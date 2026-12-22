@@ -1,5 +1,12 @@
 # Changes
 
+## v0.0.2 — unreleased
+
+### Added
+
+- `rl version` and `rl license`, verbs that work as `-v` and `-l` do, beside
+  `rl help` and `-h`.
+
 ## v0.0.1 — 2026-12-21
 
 The first release. rl is a concept-stage experiment: the bootstrap is complete,

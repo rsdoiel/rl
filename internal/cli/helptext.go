@@ -34,6 +34,10 @@ author: R. S. Doiel
 
 {app_name} help [index | TOPIC]
 
+{app_name} version
+
+{app_name} license
+
 {app_name} -h | -v | -l
 
 # DESCRIPTION
@@ -79,6 +83,12 @@ fmt
 
 help
 : show this page, the list of topics (help index) or one topic's page
+
+version
+: display the version and the release hash, as -v does
+
+license
+: display the license, as -l does
 
 # OPTIONS
 

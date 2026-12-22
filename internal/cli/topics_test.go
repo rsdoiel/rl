@@ -53,7 +53,7 @@ func TestEveryWayToAskForATopic(t *testing.T) {
 // Every verb answers -h with its own page, before it reads any argument.
 func TestEveryVerbHasItsPage(t *testing.T) {
 	for _, verb := range verbs {
-		if verb == "help" {
+		if verb == "help" || verb == "version" || verb == "license" {
 			continue
 		}
 		code, out, errs := run(t, "", "", verb, "-h")
@@ -65,7 +65,7 @@ func TestEveryVerbHasItsPage(t *testing.T) {
 
 func TestEveryVerbIsATopic(t *testing.T) {
 	for _, verb := range verbs {
-		if verb == "help" {
+		if verb == "help" || verb == "version" || verb == "license" {
 			continue
 		}
 		found := false

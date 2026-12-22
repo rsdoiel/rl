@@ -43,6 +43,11 @@ func TestRun(t *testing.T) {
 		{"version", "", "", []string{"--version"}, 0, "rl ", ""},
 		{"license", "", "", []string{"-l"}, 0, "expressly reserved by R. S. Doiel", ""},
 		{"help", "", "", []string{"-h"}, 0, "EXIT STATUS", ""},
+		{"help verb", "", "", []string{"help"}, 0, "EXIT STATUS", ""},
+		{"version verb", "", "", []string{"version"}, 0, "rl " + rl.Version, ""},
+		{"license verb", "", "", []string{"license"}, 0, "expressly reserved by R. S. Doiel", ""},
+		{"version verb with an argument", "", "", []string{"version", "x"}, 2, "", "version takes no arguments"},
+		{"license verb with an argument", "", "", []string{"license", "x"}, 2, "", "license takes no arguments"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			code, stdout, stderr := run(t, c.source, c.input, c.args...)

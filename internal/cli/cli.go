@@ -60,23 +60,39 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	if err := flags.Parse(args); err != nil {
 		return fail(exitUsage, "%v", err)
 	}
+	showVersion := func() int {
+		fmt.Fprintf(stdout, "%s %s %s\n", appName, rl.Version, rl.ReleaseHash)
+		return exitOK
+	}
+	showLicense := func() int {
+		fmt.Fprint(stdout, rl.LicenseText)
+		return exitOK
+	}
 	switch {
 	case help:
 		return helpVerb(appName, flags.Args(), stdout, fail)
 	case version:
-		fmt.Fprintf(stdout, "%s %s %s\n", appName, rl.Version, rl.ReleaseHash)
-		return exitOK
+		return showVersion()
 	case license:
-		fmt.Fprint(stdout, rl.LicenseText)
-		return exitOK
+		return showLicense()
 	}
 	verb := ""
 	rest := flags.Args()
 	if len(rest) > 0 && slices.Contains(verbs, rest[0]) {
 		verb, rest = rest[0], rest[1:]
 	}
-	if verb == "help" {
+	// help, version and license are the options -h, -v and -l as verbs
+	switch verb {
+	case "help":
 		return helpVerb(appName, rest, stdout, fail)
+	case "version", "license":
+		if len(rest) != 0 {
+			return fail(exitUsage, "%s takes no arguments", verb)
+		}
+		if verb == "version" {
+			return showVersion()
+		}
+		return showLicense()
 	}
 	if verb != "" && isHelp(rest) {
 		return showHelp(stdout, appName, verb, fail)
@@ -147,7 +163,7 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 }
 
 // verbs are the words rl takes before its arguments.
-var verbs = []string{"compile", "build", "run", "test", "vet", "fmt", "help"}
+var verbs = []string{"compile", "build", "run", "test", "vet", "fmt", "help", "version", "license"}
 
 // helpVerb is rl help [index | TOPIC], and -help with the same arguments.
 func helpVerb(appName string, args []string, stdout io.Writer, fail func(int, string, ...any) int) int {

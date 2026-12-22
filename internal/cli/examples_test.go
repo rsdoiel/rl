@@ -126,7 +126,7 @@ func TestTutorial(t *testing.T) {
 		{"a file that cannot be created", "", []string{"run", prog, "-o", filepath.Join(dir, "no", "such", "toc.md"), readmeFile}, 73, "", "no such file or directory\n"},
 		{"depth 0", "", []string{"run", prog, "-depth", "0", readmeFile}, 2, "", usage},
 		{"two files", "", []string{"run", prog, readmeFile, manualFile}, 2, "", usage},
-		{"standard input", string(changes), []string{"run", prog, "-depth", "2"}, 0, "- [Changes](#changes)\n  - [v0.0.1 ", ""},
+		{"standard input", string(changes), []string{"run", prog, "-depth", "2"}, 0, "- [Changes](#changes)\n  - [v0.", ""},
 		{"build", "", []string{"build", "-o", app, mdtoc}, 0, "", ""},
 		{"run the build", "", []string{"run", app, "-depth", "2", manualFile}, 0, "  - [Quick Start](#quick-start)\n", ""},
 	}

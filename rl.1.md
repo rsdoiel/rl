@@ -29,6 +29,10 @@ rl fmt [-list] [-d] [PATH ...]
 
 rl help [index | TOPIC]
 
+rl version
+
+rl license
+
 rl -h | -v | -l
 
 # DESCRIPTION
@@ -74,6 +78,12 @@ fmt
 
 help
 : show this page, the list of topics (help index) or one topic's page
+
+version
+: display the version and the release hash, as -v does
+
+license
+: display the license, as -l does
 
 # OPTIONS
 
