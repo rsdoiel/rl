@@ -172,12 +172,16 @@ func (s *Session) register(m modules.Module) error {
  */
 func (s *Session) Register(m Module) error { return s.register(m.internal()) }
 
-/** Close ends the session. Loaded modules go with it.
+/** Close ends the session. Loaded modules go with it, and so does every
+ * file a program opened with Os.open or Os.create and left open.
  *
  * Example:
  *   defer s.Close()
  */
-func (s *Session) Close() { s.h.Close() }
+func (s *Session) Close() {
+	s.env.CloseFiles()
+	s.h.Close()
+}
 
 // finish turns an error of the host into the public one; a request to exit
 // (Os.exit) is an *ExitError, once.

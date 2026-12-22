@@ -3,7 +3,6 @@ package stdlib
 import (
 	"errors"
 	"io"
-	"strings"
 	"syscall"
 
 	"github.com/rsdoiel/rl/internal/modules"
@@ -12,28 +11,21 @@ import (
 // ioChunk is the most one Io.read gives, whatever count a program asks for.
 const ioChunk = 1 << 20
 
-// ioFile is what an Io.File record stands for: a reader, a writer, or both.
+// ioFile is what an Io.File record stands for: a reader or a writer, and for
+// an opened file the closer. A standard stream (std) is never closed.
 type ioFile struct {
-	r io.Reader
-	w io.Writer
+	r      io.Reader
+	w      io.Writer
+	c      io.Closer
+	std    bool
+	closed bool
 }
 
-// ioModule is Io: the standard handles as records of one type, the
-// Reader and Writer interfaces, and procedures over any reader or writer.
+// ioModule is Io: the standard handles and opened files as records of one
+// type, the Reader, Writer and Closer interfaces, and procedures over any
+// reader or writer. The records index env's file table.
 func ioModule(env *Env) modules.Module {
-	// the table a record's id indexes: 0 standard input, 1 output, 2 error
-	in, out, errs := env.Stdin, env.Stdout, env.Stderr
-	if in == nil {
-		in = strings.NewReader("")
-	}
-	if out == nil {
-		out = io.Discard
-	}
-	if errs == nil {
-		errs = io.Discard
-	}
-	files := []ioFile{{r: in}, {w: out}, {w: errs}}
-
+	// fileOf gives the entry of an Io.File; a closed file is error 21 (EBADF).
 	fileOf := func(v modules.Value) (*ioFile, error) {
 		id, err := v.Field(0)
 		if err != nil {
@@ -43,8 +35,12 @@ func ioModule(env *Env) modules.Module {
 		if err != nil {
 			return nil, err
 		}
+		files := env.table()
 		if n < 0 || n >= int64(len(files)) {
 			return nil, badRange(id) // a record the program made up
+		}
+		if files[n].closed {
+			return nil, modules.Errno(syscall.EBADF)
 		}
 		return &files[n], nil
 	}
@@ -163,10 +159,25 @@ func ioModule(env *Env) modules.Module {
 				}
 				return c.Int(int64(len(b)))
 			}},
+			{Generic: "close", Fn: func(c *modules.Call, args []modules.Value) (modules.Value, error) {
+				f, err := fileOf(args[0])
+				if err != nil {
+					return modules.Value{}, err // closed already: EBADF
+				}
+				if f.std || f.c == nil {
+					return modules.Value{}, modules.Errno(syscall.EBADF) // a standard stream stays open
+				}
+				f.closed = true
+				if err := f.c.Close(); err != nil {
+					return modules.Value{}, modules.Errno(err)
+				}
+				return c.Bool(true), nil
+			}},
 		}}},
 		Interfaces: []modules.Interface{
 			{Name: "Reader", Methods: []modules.Sig{{Name: "read", Argc: 2}}},
 			{Name: "Writer", Methods: []modules.Sig{{Name: "write", Argc: 2}}},
+			{Name: "Closer", Methods: []modules.Sig{{Name: "close", Argc: 1}}},
 		},
 		Exports: []modules.Export{
 			{Name: "stdin", Argc: 0, Fn: handle(0)},

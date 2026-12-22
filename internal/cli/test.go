@@ -227,6 +227,7 @@ func testModule(file string, opts testOptions, deadline time.Time, stdout, stder
 	defer s.Close()
 	state := testmod.New()
 	env := &stdlib.Env{Stdout: &out, Stderr: &errs}
+	defer env.CloseFiles()
 	reg := modules.NewRegistry()
 	for _, m := range append(stdlib.All(env), state.Module()) {
 		if err := s.Register(m); err != nil {
