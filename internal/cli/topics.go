@@ -342,15 +342,20 @@ With several files, the highest code.
 `},
 	{"imports", 7, "rl.imports, application directories and how a module is found", `# DESCRIPTION
 
-A module's imports are named in its (import ...) clause. rl.imports says where
-each imported module's compiled files are:
+A module's imports are named in its (import ...) clause. rl.imports maps each
+imported module to the **directory** that holds its compiled files, Name.wasm
+and Name.symb, not to the files themselves:
 
-    (imports (Text "lib/Text") (Calc "vendor/Calc"))
+    (imports (Greet "../lib") (Calc "vendor/calc"))
+
+Here Greet is read from ../lib/Greet.symb and ../lib/Greet.wasm, and Calc from
+vendor/calc/Calc.symb and vendor/calc/Calc.wasm. The directory need not be
+named for the module, and one directory can hold several modules.
 
 **compile** finds rl.imports in the source's directory or the nearest one
 above it. A relative path is relative to the directory holding rl.imports. The
 standard modules (Os, Io, Path, Strings, Fmt) are built into {app_name} and
-need no entry.
+need no entry. examples/ in the source repository has a worked example.
 
 # APPLICATION DIRECTORIES
 

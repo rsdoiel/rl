@@ -31,6 +31,8 @@ but it is not yet a usable Lisp.
 - **The language** has modules with imports and exports, a loader that checks
   each module's key, strings (UTF-8), records, methods and interfaces, and a
   standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
+- **A worked example** in `examples/` (a library module, its tests and a
+  program that imports it), walked through in the README and run by the tests.
 - **A garbage collector** (mark and sweep, at safe points), on by default
   (DR-0057). Modules can be unloaded and reloaded (DR-0058).
 - **An embedding API**: a Go program can load rl modules, call them, and add

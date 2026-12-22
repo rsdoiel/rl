@@ -40,6 +40,7 @@ conventions of compiled modules.
     internal/testmod/      the Test module and the runner of rl test
     internal/vet/          the checks of rl vet
     internal/format/       the layout of rl fmt
+    examples/              a library module, its tests and a program that imports it
 
 ## Try it
 
@@ -55,6 +56,69 @@ work, since `make` first has to build the two modules the command embeds.
 `(write-error ...)` to standard error. `bin/rl -h` is the manual page, and
 `bin/rl help index` lists the topics, one page each (`bin/rl help exit-status`
 for the exit codes).
+
+## A program in modules
+
+rl is used much as Go is: write modules, compile them ahead of time, import
+one from another, and build a program. There is no REPL yet. The files below
+are in `examples/`, and a Go test (`internal/cli/examples_test.go`) runs every
+step of this walkthrough.
+
+    examples/
+      lib/Greet.rl         a library module
+      lib/Greet_test.rl    its tests
+      hello/Hello.rl       a program module: it has a main
+      hello/rl.imports     says where Greet's compiled files are
+
+`Greet` imports the built-in `Strings` module and exports two procedures:
+
+    (module Greet
+      (import Strings)
+      (export greeting shout)
+      ; greeting is "Hello, NAME!".
+      (define (greeting name) (string-append "Hello, " name "!"))
+      ; shout is the greeting in capitals.
+      (define (shout name) (Strings.to-upper (greeting name))))
+
+`Hello` imports `Greet` and the built-in `Os`. Its `main` greets each name on
+the command line, or the world:
+
+    (module Hello
+      (import Greet Os)
+      ; greet-all writes a greeting for each name, one to a line.
+      (define (greet-all names)
+        (if (null? names)
+            #t
+            (begin (write-string (Greet.greeting (car names)))
+              (write-string "\n")
+              (greet-all (cdr names)))))
+      (define (main)
+        (let ((names (Os.args)))
+          (greet-all (if (null? names) (list "world") names)))))
+
+`hello/rl.imports` maps `Greet` to the **directory** that holds `Greet.wasm`
+and `Greet.symb`, relative to the `rl.imports` file. The built-in modules need
+no entry.
+
+    (imports (Greet "../lib"))
+
+Test and compile the library, then compile and run the program. `rl run` loads
+the compiled modules; it compiles nothing.
+
+    cd examples
+    rl test ./...                # ok  Greet
+    rl compile lib/Greet.rl      # writes lib/Greet.wasm and lib/Greet.symb
+    rl compile hello/Hello.rl    # imports must be compiled first
+    rl run hello/Hello Ada       # Hello, Ada!
+
+`rl build` makes an application directory holding the program and every module
+it imports, with an `rl.imports` that names its entry. It runs from anywhere:
+
+    rl build -o hello-app hello/Hello.rl
+    rl run hello-app             # Hello, world!
+
+A built program is a directory run with `rl run`, not a single executable.
+`rl help imports` says how `rl.imports` is found and how `run` finds a name.
 
 ## Working on a module: test, vet and fmt
 
