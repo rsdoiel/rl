@@ -227,7 +227,11 @@ func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.
  *   ok, err := HasMain(ctx, wasm)
  */
 func HasMain(ctx context.Context, wasm []byte) (bool, error) {
-	rt := wazero.NewRuntime(ctx)
+	// The same features as every other runtime here: compiled code makes tail
+	// calls (return_call_indirect), which a default runtime refuses.
+	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+		WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall).
+		WithCompilationCache(cache))
 	defer rt.Close(ctx)
 	compiled, err := rt.CompileModule(ctx, wasm)
 	if err != nil {
