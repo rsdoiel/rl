@@ -291,6 +291,7 @@ text read_print "(1 (2 3))" => "(1 (2 3))"
 
 The [user manual](user_manual.md) gathers the manual pages for every verb
 and concept.
+
 ## License
 
 BSD-3-Clause, copyright R. S. Doiel. See [LICENSE](LICENSE).
