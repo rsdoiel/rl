@@ -59,4 +59,14 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 
 ## GitHub
 
-- [ ] Literate programming for rl: write rl as Markdown, with the code in annotated code fences, so one `.md` file is both the documentation and the source. The rl tools would read the fences (the annotation saying which are rl code, and which module or file each belongs to) to compile, test, vet and format, as they do `.rl` files today. An idea, not designed: how fences are annotated, whether a module may span several fences or files, and how `rl fmt` rewrites code inside a Markdown file all need deciding
+- [ ] issue #2 Literate programming for rl
+      Write rl as Markdown, with the code in annotated code fences, so one `.md` file is both the documentation
+      and the source. The rl tools would read the fences (the annotation saying which are rl code, and which
+      module or file each belongs to) to compile, test, vet and format, as they do `.rl` files today. An idea,
+      not designed: how fences are annotated, whether a module may span several fences or files, and how `rl fmt`
+      rewrites code inside a Markdown file all need deciding
+- [ ] issue #1 Resource support
+      Programs commonly rely on resources, example help documents, images and other media assets.
+      When we build an rl program, those resources should be copied into the built directory where the app lives.
+      The resources should be identified by the app metadata such that they can be made available to the program
+      regardless of where the built directory lives. 

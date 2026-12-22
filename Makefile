@@ -27,7 +27,7 @@ DOCS = $(wildcard *.?.md)
 # tools/build-wasm writes runtime.wasm beside this one
 WASM = internal/host/wasm/compiler.wasm
 
-.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall website publish \
+.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall website publish status refresh save \
 	setup_dist distribute_docs check-go-version check-committed check-release check-dist release
 
 all: seed rl
@@ -135,6 +135,18 @@ website: .FORCE
 
 publish: website .FORCE
 	./publish.bash
+
+status:
+	git status
+
+refresh:
+	git fetch origin
+	git pull origin $(BRANCH)
+
+# save commits the tracked changes and pushes the branch: make save msg="..."
+save:
+	@if [ "$(msg)" != "" ]; then git commit -am "$(msg)"; else git commit -am "Quick Save"; fi
+	git push origin $(BRANCH)
 
 # Release (workspace DR-0012, DR-0013), ported from knowledge. The flow:
 # edit and commit codemeta.json and the sources, push, make generate, commit the
