@@ -32,7 +32,7 @@ About this software
 
 ## rl 0.0.1
 
-First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt; rl help index lists a manual page for each verb and topic. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. A Go program can embed rl. Errors end the program.
+First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt; rl help index lists a manual page for each verb and topic. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. Every program has cond, and, or, let* and the usual list procedures, and can open, create and close files. A Go program can embed rl. A tutorial, a user manual and a reference for the built-in modules (rl help modules) are included. Errors end the program.
 
 ## Authors
 
@@ -62,6 +62,7 @@ Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small 
 - Go >= 1.27.5
 - wabt >= 1.0.36 (wat2wasm, development time only)
 - wasmtime >= 48.0.11 (development time only)
+- Pandoc >= 3 (development time only)
 
 
 ## Software Suggestions

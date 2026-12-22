@@ -137,9 +137,11 @@ compile imports first. The standard modules are built into
 below). The loader (<code>host.Session</code>) loads imports first and
 compares each module’s <code>_key</code> with the key in its
 <code>.symb</code> file.</p>
-<p>The tests build the expanded compiler once per run, which takes about
-100 s on a Raspberry Pi 5. That is why the first test to need it is
-slow, and why running tests in parallel helps little.</p>
+<p>The tests expand the compiler’s macros with the seed, which takes a
+few minutes on a Raspberry Pi 5, and keep the result in
+<code>build/expanded-&lt;hash&gt;.rl</code>, the hash of the seed,
+driver and source. Only the first run after a change to those is slow;
+the independent test cases run in parallel.</p>
 <h2 id="the-source-tools-test-vet-and-fmt">The source tools: test, vet
 and fmt</h2>
 <p>The three verbs read source with <code>internal/syntax</code>, not

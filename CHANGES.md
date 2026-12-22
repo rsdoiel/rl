@@ -52,6 +52,8 @@ but it is not yet a usable Lisp.
   YAML front matter.
 - **A worked example** in `examples/` (a library module, its tests and a
   program that imports it), walked through in the README and run by the tests.
+- **A tutorial** (`tutorial.md`): a Markdown table of contents in two modules,
+  `Toc` and `MdToc` in `examples/`; the tests run every command it shows.
 - **A garbage collector** (mark and sweep, at safe points), on by default.
   Modules can be unloaded and reloaded.
 - **An embedding API**: a Go program can load rl modules, call them, and add

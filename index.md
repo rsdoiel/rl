@@ -33,6 +33,10 @@ cmd/rlharness/         command line for the harness
 cmd/rl/                compile and run a program
 internal/cli/          the command line of rl
 internal/host/         compile and run with wazero; embeds the two modules
+compiler/              the compiler, written in rl, and its test cases
+internal/imports/      reads rl.imports and symbol files
+internal/modules/      the data behind a built-in (virtual) module
+internal/stdlib/       the built-in modules Os, Io, Path, Strings and Fmt
 tools/build-wasm       build the modules rl embeds
 tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
 testdata/              a hand-written stand-in for a compiled module
@@ -290,7 +294,7 @@ text read_print "(1 (2 3))" => "(1 (2 3))"
 ## Documents
 
 The [user manual](user_manual.md) gathers the manual pages for every verb
-and concept.
+and concept. [INSTALL.md](INSTALL.md) says how to install rl.
 
 ## License
 

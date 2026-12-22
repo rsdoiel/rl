@@ -49,6 +49,12 @@ not wait.
 (write VALUE) and (write-bytevector BYTES) go to standard output;
 (write-error VALUE) goes to standard error.
 
+Every program and module has the forms **cond** (without =>), **and**, **or**
+and **let***, and the procedures map, for-each, filter, reverse, member, assoc,
+equal?, <= and >=. map and for-each take one list or more; equal? compares pairs
+and strings by their contents and everything else as eq? does. A program cannot
+redefine or set! any of these names.
+
 A program in modules is compiled, built and run with the verbs, and its source
 is tested, vetted and laid out with the others. Each verb has a page of its
 own: {app_name} help VERB, or {app_name} VERB -h.
