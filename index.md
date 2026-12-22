@@ -287,6 +287,9 @@ text read_print "(1 (2 3))" => "(1 (2 3))"
 
 ## Documents
 
+The [user manual](user_manual.md) gathers the manual pages for every verb
+and concept.
+
 The design brief, decision records and the spike report live in the
 Laboratory workspace under `agents/projects/rl/`, not in this repository.
 
