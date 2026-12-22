@@ -1,12 +1,16 @@
 # Robert's Lisp
 
-I like lisps but I never got a chance to use them professionally. One concept from my exposure to list is that Lisp let's build a programming language to solve the problem at hand. `rl` is Robert's Lisp. It is an experiment to better understand and explore Lisps. Is is built on a portable runtime.  **rl** programs can can run on common CPU like common CPU like ARM, Intel. It runs on common operating systems like Raspberry Pi OS (Linux) and macOS. It can run in a web browser.
+I like lisps but I never got a chance to use them professionally. A concept I first encountered writing Lisp was your program defines a Lisp such that you can solve the problem at hand. `rl`, Robert's Lisp, is my experiment to better understand and explore Lisps. It is built on a portable runtime. The module system in `rl` uses WASM files alongside a symbol file made of s-expressions. A built program is a directory holding its modules' WASM and symbol files and an `rl.imports` naming its entry.
 
-What got me thinking about Lisps again was WAT. It's syntax style looks like a Lisp. I remember seeing a Symbolic machine when my causin work for them and he showed me the Genera operating systems and how it was Lisp all the way down. The question that kept coming back to me was could you build a Lisp from WAT? If so could I build a Lisp with the features I wanted?
+The `rl` command is a toolbox including a compiler, builder and runner among other abilities. `rl` is written in Go and includes a small set of virtual modules for writing software (Os, Io, Path, Strings and Fmt). These are inspired by Go's standard packages, and the module system by Oberon's.
 
-The aim is for `rl` to provide a runtime, an interpreter with incremental and full compilation to WASM. Eventually I hope to include an interactive development environment based on ideas I liked from Oberon. Not all of this is built yet. It's an experiment after all. Status lists are below.
+The **rl** command supports Raspberry Pi OS as its native environment, but because Go easily cross-compiles, releases are built for macOS, Windows and Linux on common CPUs like aarch64 and amd64. It has been tested on Raspberry Pi OS and macOS; Windows is not yet tested.
 
-## Status: the bootstrap is complete, not yet a usable Lisp
+What got me thinking about Lisps again was WAT. Its syntax style looks a lot like a Lisp. When I was young I remember seeing a Symbolics machine. My cousin showed me how it worked, how the operating system was Lisp all the way down to a Lisp-like assembly notation. I never had a chance to use a Symbolics machine but that demo stuck with me. When I eventually learned about Oberon Systems that Wirth designed I recognized a lot of commonality. A single user system, a system that assumed a graphics monitor, mouse, and network resources. When I was looking at WAT and learning about WASM, I remembered what I had read about and seen demonstrated on those two systems. What if something like that was available on a Raspberry Pi SOC? Could you do something interesting from an SOC as limited as a Pi Zero? When Lisp or Oberon was invented there was prior art but computers were not yet commodity items and we didn't yet have as many standardized protocols. Much less needs to be invented today to explore the possibilities of a path less traveled back then.
+
+The aim is for `rl` to provide a runtime and a compiler for a Lisp-like language that emphasizes modularity and structure. Rather than focus on compiling to native code in a.out, ELF or another format, why not focus on something portable like WASM? With that I think I can build an interactive environment, written in `rl`, that provides a REPL, TUI or other environment similar to Oberon's. Not all of this is built yet. It's an experiment after all. Status lists are below.
+
+## Status: the bootstrap is complete, I have a compilable Lisp
 
 The seed, written by hand in WebAssembly text, reads and evaluates rl. The
 compiler, written in rl, compiles itself to a byte-identical `.wasm`. A garbage
@@ -136,10 +140,21 @@ clause; each `(define (test-NAME t) ...)` is a test. It is compiled together
 with its module, so a test can reach private definitions, and it is never part
 of `compile`, `build` or `run`.
 
-    (module Calc
+The tests of `Greet`, `examples/lib/Greet_test.rl`:
+
+    (module Greet
       (import Test)
-      (define (test-twice t)
-        (if (= (twice 3) 6) #t (Test.error t "twice 3 is not 6"))))
+      (define (test-greeting t)
+        (if (Strings.equal (greeting "rl") "Hello, rl!")
+            #t
+            (Test.error t "greeting is wrong")))
+      (define (test-shout t)
+        (if (Strings.equal (shout "rl") "HELLO, RL!")
+            #t
+            (Test.error t "shout is wrong"))))
+
+The test file can use what its module imports (`Strings` here) without
+importing it again.
 
 `t` takes `Test.error`, `Test.fatal`, `Test.log`, `Test.fail`, `Test.fail-now`,
 `Test.failed?` and `Test.skip`. The output reads like `go test`; `-v` lists
