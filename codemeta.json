@@ -23,7 +23,7 @@
     "self-hosting"
   ],
   "name": "rl",
-  "license": "https://www.gnu.org/licenses/agpl-3.0.txt",
+  "license": "https://opensource.org/licenses/BSD-3-Clause",
   "programmingLanguage": [
     "Go >= 1.27.5",
     "WebAssembly text format (WAT)"

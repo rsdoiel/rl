@@ -2,7 +2,7 @@
 title: rl-test
 section: 1
 header: user manual
-footer: version 0.0.1 bfabc7a
+footer: version 0.0.1 d6b850b
 date: 2026-12-21
 author: R. S. Doiel
 ---

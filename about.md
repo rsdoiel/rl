@@ -11,7 +11,7 @@ authors:
 
 repository_code: https://github.com/rsdoiel/rl
 version: 0.0.1
-license_url: https://www.gnu.org/licenses/agpl-3.0.txt
+license_url: https://opensource.org/licenses/BSD-3-Clause
 
 programming_language:
   - Go >= 1.27.5
@@ -45,7 +45,7 @@ First release. The seed, written by hand in WebAssembly text, and the compiler, 
 
 Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.
 
-- [License](https://www.gnu.org/licenses/agpl-3.0.txt)
+- [License](https://opensource.org/licenses/BSD-3-Clause)
 - [Code Repository](https://github.com/rsdoiel/rl)
   - [Issue Tracker](https://github.com/rsdoiel/rl/issues)
 

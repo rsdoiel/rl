@@ -41,7 +41,7 @@ func TestRun(t *testing.T) {
 		{"unknown option", "", "", []string{"-x"}, 2, "", "rl: "},
 		{"missing file", "", "", []string{"no-such.rl"}, 66, "", "no-such.rl"},
 		{"version", "", "", []string{"--version"}, 0, "rl ", ""},
-		{"license", "", "", []string{"-l"}, 0, "Affero", ""},
+		{"license", "", "", []string{"-l"}, 0, "expressly reserved by R. S. Doiel", ""},
 		{"help", "", "", []string{"-h"}, 0, "EXIT STATUS", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

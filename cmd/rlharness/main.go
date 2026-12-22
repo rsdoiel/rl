@@ -102,7 +102,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "rlharness %s %s\n", rl.Version, rl.ReleaseHash)
 		return exitOK
 	case license:
-		fmt.Fprintln(stdout, "GNU Affero General Public License, version 3. See the LICENSE file.")
+		fmt.Fprintln(stdout, "BSD-3-Clause, copyright R. S. Doiel. See the LICENSE file.")
 		return exitOK
 	}
 	if fs_.NArg() < 2 {

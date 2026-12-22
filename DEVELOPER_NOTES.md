@@ -1,7 +1,7 @@
 ---
 title: "rl developer notes"
 date: 2026-12-17
-license: AGPL-3.0
+license: BSD-3-Clause
 ---
 
 # Developer notes

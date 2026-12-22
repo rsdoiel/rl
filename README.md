@@ -292,4 +292,4 @@ Laboratory workspace under `agents/projects/rl/`, not in this repository.
 
 ## License
 
-AGPL-3.0. See `LICENSE`.
+BSD-3-Clause, copyright R. S. Doiel. See [LICENSE](LICENSE).

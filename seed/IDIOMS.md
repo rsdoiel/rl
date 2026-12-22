@@ -2,7 +2,7 @@
 title: "WAT idiom sheet for the rl seed"
 status: draft
 date: 2026-12-16
-license: AGPL-3.0
+license: BSD-3-Clause
 ---
 
 # WAT idiom sheet
