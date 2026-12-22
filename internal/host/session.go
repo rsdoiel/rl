@@ -24,8 +24,7 @@ const (
 	outbuf = 0x4100
 )
 
-// Stale says a loaded module holds the cell of an import that was loaded again
-// (DR-0044).
+// Stale says a loaded module holds the cell of an import that was loaded again.
 type Stale struct {
 	Module     string // the importer, still running the old code
 	Import     string // the module that was loaded again
@@ -39,20 +38,20 @@ type loadedModule struct {
 	gen  int            // which load of its name this is
 	held map[string]int // the generation of each import when this module loaded
 
-	slotFirst, slotN int    // the table slots its procedures took (DR-0058)
+	slotFirst, slotN int    // the table slots its procedures took
 	rootCell         uint64 // the cell its _init put on gc_roots, 0 if none
 }
 
 // retiredModule is a module that Unload or Reload took out of use. It keeps its
 // instance, slots and root until a collection finds nothing that reaches one of
-// its procedures; then retire frees them (DR-0058).
+// its procedures; then retire frees them.
 type retiredModule struct {
 	name string
 	m    *loadedModule
 }
 
-/** Session is one runtime with modules loaded into it, one after another
- * (DS-0001). Sessions are not safe for use from several goroutines.
+/** Session is one runtime with modules loaded into it, one after another.
+ * Sessions are not safe for use from several goroutines.
  *
  * Example:
  *   s, err := NewSession(ctx, nil, os.Stdout, os.Stderr)
@@ -64,8 +63,8 @@ type Session struct {
 	runtime     api.Module
 	loaded      map[string]*loadedModule
 	gens        map[string]int            // loads of each name so far
-	virtual     map[string]modules.Module // registered virtual modules (DR-0050)
-	types       map[string]typeInfo       // registered record types by qualified name (DR-0053)
+	virtual     map[string]modules.Module // registered virtual modules
+	types       map[string]typeInfo       // registered record types by qualified name
 	loadedTypes map[string]typeInfo       // descriptors made for the record types of loaded modules
 	count       int
 	retired     []retiredModule
@@ -114,7 +113,7 @@ type Config struct {
 	Stderr      io.Writer
 	MemoryPages uint32
 	// NoGC turns the collector off. By default the runtime collects at its safe
-	// points when the allocator asks, and between calls from the host (DR-0057).
+	// points when the allocator asks, and between calls from the host.
 	NoGC bool
 	// GCLimit is the bytes allocated between collections; 0 keeps the runtime's
 	// 1 MiB (a test sets it small to collect often)
@@ -238,7 +237,7 @@ func (s *Session) collect() {
 
 // Retired gives the names of the modules that were unloaded or replaced and
 // are still held, by a closure or a stale importer, or because no collection
-// has run since (DR-0058).
+// has run since.
 func (s *Session) Retired() []string {
 	var names []string
 	for _, r := range s.retired {
@@ -274,7 +273,7 @@ func (s *Session) Collect() error {
 // another retired module that is itself reached); those get their roots back
 // and the mark runs again until no more come back. What is left is
 // unreachable: the sweep frees its cells, and its slots and instance are given
-// back (DR-0058). It reports false if no memory could be had for the mark.
+// back. It reports false if no memory could be had for the mark.
 func (s *Session) collectNow() (bool, error) {
 	if len(s.retired) == 0 {
 		ok, err := s.call("gc_collect")
@@ -369,7 +368,7 @@ func (s *Session) slotsMarked(m *loadedModule) bool {
 }
 
 // makeType makes a record type descriptor and roots it: nothing in the runtime
-// refers to it until a record does (DR-0057, decision 5).
+// refers to it until a record does.
 func (s *Session) makeType(name, key uint64) (uint64, error) {
 	desc, err := s.call("make_type", name, key)
 	if err != nil {
@@ -382,7 +381,7 @@ func (s *Session) makeType(name, key uint64) (uint64, error) {
 }
 
 // guarded runs f and, after a trap, puts the stack back to its depth before
-// the call (DS-0001), so loaded modules keep their roots.
+// the call, so loaded modules keep their roots.
 func (s *Session) guarded(f func() error) error {
 	depth, err := s.call("stack_depth")
 	if err != nil {
@@ -413,7 +412,7 @@ func (s *Session) guarded(f func() error) error {
 
 /** Load loads a compiled module: its imports must already be loaded with the
  * keys it was compiled against. A name that is loaded cannot be loaded again;
- * unload it first (DR-0044).
+ * unload it first.
  *
  * Parameters:
  *   symbols ([]byte) — the module's symbol form (Name.symb)
@@ -481,7 +480,7 @@ func (s *Session) prepare(form imports.Form, module []byte) (map[string]int, api
 }
 
 // start runs _init of a prepared module and records it as loaded. The slots it
-// takes and the root cell it adds are read around _init (DR-0058).
+// takes and the root cell it adds are read around _init.
 func (s *Session) start(form imports.Form, held map[string]int, mod api.Module) ([]Stale, error) {
 	calls := s.runtime.ExportedGlobal("slot_calls").Get()
 	head, _ := s.call("roots_head")
@@ -507,7 +506,7 @@ func (s *Session) start(form imports.Form, held map[string]int, mod api.Module) 
 	}
 	// _init leaves the module's own cells on the stack as roots until it ends;
 	// its root list has them now, and a word left here would keep the module's
-	// procedures alive for good (DR-0058)
+	// procedures alive for good
 	if _, err := s.call("stack_reset", depth); err != nil {
 		mod.Close(s.ctx)
 		return nil, fmt.Errorf("loading %s: %w", form.Name, err)
@@ -544,7 +543,7 @@ func (s *Session) staleOf(name string) []Stale {
 	return stale
 }
 
-/** Reload replaces a loaded module with a new version (DR-0045). Every check
+/** Reload replaces a loaded module with a new version. Every check
  * that can fail runs before anything is unloaded, so a refused reload leaves
  * the session as it was. Only a trap in _init can fail after the unload; the
  * module is then not loaded. Importers keep the old code and are reported as
@@ -596,7 +595,7 @@ func (s *Session) Reload(name string, symbols, module []byte) ([]Stale, error) {
 type SkipReason int
 
 const (
-	CompileAgain SkipReason = iota + 1 // the import's key changed (DR-0044)
+	CompileAgain SkipReason = iota + 1 // the import's key changed
 	SourceFailed                       // source gave an error
 	LoadFailed                         // a Reload check failed or _init trapped
 	WaitingOn                          // it imports a module that was skipped
@@ -630,7 +629,7 @@ type Result struct {
 }
 
 /** ReloadStale loads the stale importers of a reloaded module again, in
- * dependency order, and goes on to their importers (DR-0045). A module whose
+ * dependency order, and goes on to their importers. A module whose
  * recorded import key changed is skipped as CompileAgain; one whose source
  * fails or that does not load is skipped; the modules that import a skipped
  * module wait. Nothing prompts.
@@ -753,11 +752,11 @@ func (s *Session) internName(name string) (uint64, error) {
 	return s.call("intern", outbuf, uint64(len(name)))
 }
 
-/** Unload takes a module's exports out of the global environment (DR-0034)
- * and the methods it defined for its record types out of the method table
- * (DR-0051). Its cells, constants and code stay while anything reaches one of
+/** Unload takes a module's exports out of the global environment
+ * and the methods it defined for its record types out of the method table.
+ * Its cells, constants and code stay while anything reaches one of
  * its procedures, so what already holds them keeps working; the collector frees
- * them, its table slots and its instance once nothing does (DR-0058). Importers
+ * them, its table slots and its instance once nothing does. Importers
  * are not unloaded.
  *
  * Parameters:
@@ -787,7 +786,7 @@ func (s *Session) Unload(name string) ([]string, error) {
 			return nil, err
 		}
 	}
-	// the methods defined for the module's record types go with it (DR-0051);
+	// the methods defined for the module's record types go with it;
 	// the generics of its interfaces stay, with what other modules put in them
 	for _, t := range m.form.Types {
 		sym, err := s.internName(name + "." + t.Name)
@@ -858,7 +857,7 @@ func (s *Session) Eval(source string) (string, error) {
 	return string(out), nil
 }
 
-/** RunMain runs a loaded module's main as a program (DR-0042).
+/** RunMain runs a loaded module's main as a program.
  *
  * Parameters:
  *   name (string) — the module

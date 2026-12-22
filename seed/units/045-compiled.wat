@@ -1,4 +1,4 @@
-;; Unit 045: compiled procedures (DR-0009). See contract/CONTRACT.md "Heap objects".
+;; Unit 045: compiled procedures. See contract/CONTRACT.md "Heap objects".
 ;;
 ;; A heap object of type 3: the header (n << 8 | 3), the index of the code in
 ;; the function table at address + 4, then n captured values from address + 8.

@@ -1,4 +1,4 @@
-// Package rl embeds Robert's Lisp in a Go program (DR-0056), as one embeds Lua.
+// Package rl embeds Robert's Lisp in a Go program, as one embeds Lua.
 //
 // A Session is one runtime with modules loaded into it. A new Session is
 // default-deny: it has the modules that reach nothing outside it (Strings,

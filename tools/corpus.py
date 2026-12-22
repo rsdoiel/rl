@@ -1,4 +1,4 @@
-"""The reference corpus (DR-0003): each commented seed function as a task.
+"""The reference corpus: each commented seed function as a task.
 
 usage: python3 tools/corpus.py [OUT]     (default build/corpus.jsonl)
 

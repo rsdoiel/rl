@@ -1,9 +1,9 @@
-# The symbol form of a module (DS-0001, DR-0040), as an importer's pass 2 reads
+# The symbol form of a module, as an importer's pass 2 reads
 # it. Each case is what pass 2 over a module takes, a line holding -- and what
 #   (write (c:symbol-form (c:analyze-module (c:read-all))))
 # puts on standard error:
 #   (symbols name (key k) (imports (name key) ...) (exports entry ...) [(types ...)])
-# main is private and so is not in it (DR-0042).
+# main is private and so is not in it.
 
 == an empty module
 (module Empty)
@@ -21,7 +21,7 @@
 --
 (symbols Text (key 3021880) (imports (Files 90211734)) (exports (count 1)))
 
-== a record adds a types clause and changes the key (DR-0051)
+== a record adds a types clause and changes the key
 (module Geo (export make-Point Point-x) (record Point x y))
 --
 (symbols Geo (key 1542505097) (imports) (exports (make-Point 2) (Point-x 1)) (types (Point (key 444252852) (fields x y))))
@@ -31,7 +31,7 @@
 --
 (symbols Geo (key 2025622949) (imports) (exports (f 0)))
 
-== an interface adds an interfaces clause (DR-0051)
+== an interface adds an interfaces clause
 (module Io (export write close Writer?) (interface Writer (write 2) (close 1)))
 --
 (symbols Io (key 1533969041) (imports) (exports (write 2) (close 1) (Writer? 1)) (interfaces (Writer (write 2) (close 1))))

@@ -304,7 +304,7 @@ call env_lookup $name nil => $bind
 call cdr $bind => 0x2342
 
 
-# Strings (DR-0049): primitives 37 to 43.
+# Strings: primitives 37 to 43.
 == string? and string-length are 37 and 38
 put 0x100 "h\xc3\xa9llo"
 call make_string 0x100 6 => $s
@@ -399,7 +399,7 @@ call intern 0x100 12 => $ws
 call env_lookup $ws nil => $b3
 call cdr $b3 => 0x2B42
 
-== bytevector->symbol is 44 and interns the bytes (DR-0051)
+== bytevector->symbol is 44 and interns the bytes
 put 0x100 "Point"
 call intern 0x100 5 => $p
 call symbol_bytes $p => $bv

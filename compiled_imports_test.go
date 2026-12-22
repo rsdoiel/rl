@@ -10,7 +10,7 @@ import (
 )
 
 // importNames returns the names CONTRACT.md lets a compiled module import from
-// "rl" (DR-0019): those in the second column of the table under "What a module
+// "rl": those in the second column of the table under "What a module
 // may import".
 func importNames(t *testing.T) map[string]bool {
 	t.Helper()

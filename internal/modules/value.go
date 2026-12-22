@@ -125,7 +125,7 @@ type Call struct {
 }
 
 // NewCall makes the Call of a function being run on rt. internal/host makes
-// one for each call; the stack discipline is its job (DR-0050).
+// one for each call; the stack discipline is its job.
 func NewCall(rt Runtime) *Call { return &Call{rt: rt, mem: rt.Memory()} }
 
 // Arg makes the Value of an argument word the host function read.

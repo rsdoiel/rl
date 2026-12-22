@@ -13,15 +13,15 @@
 ;; The function table. Slot 0 holds the reporter, which unit 093 puts there; unit
 ;; 010's fail calls it through the table because it cannot name a later unit's
 ;; function. Slots 1 and 2 are unit 110's trampolines. A compiled module puts
-;; its procedures from slot code_base (DR-0012).
+;; its procedures from slot code_base.
 (table (export "table") 8192 funcref)
 (global (export "code_base") i32 (i32.const 3))
 (type $reporter (func))
-;; the type of every procedure in the table: (self argc) -> value (DR-0008)
+;; the type of every procedure in the table: (self argc) -> value
 (type $proc (func (param i64 i32) (result i64)))
 (global $err_value (export "gc_err_value") (mut i64) (i64.const 34))
 (global $hp (export "gc_hp") (mut i32) (i32.const 0x29408))
-;; the collector (DR-0057): bytes allocated since the last collection, the
+;; the collector: bytes allocated since the last collection, the
 ;; threshold, the flag alloc sets when it is passed, and the registered roots
 (global $gc_since (export "gc_since") (mut i32) (i32.const 0))
 (global $gc_limit (export "gc_limit") (mut i32) (i32.const 0x100000))

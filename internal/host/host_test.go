@@ -102,7 +102,7 @@ func TestLongSources(t *testing.T) {
 	}
 }
 
-// The embedded compiler, run here, compiles its own source to itself (DR-0022).
+// The embedded compiler, run here, compiles its own source to itself.
 func TestCompilerFixpoint(t *testing.T) {
 	files, err := filepath.Glob("../../compiler/*.rl")
 	if err != nil || len(files) == 0 {
@@ -166,7 +166,7 @@ func TestInputIsReadOnlyWhenAsked(t *testing.T) {
 	}
 }
 
-// write prints to standard output and write-error to standard error (DR-0038),
+// write prints to standard output and write-error to standard error,
 // called directly, through eval and through apply.
 func TestWriteStreams(t *testing.T) {
 	stdout, stderr, err := compileAndRun(t, `

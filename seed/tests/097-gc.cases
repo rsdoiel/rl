@@ -1,4 +1,4 @@
-# Unit 097: the mark phase (DR-0057). gc_mark marks what the roots reach; gc_is_marked asks.
+# Unit 097: the mark phase. gc_mark marks what the roots reach; gc_is_marked asks.
 
 == a pair on the stack is marked with what it holds; an unreferenced one is not
 call stack_init =>
@@ -116,7 +116,7 @@ call gc_mark => 1
 call gc_mark => 1
 call gc_is_marked $a => 1
 
-# Unit 097: the sweep (DR-0057 decision 3). gc_sweep frees each run of unmarked
+# Unit 097: the sweep. gc_sweep frees each run of unmarked
 # objects; alloc reuses them before it bumps $hp.
 
 == a swept pair is reused
@@ -198,7 +198,7 @@ call gc_collect => 1
 call alloc 16 => 693272
 get 693272 16 => "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
 
-== a marked compiled procedure sets the bit of its code slot (DR-0058)
+== a marked compiled procedure sets the bit of its code slot
 call stack_init =>
 call make_compiled 5 0 => $f
 call make_compiled 9 0 => $dead

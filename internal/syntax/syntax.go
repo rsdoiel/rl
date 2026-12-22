@@ -1,4 +1,4 @@
-// Package syntax reads rl source the way a tool needs it (DR-0059): the forms
+// Package syntax reads rl source the way a tool needs it: the forms
 // as a tree, with the comments and the blank lines kept and every node's place
 // in the file. rl fmt, rl vet and rl test share it.
 //
@@ -246,7 +246,7 @@ func (p *parser) str() (*Node, error) {
 	return nil, &Error{n.Line, n.Col, "the string is never closed"}
 }
 
-// isDelim is what ends an atom (CONTRACT, is_delim; DR-0049).
+// isDelim is what ends an atom (CONTRACT, is_delim).
 func isDelim(c byte) bool {
 	switch c {
 	case ' ', '\t', '\r', '\n', '(', ')', ';', '"':

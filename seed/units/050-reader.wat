@@ -19,7 +19,7 @@
   (i32.lt_u (i32.sub (local.get $c) (i32.const 48)) (i32.const 10)))
 
 ;; is_delim(c) -> 1 for end (-1), space, tab, CR, LF, '(' , ')', ';' and '"'
-;; (DR-0049: a symbol ends at a quote)
+;; (a symbol ends at a quote)
 (func $is_delim (export "is_delim") (param $c i32) (result i32)
   (i32.or
     (i32.or

@@ -19,7 +19,7 @@ import (
 	"github.com/rsdoiel/rl/internal/imports"
 )
 
-// buildApplication is rl build [-o DIR] SOURCE.rl (DR-0047, DR-0048): it
+// buildApplication is rl build [-o DIR] SOURCE.rl: it
 // compiles a module that has a main and writes an application directory, the
 // module's files, the files of every import it needs, and an rl.imports that
 // maps each to the directory itself and names the entry in its (app ...) form.
@@ -80,7 +80,7 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 		gather = func(f imports.Form) error {
 			for _, im := range f.Imports {
 				if _, done := files[im.Name]; done || imports.Standard[im.Name] {
-					continue // a standard module is built into rl and is not copied (DR-0050)
+					continue // a standard module is built into rl and is not copied
 				}
 				where, ok := places[im.Name]
 				if !ok {

@@ -29,7 +29,7 @@ func TestCompileMessages(t *testing.T) {
 	}
 }
 
-// A module's main is private (DR-0042): the compile verb says so in words.
+// A module's main is private: the compile verb says so in words.
 func TestCompileMainMessages(t *testing.T) {
 	for _, c := range []struct{ name, source, want string }{
 		{"A", "(module A (export main) (define (main) 1))", "main exported: main"},
@@ -47,8 +47,8 @@ func TestCompileMainMessages(t *testing.T) {
 	}
 }
 
-// A _test.rl file beside a module never reaches what rl builds (DR-0059,
-// decision 2): compile and build give the same bytes with and without one.
+// A _test.rl file beside a module never reaches what rl builds:
+// compile and build give the same bytes with and without one.
 func TestTestFileNotInBuild(t *testing.T) {
 	dir := t.TempDir()
 	source := "(module Calc (export twice)\n  (define (twice n) (* 2 n))\n  (define (main) (write (twice 21))))\n"

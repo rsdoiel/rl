@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build-seed [MAX]  assemble build/seed.wasm, and build/runtime.wasm (the same
-# without the _start export, for compiled code to import; DR-0013), from seed/units/NNN-*.wat, taking
+# without the _start export, for compiled code to import), from seed/units/NNN-*.wat, taking
 # only units numbered <= MAX (default: all). Prints "error: ..." and exits 1
 # when wat2wasm rejects the source.
 set -uo pipefail

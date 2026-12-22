@@ -1,6 +1,6 @@
 package host
 
-// The rooting test (DR-0006, DR-0016, TODO "a test of rooting"): before any
+// The rooting test (TODO "a test of rooting"): before any
 // collector exists, find what one would free by mistake. At the entry of every
 // alloc the probe marks from the roots a collector would use (every word of the
 // explicit stack, the exported globals), then overwrites each object allocated

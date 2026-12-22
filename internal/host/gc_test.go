@@ -118,7 +118,7 @@ func TestCollectorKeepsTypeDescriptors(t *testing.T) {
 
 // A loadable module's private cells and the constants it keeps in Wasm globals
 // are held by its instance only: with the collector on they must survive a
-// collection (DR-0057 decision 5).
+// collection.
 func TestCollectorKeepsModulePrivateData(t *testing.T) {
 	s := gcSession(t, 2048)
 	src := `(module Priv (export table-sum names size)

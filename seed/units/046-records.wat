@@ -1,4 +1,4 @@
-;; Unit 046: records, types and methods (DR-0051). See contract/CONTRACT.md "Heap
+;; Unit 046: records, types and methods. See contract/CONTRACT.md "Heap
 ;; objects" and "Unit 046".
 ;;
 ;; A record is a heap object of type 5: the header (n << 8 | 5), four unused bytes, the

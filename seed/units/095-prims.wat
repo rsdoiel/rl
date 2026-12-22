@@ -15,12 +15,12 @@
 ;;   29 bytevector?   30 symbol->bytevector   31 read   32 eof-object?
 ;;   33 write-bytevector   34 write   35 eval   36 write-error
 ;;
-;; The string set (DR-0049):
+;; The string set:
 ;;
 ;;   37 string?   38 string-length   39 string-byte-ref   40 string-append
 ;;   41 string->bytevector   42 bytevector->string   43 write-string
 ;;
-;; and one more (DR-0051): 44 bytevector->symbol
+;; and one more: 44 bytevector->symbol
 ;;
 ;; call_prim2 gives each of those its own argument count. apply and eval are not
 ;; here: they need the evaluator's machine, so unit 100 handles them.

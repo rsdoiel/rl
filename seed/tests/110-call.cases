@@ -1,5 +1,5 @@
-# Unit 110: code_of, which gives the function table slot that runs a procedure
-# (DR-0010). Calling through those slots needs a compiled module: see
+# Unit 110: code_of, which gives the function table slot that runs a procedure.
+# Calling through those slots needs a compiled module: see
 # compiled_calls_test.go.
 
 == a compiled procedure runs in its own slot
@@ -65,7 +65,7 @@ call slots_reserve 8190 => trap
 call slots_reserve -1 => trap
 call slots_reserve 1 => 3
 
-== slots_release gives a range back; reserve takes the first fit (DR-0058)
+== slots_release gives a range back; reserve takes the first fit
 call slots_reserve 2 => 3
 call slots_reserve 3 => 5
 call slots_reserve 2 => 8

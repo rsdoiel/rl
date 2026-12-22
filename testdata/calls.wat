@@ -1,4 +1,4 @@
-;; A hand-written stand-in for a compiled module (DR-0004, DR-0008 to DR-0021),
+;; A hand-written stand-in for a compiled module,
 ;; used to test the runtime before there is a compiler. It follows "Compiled
 ;; modules" in contract/CONTRACT.md, so it shows what the compiler has to emit.
 ;; It imports the runtime as "rl", defines some compiled procedures and then

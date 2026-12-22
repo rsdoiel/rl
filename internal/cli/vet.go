@@ -11,7 +11,7 @@ import (
 	"github.com/rsdoiel/rl/internal/vet"
 )
 
-// runVet is the rl vet verb (DR-0059, decision 10): one line, FILE:LINE:
+// runVet is the rl vet verb: one line, FILE:LINE:
 // message, for each thing very likely wrong in the .rl files found.
 func runVet(appName string, args []string, stdout, stderr io.Writer, fail func(int, string, ...any) int) int {
 	flags := flag.NewFlagSet(appName+" vet", flag.ContinueOnError)

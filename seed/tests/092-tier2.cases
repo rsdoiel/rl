@@ -157,7 +157,7 @@ call cons fix(1) nil => $args
 call apply_spread $args => trap
 call apply_spread nil => trap
 
-== bytevector_to_symbol interns the bytes (DR-0051)
+== bytevector_to_symbol interns the bytes
 put 0x100 "ab"
 call intern 0x100 2 => $s
 call symbol_bytes $s => $bv

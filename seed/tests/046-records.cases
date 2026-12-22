@@ -1,4 +1,4 @@
-# Unit 046: records, types and methods (DR-0051). Every argument is a value.
+# Unit 046: records, types and methods. Every argument is a value.
 # Symbols are made with intern at 0x100; a procedure is any compiled procedure.
 
 == make_type holds a name and a key

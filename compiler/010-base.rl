@@ -1,7 +1,7 @@
-; Helpers for the compiler (DR-0022). Every global of the compiler begins with
+; Helpers for the compiler. Every global of the compiler begins with
 ; "c:", because a program's macros are installed in the same environment.
 ; rl has no quote shorthand, and a macro body may use only primitives and
-; macros (DR-0011).
+; macros.
 
 (define-macro (c:cond .
                       clauses)

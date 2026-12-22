@@ -48,6 +48,11 @@ but it is not yet a usable Lisp.
 ### Known limits
 
 - Errors end the program.
+- An error message gives the error's number and value, not its kind:
+  `rl error 1: 5` means "not a pair", and the numbers are listed only in
+  `contract/CONTRACT.md`.
+- Under `rl run`, an error is followed by a second line,
+  `rl: Name: wasm error: unreachable`, from the WebAssembly engine.
 - The first `(read)` reads all of standard input.
 - Compile errors give a line number only for unmatched parentheses.
 - Building `rl` from source needs `wat2wasm` (wabt) and `wasmtime` as well as

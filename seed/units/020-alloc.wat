@@ -1,4 +1,4 @@
-;; Unit 020: the allocator. See contract/CONTRACT.md "Heap" and DR-0057.
+;; Unit 020: the allocator. See contract/CONTRACT.md "Heap".
 ;;
 ;; Memory is handed out by bumping $hp. Every object has a start bit in a map
 ;; with one bit per 8 bytes of heap; the size of an object is the distance to

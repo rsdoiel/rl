@@ -118,7 +118,7 @@ self:
 	RL_SELF=1 go test -count=1 -timeout 60m -run TestCompilerSelf -v .
 
 # compiler.wasm and the module it builds from the same source are identical
-# (DR-0022; slow, needs wasmtime).
+# (slow, needs wasmtime).
 fixpoint:
 	tools/fixpoint
 
@@ -148,7 +148,7 @@ save:
 	@if [ "$(msg)" != "" ]; then git commit -am "$(msg)"; else git commit -am "Quick Save"; fi
 	git push origin $(BRANCH)
 
-# Release (workspace DR-0012, DR-0013), ported from knowledge. The flow:
+# Release, ported from knowledge. The flow:
 # edit and commit codemeta.json and the sources, push, make generate, commit the
 # generated files, push, then make check-release, make release,
 # ./release.bash --dry-run and ./release.bash. Nothing here commits or pushes.
@@ -232,7 +232,7 @@ check-go-version: .FORCE
 	if [ $$FAIL -ne 0 ]; then exit 1; fi; \
 	echo "check-go-version: Go $$GM is consistent"
 
-# check-committed (workspace DR-0012) makes a release come from one known commit:
+# check-committed makes a release come from one known commit:
 # it fails when tracked files have uncommitted changes, or when HEAD is not the
 # tip of the branch on origin (unpushed, or behind). Untracked files (bin/, dist/,
 # man/) are ignored, as git ignores them. It writes nothing.
@@ -257,7 +257,7 @@ check-committed: .FORCE
 #   - releaseNotes are the same as the last tag's (not written for this release),
 #   - softwareRequirements names a github.com/rsdoiel module at a version go.mod does not require,
 #   - the Go version policy fails (check-go-version),
-#   - the tree is not committed and pushed (check-committed, workspace DR-0012).
+#   - the tree is not committed and pushed (check-committed).
 check-release: .FORCE
 	@FAIL=0; V="$(VERSION)"; TODAY="$$(date +%Y-%m-%d)"; \
 	bad() { echo "check-release: $$1"; FAIL=1; }; \
@@ -313,7 +313,7 @@ check-dist: .FORCE
 	echo "check-dist: $$N archives hold only release files"
 
 # release builds the archives from the committed, pushed tree. It does not run
-# generate (DR-0012): generate, commit and push first.
+# generate: generate, commit and push first.
 release: check-release man setup_dist distribute_docs dist/Linux-x86_64 dist/Linux-aarch64 dist/macOS-x86_64 dist/macOS-arm64 dist/Windows-x86_64 dist/Windows-arm64
 	@$(MAKE) -s check-dist
 	@$(MAKE) -s check-committed

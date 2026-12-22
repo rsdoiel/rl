@@ -18,7 +18,7 @@ type ioFile struct {
 	w io.Writer
 }
 
-// ioModule is Io (DR-0054): the standard handles as records of one type, the
+// ioModule is Io: the standard handles as records of one type, the
 // Reader and Writer interfaces, and procedures over any reader or writer.
 func ioModule(env *Env) modules.Module {
 	// the table a record's id indexes: 0 standard input, 1 output, 2 error

@@ -6,8 +6,8 @@ import (
 	"github.com/rsdoiel/rl/internal/modules"
 )
 
-// A Go function that is running under an rl call can call an rl procedure
-// (DR-0055 item 2): rl, then Go, then rl, and again to any depth. This is the
+// A Go function that is running under an rl call can call an rl procedure:
+// rl, then Go, then rl, and again to any depth. This is the
 // proof that the re-entrant call works before CallGeneric depends on it.
 func TestInvokeReentrant(t *testing.T) {
 	var s *Session

@@ -746,7 +746,7 @@ call err_code => 5
 text eval_print "(define w 6) w" => "6"
 call cdr $c => fix(6)
 
-# Strings (DR-0049), end to end through the reader, the evaluator and the printer.
+# Strings, end to end through the reader, the evaluator and the printer.
 == a string evaluates to itself and prints as readable text
 text eval_print "\"hi\"" => "\"hi\""
 text eval_print "\"a\\nb\"" => "\"a\\nb\""

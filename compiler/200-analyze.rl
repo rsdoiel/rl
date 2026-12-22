@@ -1,4 +1,4 @@
-; Pass 2, analyze (DR-0023). (c:analyze-program forms) takes what pass 1 gives
+; Pass 2, analyze. (c:analyze-program forms) takes what pass 1 gives
 ; and resolves every name:
 ;   (program globals constants procs (nlocals boxed form ...))
 ; A procedure is (params rest nlocals boxed ncaptures body). The nodes are
@@ -19,7 +19,7 @@
 (define c:record-types (quote ())) ; its (Name (key k) (fields f ...)), see c:type-entry
 
 ; the primitives that may be called directly: (name least most), where -1 is
-; any number. apply and eval are always ordinary calls (DR-0019).
+; any number. apply and eval are always ordinary calls.
 (define c:arity
   (quote ((+ 2 2) (- 2 2) (* 2 2) (quotient 2 2) (remainder 2 2) (= 2 2) (< 2 2)
           (> 2 2) (cons 2 2) (eq? 2 2) (car 1 1) (cdr 1 1) (null? 1 1)
@@ -203,7 +203,7 @@
           ((null? (cdr forms)) (c:analyze (car forms) env))
           (else (cons (quote seq) (c:analyze-list forms env)))))
 
-; a set! local is always boxed (DR-0016)
+; a set! local is always boxed
 (define (c:analyze-set name value env)
   (let ((entry (c:assq name env)))
     (if entry
@@ -232,7 +232,7 @@
            (cons (quote prim) (cons head (c:analyze-list (cdr form) env))))
           (else (cons (quote call) (c:analyze-list form env)))))
 
-; (%type (quote Name)), which pass 1 wrote for (record Name ...) (DR-0051), is the
+; (%type (quote Name)), which pass 1 wrote for (record Name ...), is the
 ; call of make_type on the qualified name Module.Name and the layout key
 (define (c:analyze-type form)
   (let ((name (car (cdr (car (cdr form))))))
@@ -327,7 +327,7 @@
                                                  imports)))))))
 
 ; the generics that methods take from imports, written in full, so that an
-; import used only so is used (DR-0046)
+; import used only so is used
 (define (c:imported-generics methods)
   (c:cond ((null? methods) (quote ()))
           ((c:dot-index (symbol->bytevector (car (car methods))) 0)
@@ -340,7 +340,8 @@
         (list (quote key) (c:hash-datum 0 (car (cdr record))))
         (cons (quote fields) (car (cdr record)))))
 
-; DR-0015
+; A call to a primitive is direct unless its name is bound locally or the
+; source defines or sets it.
 (define (c:direct? head argc env)
   (c:cond ((not (symbol? head)) #f)
           ((c:assq head env) #f)
@@ -421,7 +422,8 @@
            (list (quote define)
                  (c:global (car (cdr form)))
                  (c:analyze (car (cdr (cdr form))) (quote ()))))
-          ; DR-0021: the runtime's eval, whatever the program calls eval
+          ; the module installs the macro with the runtime's eval, whatever the
+          ; program calls eval
           ((eq? (car form) (quote define-macro))
            (list (quote prim) (quote eval) (c:literal form form)))
           (else (c:analyze form (quote ())))))
@@ -443,7 +445,7 @@
 ;     (own name ...) program clauses)
 ; An entry is (name), (name n) or (name n rest): a variable, or a procedure of n
 ; arguments, at least n with rest. main, if the module defines it, is private
-; and a procedure of no arguments (DR-0042). own is what the module defines; the other
+; and a procedure of no arguments. own is what the module defines; the other
 ; globals of program are primitives and imports.
 
 (define (c:analyze-module forms) (c:module-symbols forms (quote ())))
@@ -514,7 +516,7 @@
               (quote ())
               (list (cons (quote interfaces) interfaces)))))
 
-; The symbol form of an analyzed module (DS-0001, DR-0040): what an importer's
+; The symbol form of an analyzed module: what an importer's
 ; pass 2 reads ahead of its own module. It is
 ;   (symbols name (key k) (imports (name key) ...) (exports entry ...))
 (define (c:symbol-form module)
@@ -543,7 +545,7 @@
                         (list name (c:required params) (quote rest))
                         (list name (c:required params))))))))
 
-; main is private and takes no arguments (DR-0042)
+; main is private and takes no arguments
 (define (c:check-main own exports defs)
   (if (c:memq (quote main) own)
       (begin (if (c:memq (quote main) exports)
@@ -624,7 +626,7 @@
            (c:check-globals (cdr names) own files))
           (else (c:fail (car names) (quote unknown-name)))))
 
-; An import the code never references is an error (DR-0046). A reference is a
+; An import the code never references is an error. A reference is a
 ; global named Module.export; a name in a quoted form is data and not one.
 (define (c:check-used files names)
   (c:cond ((null? files) #t)
@@ -636,7 +638,7 @@
           ((c:imported? (car names) (list file)) #t)
           (else (c:uses? file (cdr names)))))
 
-; The interface key (DR-0041): a hash of the bytes of (name entry ...) as write
+; The interface key: a hash of the bytes of (name entry ...) as write
 ; shows it. rl cannot write into a bytevector, so the bytes are taken one piece
 ; at a time.
 

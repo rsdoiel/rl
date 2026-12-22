@@ -95,7 +95,7 @@ func compileToWat(t *testing.T, seed []byte, compiler, source string) (string, u
 	return moduleWat(t, parts[:len(parts)-1]), lists
 }
 
-// Each program behaves compiled as it does on the seed (DR-0027).
+// Each program behaves compiled as it does on the seed.
 func TestCompiledPrograms(t *testing.T) {
 	seed := seedModule(t)
 	runtime := runtimeModule(t)

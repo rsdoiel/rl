@@ -73,7 +73,7 @@
   (local.get $bv))
 
 ;; bytevector_to_symbol(b) -> the symbol whose name is the bytes of b (interned).
-;; Error 11 unless a bytevector, 12 if it is empty (DR-0051)
+;; Error 11 unless a bytevector, 12 if it is empty
 (func $bytevector_to_symbol (export "bytevector_to_symbol") (param $b i64) (result i64)
   (drop (call $check_bytevector (local.get $b)))
   (if (i32.eqz (call $obj_len (local.get $b)))

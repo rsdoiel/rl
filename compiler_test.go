@@ -16,7 +16,7 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// mainFile holds nothing but the call that starts the compiler (DR-0022), so
+// mainFile holds nothing but the call that starts the compiler, so
 // the tests load every file but this one.
 const mainFile = "900-main.rl"
 
@@ -43,7 +43,7 @@ func compilerSource(t *testing.T) string {
 }
 
 // expandCompiler gives the compiler's source with its macro uses expanded, as
-// tools/build-compiler does (DR-0028). It is what compiles.
+// tools/build-compiler does. It is what compiles.
 func expandCompiler(t *testing.T, seed []byte) string {
 	t.Helper()
 	if expandedCompiler == "" {
@@ -288,7 +288,7 @@ func runPassCases(t *testing.T, path, driver string) {
 }
 
 // TestCompilerCost reports what each pass costs on the seed over the compiler's
-// own source (DR-0026). It is a measurement, not a check: see "make measure".
+// own source. It is a measurement, not a check: see "make measure".
 func TestCompilerCost(t *testing.T) {
 	if os.Getenv("RL_MEASURE") == "" {
 		t.Skip("set RL_MEASURE=1 to measure")

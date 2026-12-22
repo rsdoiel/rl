@@ -122,7 +122,7 @@
 
 ;; print_string(s): "..." with \" \\ \n \t \r for those characters and \xHH
 ;; for any other byte below 0x20 and for 0x7F; every other byte as it is, so
-;; the reader reads the text back (DR-0049)
+;; the reader reads the text back
 (func $print_string (param $s i64)
   (local $i i32)
   (local $len i32)
@@ -160,7 +160,7 @@
       (br $next)))
   (call $out_byte (i32.const 34)))
 
-;; print_record(r): #<Geo.Point 1 2>, the type's name then each field (DR-0051)
+;; print_record(r): #<Geo.Point 1 2>, the type's name then each field
 (func $print_record (param $r i64)
   (local $i i32)
   (local $len i32)

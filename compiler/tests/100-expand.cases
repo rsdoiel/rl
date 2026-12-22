@@ -132,7 +132,7 @@
 --
 (a)rl error 1: bad-form
 
-== a record is for modules (DR-0051)
+== a record is for modules
 (record P x)
 --
 (record P x)rl error 1: record-outside-module
@@ -142,7 +142,7 @@
 --
 (record P x)rl error 1: record-below-top-level
 
-== an interface and a method are for modules (DR-0051)
+== an interface and a method are for modules
 (interface I (m 1))
 --
 (interface I (m 1))rl error 1: interface-outside-module

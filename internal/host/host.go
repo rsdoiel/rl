@@ -1,6 +1,5 @@
-// Package host compiles and runs rl programs with wazero (DR-0031). It embeds
-// the runtime and the compiler, which "make" builds into wasm/ first
-// (DS-0001, step 0).
+// Package host compiles and runs rl programs with wazero. It embeds
+// the runtime and the compiler, which "make" builds into wasm/ first.
 package host
 
 import (
@@ -114,8 +113,8 @@ func Compile(ctx context.Context, source []byte) ([]byte, error) {
 	return compileIn(ctx, "build", source)
 }
 
-/** CompileModule compiles rl source holding one module (DR-0042). The
- * compiler writes the symbol form and then the Wasm module (DR-0040).
+/** CompileModule compiles rl source holding one module. The
+ * compiler writes the symbol form and then the Wasm module.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the run
@@ -156,7 +155,7 @@ func CompileModule(ctx context.Context, imports, source []byte) (name string, sy
 var wasmMagic = []byte("\x00asm")
 
 // compileIn runs the compiler in a mode; the first datum says what the source
-// is (DR-0042).
+// is.
 func compileIn(ctx context.Context, mode string, source []byte) ([]byte, error) {
 	retain(compilerWasm)
 	var stdout, stderr bytes.Buffer
@@ -213,7 +212,7 @@ func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.
 	return nil
 }
 
-/** HasMain says whether a compiled module exports a main (DR-0042).
+/** HasMain says whether a compiled module exports a main.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the compile

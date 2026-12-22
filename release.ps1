@@ -3,11 +3,11 @@
 Release script for rl on GitHub using gh CLI.
 
 .DESCRIPTION
-The release is made from the commit HEAD (workspace DR-0012). The script commits
+The release is made from the commit HEAD. The script commits
 and pushes nothing: it stops unless tracked files are committed and HEAD is the
 tip of its branch on origin, and it creates the draft with --target HEAD.
 
-An interrupted run is resumed by running the script again (workspace DR-0013).
+An interrupted run is resumed by running the script again.
 If the draft for the tag exists, targets HEAD and is still a draft, nothing is
 created again: each file in dist is skipped when the draft already holds it
 (same SHA-256), uploaded when missing, and uploaded again with --clobber when the
@@ -49,7 +49,7 @@ function Invoke-Release {
     Write-Host "Checksums written to dist/${checksumFile}"
 
     # The release is built from one known commit: tracked files are committed
-    # and HEAD is the tip of its branch on origin (DR-0012). Done with git, since
+    # and HEAD is the tip of its branch on origin. Done with git, since
     # Windows may not have make.
     $failed = $false
     if (git status --porcelain --untracked-files=no) {
@@ -70,7 +70,7 @@ function Invoke-Release {
     Write-Host "check-committed: $($releaseCommit.Substring(0, 7)) is committed and pushed"
 
     # A release that already exists is resumed only if it is a draft for this
-    # commit (DR-0013); anything else stops the run, so a second release is never
+    # commit; anything else stops the run, so a second release is never
     # created and a published one is never touched.
     $resume = $false
     $view = $null

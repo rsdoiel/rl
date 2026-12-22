@@ -82,6 +82,12 @@ call them, and add modules of its own written in Go.</li>
 <h3 id="known-limits">Known limits</h3>
 <ul>
 <li>Errors end the program.</li>
+<li>An error message gives the error’s number and value, not its kind:
+<code>rl error 1: 5</code> means “not a pair”, and the numbers are
+listed only in <code>contract/CONTRACT.md</code>.</li>
+<li>Under <code>rl run</code>, an error is followed by a second line,
+<code>rl: Name: wasm error: unreachable</code>, from the WebAssembly
+engine.</li>
 <li>The first <code>(read)</code> reads all of standard input.</li>
 <li>Compile errors give a line number only for unmatched
 parentheses.</li>

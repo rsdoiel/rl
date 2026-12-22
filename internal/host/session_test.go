@@ -47,7 +47,7 @@ func evalIs(t *testing.T, s *Session, step, source, want string) {
 }
 
 // The loader refuses what is out of step, unloads by the symbol file, and
-// reports importers that keep the old code after a reload (DR-0044).
+// reports importers that keep the old code after a reload.
 func TestSessionLoadUnloadReload(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {
@@ -145,7 +145,7 @@ func TestSessionRunMain(t *testing.T) {
 	}
 }
 
-// Reload checks everything before it unloads (DR-0045).
+// Reload checks everything before it unloads.
 func TestSessionReload(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {
@@ -205,7 +205,7 @@ func TestSessionReload(t *testing.T) {
 	evalIs(t, s, "after a trap", "Bad.x", "trap")
 }
 
-// ReloadStale loads importers again in dependency order and cascades (DR-0045).
+// ReloadStale loads importers again in dependency order and cascades.
 func TestSessionReloadStale(t *testing.T) {
 	files := compileFor(t, `(module Files (export read) (define (read n) (+ n 1)))`)
 	text := compileFor(t, `(module Text (import Files) (export count) (define (count n) (Files.read n)))`, files)
@@ -336,7 +336,7 @@ func files2(t *testing.T) compiled {
 }
 
 // A record is made, read and written by the procedures its module defines, and a
-// record of another type is refused (DR-0051).
+// record of another type is refused.
 func TestSessionRecords(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {
@@ -362,7 +362,7 @@ func TestSessionRecords(t *testing.T) {
 }
 
 // A generic procedure finds the method of its receiver's type, which the type's
-// own module installed when it loaded (DR-0051).
+// own module installed when it loaded.
 func TestSessionMethods(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {
@@ -399,7 +399,7 @@ func TestSessionMethods(t *testing.T) {
 }
 
 // Unloading a type's module takes its methods out of the table; loading it again
-// puts them back, and a reload that drops a method drops it (DR-0051).
+// puts them back, and a reload that drops a method drops it.
 func TestSessionUnloadRemovesMethods(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {
@@ -443,7 +443,7 @@ func TestSessionUnloadRemovesMethods(t *testing.T) {
 }
 
 // A changed layout changes the module's key, so importers are reported, and old
-// records are no longer of the type (DR-0051).
+// records are no longer of the type.
 func TestSessionReloadChangedLayout(t *testing.T) {
 	s, err := NewSession(context.Background(), nil, nil, nil)
 	if err != nil {

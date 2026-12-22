@@ -102,7 +102,7 @@ func (s *Session) loadedType(name string) (uint64, int, bool) {
 	return 0, 0, false
 }
 
-/** Register adds a virtual module to the session (DR-0050). Its exports are
+/** Register adds a virtual module to the session. Its exports are
  * bound as Name.export, so a program sees ordinary procedures, and a module
  * that imports it finds it loaded. It must come before any module is loaded.
  *

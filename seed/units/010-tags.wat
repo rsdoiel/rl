@@ -60,7 +60,7 @@
       (call_indirect (type $reporter) (i32.const 0))))
   unreachable)
 
-;; raise(code, value): a host function reports an error of its own (DR-0050); it
+;; raise(code, value): a host function reports an error of its own; it
 ;; never returns. Code 25 is Os.exit, a request and not a failure, so it is not
 ;; reported on standard error: the code and value are stored and it traps.
 (func $raise (export "raise") (param $code i32) (param $value i64)

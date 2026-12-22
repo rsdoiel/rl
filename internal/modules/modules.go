@@ -1,4 +1,4 @@
-// Package modules describes virtual modules (DR-0050): modules built into rl
+// Package modules describes virtual modules: modules built into rl
 // or into a program that embeds it, written in Go, with no .wasm file. A Module
 // is data (a name and exports) so that rl compile can read its symbol form
 // without starting a runtime; the Go function of each export is bound when a
@@ -30,7 +30,7 @@ type Export struct {
 	Fn Func
 }
 
-// Type is a record type of a virtual module (DR-0053): a name without the
+// Type is a record type of a virtual module: a name without the
 // module prefix and the field names in order. A program sees an ordinary
 // record; the Go state of a type is a fixnum field holding an index into a
 // table the module owns.
@@ -210,7 +210,7 @@ func (m Module) validateTypes(names map[string]bool) error {
 	return nil
 }
 
-/** Key is the interface key (DR-0041): FNV-1a of the name and the sorted
+/** Key is the interface key: FNV-1a of the name and the sorted
  * name/argc pairs, with a rest marker, masked to 31 bits. Adding, removing or
  * recounting an export changes it.
  *
@@ -249,7 +249,7 @@ func (m Module) Key() int32 {
 	return int32(h.Sum32() & 0x7FFFFFFF)
 }
 
-/** Symbols writes the symbol form (DR-0041), the only place that does:
+/** Symbols writes the symbol form, the only place that does:
  * (symbols Name (key k) (imports) (exports (name n) (name n rest) ...)).
  *
  * Example:

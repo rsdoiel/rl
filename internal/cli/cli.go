@@ -19,7 +19,7 @@ import (
 	"github.com/rsdoiel/rl/internal/stdlib"
 )
 
-// Exit codes: the workspace convention (workspace DR-0003).
+// Exit codes: the workspace convention.
 const (
 	exitOK       = 0
 	exitTrapped  = 1
@@ -173,8 +173,8 @@ func trapText(trap *host.TrapError) string {
 	return trap.Error()
 }
 
-// compileModule writes Name.wasm and Name.symb beside the source (DR-0042).
-// The file's name must be the module's name, in the same case (DS-0001).
+// compileModule writes Name.wasm and Name.symb beside the source.
+// The file's name must be the module's name, in the same case.
 func compileModule(ctx context.Context, name, base string, source []byte,
 	fail func(int, string, ...any) int, refuse func(error) int) int {
 	_, symbols, wasm, code := compileNamed(ctx, name, base, source, fail, refuse)
@@ -211,7 +211,7 @@ func compileNamed(ctx context.Context, name, base string, source []byte,
 	return module, symbols, wasm, exitOK
 }
 
-// runModule runs what name says (DR-0042, DR-0047, DR-0048): an application
+// runModule runs what name says: an application
 // directory, or a compiled module with the imports rl.imports finds. It does
 // not compile.
 func runModule(name string, programArgs []string, stdin io.Reader, stdout, stderr io.Writer,

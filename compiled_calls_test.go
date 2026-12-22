@@ -15,7 +15,7 @@ import (
 )
 
 // runtimeModule is the seed without its _start export, as tools/build-seed
-// writes build/runtime.wasm (DR-0013).
+// writes build/runtime.wasm.
 func runtimeModule(t *testing.T) []byte {
 	t.Helper()
 	src := seedSource(t)
@@ -45,7 +45,7 @@ func callsModule(t *testing.T) []byte {
 }
 
 // quotedLists is the number of quoted lists in testdata/calls.wat. Each stays
-// on the stack for good (DR-0017).
+// on the stack for good.
 const quotedLists = 2
 
 // runCalls loads the runtime as "rl", runs testdata/calls.wat against it with

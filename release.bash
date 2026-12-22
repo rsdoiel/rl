@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hand-maintained; ported from knowledge (workspace DR-0012, DR-0013).
+# Hand-maintained; ported from knowledge.
 
 #
 # Release script for rl on GitHub using gh cli.
@@ -8,11 +8,11 @@
 #   --dry-run  do everything up to the prompt (notes, checksums), say what
 #              would be created, uploaded and tagged, and change nothing.
 #
-# The release is made from the commit HEAD (workspace DR-0012). The script commits
+# The release is made from the commit HEAD. The script commits
 # and pushes nothing: it stops unless the tree is committed and
 # HEAD is pushed (make check-committed), and creates the draft with --target HEAD.
 #
-# An interrupted run is resumed by running the script again (workspace DR-0013).
+# An interrupted run is resumed by running the script again.
 # If the draft for the tag exists, targets HEAD and is still a draft, nothing is
 # created again: each file in dist/ is skipped when the draft already holds it
 # (same SHA-256), uploaded when missing, and uploaded again with --clobber when
@@ -79,8 +79,8 @@ digest() {
     fi
 }
 
-# A release that already exists is resumed only if it is a draft for this commit
-# (DR-0013); anything else stops the run, so a second release is never created
+# A release that already exists is resumed only if it is a draft for this commit;
+# anything else stops the run, so a second release is never created
 # and a published one is never touched.
 RESUME=0
 VIEW=""

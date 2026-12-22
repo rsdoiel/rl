@@ -88,7 +88,7 @@ func TestFmtSprint(t *testing.T) {
 	}
 }
 
-// %v is what print shows, byte for byte (DR-0055 item 4).
+// %v is what print shows, byte for byte.
 func TestFmtVAgreesWithPrint(t *testing.T) {
 	s, out, _, _ := ioSession(t, "", geoModule())
 	for _, x := range []string{

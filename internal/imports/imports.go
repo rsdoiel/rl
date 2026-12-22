@@ -1,4 +1,4 @@
-// Package imports finds the files of a module's imports (DR-0043). A file named
+// Package imports finds the files of a module's imports. A file named
 // rl.imports maps a module name to the directory holding Name.wasm and
 // Name.symb. rl finds it by walking up from the source, as go.mod is found.
 package imports
@@ -16,7 +16,7 @@ import (
 // MapFile is the name of the import map.
 const MapFile = "rl.imports"
 
-// Standard is the set of modules built into rl (DR-0050). They need no entry in
+// Standard is the set of modules built into rl. They need no entry in
 // a map and a map may not shadow them.
 var Standard = standardNames()
 
@@ -57,7 +57,7 @@ func Find(dir string) string {
 	}
 }
 
-// App is the (app ...) form of an import map (DR-0047, DR-0048): facts about an
+// App is the (app ...) form of an import map: facts about an
 // application directory. Every field is one atom or string.
 type App struct {
 	// Entry is the module that holds main; "" if the form has no (entry Name).
@@ -241,8 +241,8 @@ func Symbols(source []byte, dir string) ([]byte, error) {
 	return SymbolsWith(source, dir, stdlib.Registry())
 }
 
-/** SymbolsWith is Symbols for a program that registers modules of its own
- * (DR-0050): a name in reg takes its form from there, and a map entry for it
+/** SymbolsWith is Symbols for a program that registers modules of its own:
+ * a name in reg takes its form from there, and a map entry for it
  * is the shadowing error.
  *
  * Parameters:

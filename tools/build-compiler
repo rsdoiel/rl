@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build-compiler  write build/compiler-expanded.rl: the compiler's source, all
-# but 900-main.rl and then that file, with macro uses expanded by its own pass 1
-# (DR-0028). The seed expands a macro each time it runs, so compiling with the
+# but 900-main.rl and then that file, with macro uses expanded by its own pass 1.
+# The seed expands a macro each time it runs, so compiling with the
 # source as written is several times slower. Needs wasmtime.
 # Prints "error: ..." and exits 1 when it cannot.
 set -uo pipefail

@@ -1,5 +1,5 @@
 // Package vet finds the mistakes in rl source that are very likely wrong, as
-// go vet does, and no matter of layout or taste (DR-0059, decision 10). It
+// go vet does, and no matter of layout or taste. It
 // reads with internal/syntax, so it does not compile the module.
 package vet
 

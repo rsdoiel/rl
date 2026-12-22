@@ -17,7 +17,7 @@ type sexp struct {
 }
 
 // readSexps reads every list in what rl's write printed. A string is read into
-// an atom holding its bytes, with the escapes write prints undone (DR-0049).
+// an atom holding its bytes, with the escapes write prints undone.
 func readSexps(t *testing.T, text string) []sexp {
 	t.Helper()
 	stack := [][]sexp{nil}
@@ -84,8 +84,8 @@ func readSexps(t *testing.T, text string) []sexp {
 }
 
 // imports are the functions of CONTRACT.md "What a module may import", each
-// with its parameters and results (DR-0025): v is a value (i64), w a raw
-// number (i32) and - none (DR-0037).
+// with its parameters and results: v is a value (i64), w a raw
+// number (i32) and - none.
 const imports = `rt_init - -, eval v v, code_of v w, make_compiled ww v, compiled_code v w,
 compiled_ref vw v, compiled_set vwv -, arity_error w -, push v -, pop - v, global_cell v v,
 global_ref v v, global_set vv v, intern ww v, cons vv v, car v v, cdr v v, set_cdr vv v, fix w v,

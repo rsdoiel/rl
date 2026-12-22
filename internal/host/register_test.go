@@ -222,7 +222,7 @@ func TestRegisterValues(t *testing.T) {
 	wantTrap(t, s, `(Echo.list 5)`, 10)
 }
 
-// The refusals of DR-0050: a module registered twice, one with no function,
+// What Register refuses: a module registered twice, one with no function,
 // one after a load, an import the host does not provide or provides with
 // another key, and unloading or reloading a virtual module.
 func TestRegisterRefusals(t *testing.T) {

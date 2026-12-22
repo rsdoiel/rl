@@ -1,4 +1,4 @@
-// Package testmod is the Test module of rl test (DR-0059): the record a test
+// Package testmod is the Test module of rl test: the record a test
 // takes and the procedures that write to it, after Go's testing.T. The
 // results live in Go; a Test.T record holds only an id into the table the
 // runner reads after each test.

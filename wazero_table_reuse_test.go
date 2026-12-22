@@ -1,6 +1,6 @@
 package rl
 
-// The spike for DR-0058 step 1: can a module whose functions sit in the
+// A spike for unloading modules: can a module whose functions sit in the
 // runtime's shared function table be closed, can its slots be given to another
 // module, and what does a call through a freed slot do? A failing probe is a
 // finding that changes the plan, not a bug.
@@ -111,7 +111,7 @@ func TestWazeroClosedModuleSlotsCanBeReused(t *testing.T) {
 
 // What a function of a closed module does when it uses its own global. This
 // only reports: the design never calls one, because a module is freed only
-// when nothing reaches its procedures (DR-0058).
+// when nothing reaches its procedures.
 func TestWazeroClosedModuleGlobalAfterClose(t *testing.T) {
 	if _, err := exec.LookPath("wat2wasm"); err != nil {
 		t.Skip("wat2wasm not on PATH")

@@ -1,12 +1,14 @@
-; Pass 1, expand (DR-0023). (c:expand-program forms) gives the list of top-level
+; Pass 1, expand. (c:expand-program forms) gives the list of top-level
 ; forms with every macro use expanded, (define (f ...) ...) rewritten to
 ; (define f (lambda ...)) and top-level begin spliced. define-macro forms stay
-; where they were, for the module to install when it runs (DR-0021). What
-; DR-0024 does not accept is rejected here.
+; where they were, for the module to install when it runs. A define or
+; define-macro below top level (other than directly in a top-level begin), and
+; a macro used above its definition, defined twice, or also defined or set!,
+; are rejected here.
 
 (define c:macros (quote ())) ; (name . expander)
 (define c:seen (quote ())) ; globals used, defined or set! so far
-(define c:assigned (quote ())) ; globals the source defines or sets (DR-0015)
+(define c:assigned (quote ())) ; globals the source defines or sets
 (define c:records (quote ())) ; (name (field ...)) of the module's records, newest first
 (define c:methods (quote ())) ; (generic type argc) of its methods, newest first
 (define c:method-inits (quote ())) ; the expressions that install them, newest first
@@ -41,7 +43,7 @@
            (c:fail form (quote bad-form)))
           (else #t)))
 
-; a name starting with % is reserved for what the compiler writes (DR-0051)
+; a name starting with % is reserved for what the compiler writes
 (define (c:check-name name form)
   (c:cond ((not (symbol? name)) (c:fail form (quote bad-form)))
           ((c:reserved? name) (c:fail form (quote reserved-name)))
@@ -174,7 +176,7 @@
   (list (list (quote define) name (c:expand value (quote ())))))
 
 ; The form is evaluated, so that eval finds the macro, and a procedure with the
-; same parameters and body is kept as the expander (DR-0011).
+; same parameters and body is kept as the expander.
 (define (c:top-macro form)
   (c:check form 3 0)
   (let ((target (car (cdr form))))
@@ -197,11 +199,11 @@
 
 (define (c:expand-program forms) (c:append-map c:top forms))
 
-; A module (DR-0033). (c:expand-module forms) takes the source, whose one form
+; A module. (c:expand-module forms) takes the source, whose one form
 ; is (module name (import ...) (export ...) form...), and gives
 ;   (module name imports exports definitions init)
 ; where each definition is a (define name e) and init holds the expressions of
-; the closing begin. Macros are expanded and not kept (DS-0001).
+; the closing begin. Macros are expanded and not kept.
 
 (define (c:expand-module forms)
   (if (null? (cdr forms)) #f (c:fail (car (cdr forms)) (quote after-module)))
@@ -333,7 +335,7 @@
            (c:append-map c:spliced (cdr form)))
           (else (c:definitions form))))
 ;
-; Records (DR-0051). (record Name field ...) stands for ordinary definitions that
+; Records. (record Name field ...) stands for ordinary definitions that
 ; call the intrinsics %type, %make-record, %record-ref, %record-set! and
 ; %record-is, which pass 2 and pass 3 know. Name has the type's descriptor in
 ; Name%type; the other names are make-Name, Name?, Name-f and set-Name-f!. Pass 1
@@ -435,7 +437,7 @@
                         (list (quote %record-set!) (quote r) type i (quote v)))
                   (c:accessor-defs name (cdr fields) type (+ i 1))))))
 
-; Interfaces and methods (DR-0051). (interface Name (m argc) ...) defines each
+; Interfaces and methods. (interface Name (m argc) ...) defines each
 ; method m as a procedure of argc arguments that finds the procedure for the
 ; type of its first argument and calls it with all of them, and Name?, which is
 ; true of a value whose type has every method. %method-find and %method-has take

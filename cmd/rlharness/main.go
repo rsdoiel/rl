@@ -15,7 +15,7 @@ import (
 	"github.com/rsdoiel/rl/harness"
 )
 
-// Exit codes: the workspace convention (DR-0003). rlharness uses the subset
+// Exit codes: the workspace convention. rlharness uses the subset
 // it needs.
 const (
 	exitOK      = 0  // every assertion held

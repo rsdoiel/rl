@@ -107,7 +107,7 @@
       (global.set $genv
         (call $cons (call $cons (local.get $sym) (local.get $v)) (global.get $genv))))))
 
-;; Compiled code holds on to global bindings (DR-0014): it asks for each cell
+;; Compiled code holds on to global bindings: it asks for each cell
 ;; once, at start-up, and reads and writes it through the functions below.
 
 ;; global_cell(sym) -> the (sym . value) pair of the global sym. When there is
@@ -135,8 +135,8 @@
   (drop (call $set_cdr (local.get $cell) (local.get $v)))
   (i64.const 34))
 
-;; A module makes its own cells and enters them here once it has loaded
-;; (DS-0001), so the module and its importers share them.
+;; A module makes its own cells and enters them here once it has loaded,
+;; so the module and its importers share them.
 
 ;; global_bind(cell): make cell the binding of the symbol in its car. A name
 ;; already bound takes the new cell; whoever holds the old one keeps it.
@@ -158,7 +158,7 @@
       (br $next)))
   (global.set $genv (call $cons (local.get $cell) (global.get $genv))))
 
-;; root_add(v): keep v, and what it reaches, alive for good (DR-0057). A module
+;; root_add(v): keep v, and what it reaches, alive for good. A module
 ;; gives the list of the cells and constants only its instance holds.
 (func $root_add (export "root_add") (param $v i64)
   (global.set $gc_roots (call $cons (local.get $v) (global.get $gc_roots))))

@@ -1,12 +1,12 @@
-; Pass 3, generate (DR-0023). (c:generate program) takes what pass 2 gives:
+; Pass 3, generate. (c:generate program) takes what pass 2 gives:
 ;   (module nglobals names funcs start)
 ; names are the symbols whose bytes go in the data segment at 0x100, and each
 ; of funcs, and start, is (nlocals instruction ...). Instructions are named as
 ; in WAT; (if type then else) and (loop body) hold lists. A value is i64 and a raw
-; number, such as a count or an offset, is i32 (DR-0037). (i64.fix n) is the
+; number, such as a count or an offset, is i32. (i64.fix n) is the
 ; constant for the fixnum n, which rl cannot compute for every n.
 ;
-; The rules (DR-0016, "Compiled modules" in the contract): a value that could
+; The rules ("Compiled modules" in the contract): a value that could
 ; be lost is pushed on the explicit stack; the arguments of a call are pushed
 ; as they are evaluated; a procedure pops what it pushed before it returns or
 ; makes a tail call. c:depth counts those words, and c:gen leaves it as it
@@ -45,7 +45,7 @@
 ; Symbol names
 
 ; A name is a symbol, or (module export), whose bytes are "module.export", or
-; a string, whose bytes are its own (DR-0049); strings sit with the names, and
+; a string, whose bytes are its own; strings sit with the names, and
 ; the module makes each with make_string.
 (define (c:name-length s)
   (c:cond ((pair? s)
@@ -184,7 +184,7 @@
   (set! c:depth (+ c:depth 1))
   (append (c:get w) c:push))
 
-; put what local w holds in a box (DR-0016), and keep the box
+; put what local w holds in a box, and keep the box
 (define (c:box w)
   (append (c:value 2) (c:get w) (c:call (quote cons)) (c:set w) (c:keep w)))
 
@@ -498,7 +498,7 @@
                                 (c:revappend head front)
                                 (append (c:call (quote cons)) back))))))
 
-; a quoted list stays on the explicit stack for good (DR-0017)
+; a quoted list stays on the explicit stack for good
 (define (c:gen-constants constants i)
   (c:append-map (lambda (i-datum)
                   (let ((n (+ i (car i-datum))) (datum (cdr i-datum)))
@@ -526,8 +526,8 @@
       (let ((code (c:gen-forms (cdr (cdr top)))))
         (cons c:next (append (c:call (quote rt_init)) cells built code))))))
 
-; the input buffer holds the names (DR-0017), and the table has 8192 slots of
-; which the seed uses 3 (DR-0012)
+; the input buffer holds the names, and the table has 8192 slots of
+; which the seed uses 3
 (define (c:check-limits procs)
   (if (> (c:names-size c:names) 16384)
       (c:fail (quote names) (quote too-many-symbol-names))
@@ -561,7 +561,7 @@
 ; Global 1 holds the first of the table slots the module reserves, an i32; the
 ; cells and constants follow. exports are the globals of the cells to publish,
 ; and init is (nlocals instruction ...), as funcs are. main is #f, or for a
-; module that defines main (DR-0042) a function of the same shape that calls it
+; module that defines main a function of the same shape that calls it
 ; and drops the value. A module starts no runtime: the host has, once for the
 ; session.
 
@@ -632,7 +632,7 @@
               (c:const n)
               (c:op (quote table.init)))))
 
-; A cell of the module's own is new, holds unbound (DR-0014) and stays on the
+; A cell of the module's own is new, holds unbound and stays on the
 ; stack as its root. Any other is the global environment's.
 (define (c:gen-module-cell entry name i own)
   (if (c:memq name own)
@@ -664,7 +664,7 @@
                 exports))
 
 ; A loadable module's cells and constants live in Wasm globals only; the
-; collector cannot read them, so init gives it one list of them (DR-0057).
+; collector cannot read them, so init gives it one list of them.
 (define (c:gen-roots lo hi)
   (let ((acc (c:temp)))
     (append (c:value 2)

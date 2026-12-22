@@ -1,4 +1,4 @@
-# Unit 045: the compiled procedure object (DR-0009). Code index, count and
+# Unit 045: the compiled procedure object. Code index, count and
 # position are raw integers; captured values are Lisp values.
 
 == a compiled procedure is a heap object of type 3

@@ -10,7 +10,7 @@ import (
 )
 
 // A tail call loop has no wasm loop; the compiler emits an empty one before
-// each return_call so wazero's context check runs (DR-0059 timeout gap).
+// each return_call so wazero's context check runs.
 func TestEmbedCancelDuringTailCallLoop(t *testing.T) {
 	for name, src := range map[string]string{
 		"self":   `(module Top (export go) (define (spin) (spin)) (define (go) (spin)))`,

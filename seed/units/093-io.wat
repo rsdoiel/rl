@@ -97,7 +97,7 @@
   (i64.const 34))
 
 ;; write_string(s) -> unspecified; the string's bytes go to standard output with
-;; no quotes (DR-0049). Error 11 unless a string.
+;; no quotes. Error 11 unless a string.
 (func $write_string (export "write_string") (param $s i64) (result i64)
   (drop (call $check_string (local.get $s)))
   (call $write_all (i32.const 1)
@@ -118,7 +118,7 @@
 (func $write_value (export "write_value") (param $v i64) (result i64)
   (call $write_to (i32.const 1) (local.get $v)))
 
-;; write_error(v) -> v printed to standard error (DR-0038)
+;; write_error(v) -> v printed to standard error
 (func $write_error (export "write_error") (param $v i64) (result i64)
   (call $write_to (i32.const 2) (local.get $v)))
 

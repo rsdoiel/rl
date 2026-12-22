@@ -22,7 +22,7 @@ import (
 	"github.com/rsdoiel/rl/internal/testmod"
 )
 
-// exitTimeout is the code of a run that passed its -timeout (DR-0059, decision 7).
+// exitTimeout is the code of a run that passed its -timeout.
 const exitTimeout = 2
 
 // testOptions are what the flags of rl test say.
@@ -32,7 +32,7 @@ type testOptions struct {
 	timeout time.Duration
 }
 
-// runTests is the rl test verb (DR-0059): for each module that has a
+// runTests is the rl test verb: for each module that has a
 // Name_test.rl beside it, one run of its tests.
 func runTests(appName string, args []string, stdout, stderr io.Writer, fail func(int, string, ...any) int) int {
 	flags := flag.NewFlagSet(appName+" test", flag.ContinueOnError)

@@ -1,4 +1,4 @@
-# Pass 1 over a module (DS-0001, step 3). Each case is a source program, a line
+# Pass 1 over a module. Each case is a source program, a line
 # holding -- and what (write (c:expand-module (c:read-all))) puts on standard
 # error for it: (module name imports exports definitions init).
 
@@ -117,7 +117,7 @@ mrl error 1: export-undefined
 --
 (write 1)rl error 1: after-module
 
-== a record becomes definitions and is listed (DR-0051)
+== a record becomes definitions and is listed
 (module Geo (export make-Point Point? Point-x set-Point-x!) (record Point x y))
 --
 (module Geo () (make-Point Point? Point-x set-Point-x!) ((define Point%type (%type (quote Point))) (define make-Point (lambda (x y) (let ((Point%r (%make-record Point%type 2))) (begin (%record-set! Point%r Point%type 0 x) (%record-set! Point%r Point%type 1 y) Point%r)))) (define Point? (lambda (v) (%record-is v Point%type))) (define Point-x (lambda (r) (%record-ref r Point%type 0))) (define set-Point-x! (lambda (r v) (%record-set! r Point%type 0 v))) (define Point-y (lambda (r) (%record-ref r Point%type 1))) (define set-Point-y! (lambda (r v) (%record-set! r Point%type 1 v)))) () (((Point (x y))) () ()))
@@ -178,7 +178,7 @@ make-Prl error 1: defined-twice
 (record P)rl error 1: record-below-top-level
 
 
-== an interface defines its generic procedures and Name? (DR-0051)
+== an interface defines its generic procedures and Name?
 (module Io (export write close Writer?) (interface Writer (write 2) (close 1)))
 --
 (module Io () (write close Writer?) ((define write (lambda (a1 a2) ((%method-find (quote write) a1) a1 a2))) (define close (lambda (a1) ((%method-find (quote close) a1) a1))) (define Writer? (lambda (v) (if (%method-has (quote write) v) (if (%method-has (quote close) v) #t #f) #f)))) () (() () ((Writer (write 2) (close 1)))))

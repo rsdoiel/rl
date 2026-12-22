@@ -68,7 +68,7 @@ stdout => "firstlast"
 
 // Standard input that crosses the end of the first 8 MiB stretch of heap: the
 // buffer cannot grow in place, because a map chunk comes between, so it moves
-// to a larger block (DR-0057). Nothing is lost.
+// to a larger block. Nothing is lost.
 func TestStartReadsInputAcrossAStretch(t *testing.T) {
 	pad := strings.Repeat(" ", 60000)
 	var cases strings.Builder

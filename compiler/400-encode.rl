@@ -1,4 +1,4 @@
-; Pass 4, encode (DR-0023). (c:encode module) takes what pass 3 gives and
+; Pass 4, encode. (c:encode module) takes what pass 3 gives and
 ; returns the sections of the Wasm module in order, each (id byte ...), with
 ; the bytes as fixnums. (c:emit sections) writes the module to standard output.
 ; The bytes are those wat2wasm gives for the same module: the shortest LEB128
@@ -36,7 +36,7 @@
   (c:map (lambda (j) (bytevector-u8-ref bv j))
          (c:range i (- (bytevector-length bv) i))))
 
-; The imports (DR-0019, DR-0025), in order: (name parameters results), each a
+; The imports, in order: (name parameters results), each a
 ; list of types
 
 (define c:imports
@@ -272,7 +272,7 @@
                                                 (c:indices nimports nprocs))))))
               (c:tail-sections funcs (list start) names)))))
 
-; A loadable module (DS-0001) exports _init in place of _start and its
+; A loadable module exports _init in place of _start and its
 ; interface key as the i32 global _key. Its procedures are in a passive element
 ; segment, which _init puts in the slots it reserves.
 

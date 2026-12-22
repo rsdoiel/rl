@@ -6,7 +6,7 @@ import (
 	"github.com/rsdoiel/rl/internal/stdlib"
 )
 
-// Strings (DR-0052): byte offsets, and rune functions that say so.
+// Strings: byte offsets, and rune functions that say so.
 func TestStringsModule(t *testing.T) {
 	s := newRegistered(t, nil, stdlib.Modules()...)
 	before, _ := s.call("stack_depth")
@@ -88,7 +88,7 @@ func TestStringsErrors(t *testing.T) {
 		source string
 		want   int
 	}{
-		// a cut inside a rune, outside the string, or backwards (DR-0052 item 2)
+		// a cut inside a rune, outside the string, or backwards
 		{`(Strings.sub "héllo" 2 3)`, 12},
 		{`(Strings.sub "héllo" 0 2)`, 12},
 		{`(Strings.sub "héllo" 0 7)`, 12},

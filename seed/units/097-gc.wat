@@ -1,9 +1,9 @@
-;; Unit 097: the mark phase of the collector (DR-0057, DR-0016). See
+;; Unit 097: the mark phase of the collector. See
 ;; contract/CONTRACT.md "Collector".
 ;;
 ;; gc_mark() marks every object reachable from the roots: the exported globals,
 ;; the registered roots, and every word of the explicit stack, taken as a value
-;; when it looks like a pointer to an object (conservatively, DR-0016). The mark
+;; when it looks like a pointer to an object (conservatively). The mark
 ;; bitmap (one bit per 8 bytes of heap, indexed from HEAP_START) and the mark
 ;; stack are scratch above $hp: that memory is heap again afterwards, so nothing
 ;; is reserved between collections. The bitmap stays until the next gc_mark.
@@ -13,7 +13,7 @@
 (global $gm_sp    (mut i32) (i32.const 0))
 (global $gm_fail  (mut i32) (i32.const 0))
 (global $gm_hi    (mut i32) (i32.const 0))
-;; DR-0058: the slot bitmap, a permanent 1 KiB block (one bit per table slot),
+;; The slot bitmap, a permanent 1 KiB block (one bit per table slot),
 ;; allocated by the first gc_mark, cleared at the start of each mark and set for
 ;; the code slot of every compiled procedure marked. $gc_count counts the
 ;; collections that have swept.
@@ -309,7 +309,7 @@
 ;; nothing allocated in between. Each run of unmarked objects becomes one free
 ;; block on the free lists, which are rebuilt from nothing; a run that reaches
 ;; $hp lowers $hp instead. The scratch memory above is zeroed, so memory above
-;; $hp is always zero. Sets gc_freed, gc_live, and the next trigger (DR-0057).
+;; $hp is always zero. Sets gc_freed, gc_live, and the next trigger.
 (func $gc_sweep (export "gc_sweep") (result i32)
   (local $cur i32)
   (local $nxt i32)
@@ -381,7 +381,7 @@
 
 ;; gc_collect() -> 1 if a collection ran, 0 if it could not get scratch memory.
 ;; Call it only where the probe says it is safe: between calls from the host, or
-;; at the points DR-0057 names.
+;; at a safe point, where $gc_poll calls it.
 (func $gc_collect (export "gc_collect") (result i32)
   (if (i32.eqz (call $gc_mark)) (then (return (i32.const 0))))
   (drop (call $gc_sweep))
@@ -403,7 +403,7 @@
 
 ;; root_remove(cell) -> 1 if cell, a pair root_add put on the list, was taken off
 ;; it, else 0 (an absent or already removed cell). What it held may be freed by
-;; the next collection (DR-0058).
+;; the next collection.
 (func $root_remove (export "root_remove") (param $cell i64) (result i32)
   (local $l i64)
   (if (i64.eq (global.get $gc_roots) (local.get $cell))

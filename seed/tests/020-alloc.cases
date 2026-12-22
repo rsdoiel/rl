@@ -1,4 +1,4 @@
-# Unit 020: the allocator (DR-0057): bump allocation, the start-bit map, permanent blocks.
+# Unit 020: the allocator: bump allocation, the start-bit map, permanent blocks.
 == first allocation is at the heap start and sizes round up to 8
 call alloc 1 => 0x29408
 call alloc 8 => 0x29410

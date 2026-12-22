@@ -19,7 +19,7 @@ func newUnloadSession(t *testing.T) *Session {
 
 func global(s *Session, name string) uint64 { return s.runtime.ExportedGlobal(name).Get() }
 
-// DR-0058: unloading frees a module's slots, root and instance once no live
+// Unloading frees a module's slots, root and instance once no live
 // value reaches it. A churn that takes far more than the 8,192 table slots in
 // total still runs, and the heap does not grow with it.
 func TestSessionUnloadChurn(t *testing.T) {

@@ -1,4 +1,4 @@
-;; Unit 110: the way into the function table (DR-0010, DR-0012). See
+;; Unit 110: the way into the function table. See
 ;; contract/CONTRACT.md "Calling procedures".
 ;;
 ;; A compiled call site pushes its arguments on the explicit stack and does
@@ -21,7 +21,7 @@
 ;; the first table slot not yet given out; it starts at code_base
 (global $next_slot (export "slot_next") (mut i32) (i32.const 3))
 
-;; The slots given back (DR-0058): a permanent 1 KiB bitmap, one bit per slot
+;; The slots given back: a permanent 1 KiB bitmap, one bit per slot
 ;; below $next_slot, set when the slot is free. It is allocated by the first
 ;; release. A range freed at the top lowers $next_slot instead.
 (global $free_map (mut i32) (i32.const 0))
@@ -43,7 +43,7 @@
       (else (i32.and (i32.load8_u (local.get $byte)) (i32.xor (local.get $m) (i32.const -1)))))))
 
 ;; slots_reserve(n) -> the first of n table slots, for a loaded module's
-;; procedures (DS-0001): the first run of n free slots given back, else the
+;; procedures: the first run of n free slots given back, else the
 ;; next unused ones. Traps (16) when the table is full.
 (func $slots_take (param $n i32) (result i32)
   (local $first i32)
@@ -85,7 +85,7 @@
 
 ;; slots_reserve(n) -> first, as slots_take; it also notes the call: slot_calls
 ;; counts them and slot_last and slot_last_n are the latest range. The host reads
-;; them around a module's _init to learn which slots the module took (DR-0058).
+;; them around a module's _init to learn which slots the module took.
 (func $slots_reserve (export "slots_reserve") (param $n i32) (result i32)
   (local $first i32)
   (local.set $first (call $slots_take (local.get $n)))
@@ -94,7 +94,7 @@
   (global.set $slot_last_n (local.get $n))
   (local.get $first))
 
-;; slots_release(first, n): give back n slots from first (DR-0058). Each table
+;; slots_release(first, n): give back n slots from first. Each table
 ;; entry becomes null, so a stale call traps instead of running old code. The
 ;; range must lie in [code_base, slot_next); anything else traps (16). Slots
 ;; already free stay free. A freed run at the top lowers slot_next.
@@ -149,7 +149,7 @@
 (elem (i32.const 1) $call_closure $call_primitive)
 
 ;; arity_error(argc): a compiled prologue was given the wrong number of
-;; arguments (DR-0018). They are still on the stack; the error's value is the
+;; arguments. They are still on the stack; the error's value is the
 ;; list of them, as it is for an evaluated procedure. Never returns.
 (func $arity_error (export "arity_error") (param $argc i32)
   (call $fail (i32.const 7) (call $pop_args (local.get $argc))))

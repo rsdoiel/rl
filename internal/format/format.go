@@ -1,5 +1,4 @@
-// Package format lays out rl source in the one way rl fmt writes it (DR-0059,
-// decisions 8 and 9). It reads with internal/syntax, which keeps the comments,
+// Package format lays out rl source in the one way rl fmt writes it. It reads with internal/syntax, which keeps the comments,
 // and it writes text; it changes no form, no atom and no string.
 //
 // The layout, as the author settled it on 2026-12-21:

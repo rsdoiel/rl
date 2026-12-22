@@ -1,4 +1,4 @@
-# Unit 042: strings (DR-0049).
+# Unit 042: strings.
 == make_string copies the bytes and records the length
 put 0x100 "hello"
 call make_string 0x100 5 => $s

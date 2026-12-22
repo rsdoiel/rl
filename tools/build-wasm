@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-wasm  build the two modules the rl command embeds (DS-0001, step 0):
+# build-wasm  build the two modules the rl command embeds:
 # internal/host/wasm/runtime.wasm and compiler.wasm. The expanded compiler, on
 # the seed, compiles the compiler's source. Needs wat2wasm and wasmtime.
 # Prints "error: ..." and exits 1 when it cannot.

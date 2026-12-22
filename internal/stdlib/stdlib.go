@@ -1,4 +1,4 @@
-// Package stdlib is the standard set of virtual modules (DR-0050): Os, Io, Path,
+// Package stdlib is the standard set of virtual modules: Os, Io, Path,
 // and Strings and Fmt. The rl command registers all of
 // them; an embedder picks.
 package stdlib
@@ -9,7 +9,7 @@ import (
 	"github.com/rsdoiel/rl/internal/modules"
 )
 
-/** Env is the per-run state of the Os module (DR-0050): what rl run gives a
+/** Env is the per-run state of the Os module: what rl run gives a
  * program. An embedder makes its own, or leaves Os out.
  *
  * Fields:

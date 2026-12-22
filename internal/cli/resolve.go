@@ -25,7 +25,7 @@ type notFound struct{ msg string }
 
 func (e *notFound) Error() string { return e.msg }
 
-// resolveRun turns the argument of rl run into a target (DR-0047, DR-0048).
+// resolveRun turns the argument of rl run into a target.
 // An argument with a separator, or . or .., is used as given and never
 // searched. A bare name is tried as a compiled module in the current
 // directory, then as an application directory there, then in each directory of

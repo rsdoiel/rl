@@ -165,7 +165,7 @@ call read => $p
 call cdr $p => $d
 call is_symbol $d => 1
 
-# Strings (DR-0049): a string literal reads as a string; a quote ends a symbol.
+# Strings: a string literal reads as a string; a quote ends a symbol.
 == a string literal reads as a string
 put 0x100 "\"hello\""
 call read_init 7 =>

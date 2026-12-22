@@ -40,7 +40,7 @@ type part struct {
 }
 
 // read takes the one (module Name [(import A B)] [(export a b)] body...) form
-// of a source (DR-0042; the compiler wants the clauses in that order).
+// of a source (the compiler wants the clauses in that order).
 func read(label string, src []byte) (*part, error) {
 	f, err := syntax.Parse(src)
 	if err != nil {
@@ -99,7 +99,7 @@ func testName(label string, n *syntax.Node) (string, error) {
 	return parts[1].Head(), nil
 }
 
-/** Combine puts a module and its test file into one module (DR-0059, decision
+/** Combine puts a module and its test file into one module (decision
  * 2): the imports of both, the exports of the module and then each test, and
  * the body of the module and then the body of the test file. Tests then reach
  * the module's private definitions. The result is for rl test to compile and

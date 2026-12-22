@@ -5,8 +5,7 @@ import (
 )
 
 /** Func is the Go function behind an export or a method. The Call and every
- * Value it gives or receives are valid only until the function returns
- * (DR-0056 item 6).
+ * Value it gives or receives are valid only until the function returns.
  *
  * Example:
  *   var double rl.Func = func(c *rl.Call, args []rl.Value) (rl.Value, error) {

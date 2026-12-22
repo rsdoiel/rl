@@ -1,7 +1,7 @@
 package rl_test
 
 // Modules compiled by all four passes and loaded into one session, as the
-// loader will do (DS-0001). The bytes are checked against what wat2wasm makes
+// loader will do. The bytes are checked against what wat2wasm makes
 // of pass 3's result.
 
 import (
@@ -137,7 +137,7 @@ func (s *session) eval(source string) string {
 	return string(out)
 }
 
-// unload removes a module's exports from the global environment (DR-0034). The
+// unload removes a module's exports from the global environment. The
 // cells, constants and code stay. The loader will take the names from the
 // module's symbol file.
 func (s *session) unload(names ...string) {
@@ -220,7 +220,7 @@ func TestEmptyModule(t *testing.T) {
 }
 
 // A module's main is private: _main calls it, and no export or global of the
-// session shows it (DR-0042).
+// session shows it.
 func TestModuleMain(t *testing.T) {
 	s := newSession(t)
 	mod, err := s.load(`(module Hello (export greet)
@@ -261,9 +261,8 @@ func TestModuleWithoutMainHasNoEntry(t *testing.T) {
 	}
 }
 
-// The compiler's entry takes its mode from the first datum (DR-0042): build
-// writes a Wasm module, compile writes the symbol form and then the module
-// (DR-0040).
+// The compiler's entry takes its mode from the first datum: build
+// writes a Wasm module, compile writes the symbol form and then the module.
 func TestCompilerModes(t *testing.T) {
 	seed := seedModule(t)
 	compiler := expandCompiler(t, seed)
@@ -302,7 +301,7 @@ func TestCompilerModes(t *testing.T) {
 }
 
 // Unloading takes a module's names out of the session and leaves what already
-// holds its code working; loading again binds new cells (DS-0001, step 4).
+// holds its code working; loading again binds new cells.
 func TestUnloadAndReload(t *testing.T) {
 	s := newSession(t)
 	for _, src := range []string{filesModule, textModule} {
@@ -325,7 +324,7 @@ func TestUnloadAndReload(t *testing.T) {
 	s.unload("Text.count", "Text.bump", "Text.total", "Text.adder", "Text.words")
 	check("unloaded", [2]string{"(Text.count 5)", "trap"}, [2]string{"Text.total", "trap"},
 		[2]string{"(Files.read 1)", "2"}, // an unrelated module stays
-		[2]string{"(k 3)", "5"})          // retired code stays callable (DR-0034)
+		[2]string{"(k 3)", "5"})          // retired code stays callable
 
 	// a new Text, with its own cells: total starts again, count differs
 	const textV2 = `(symbols Files (key 1) (imports) (exports (read 1)))

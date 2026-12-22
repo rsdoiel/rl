@@ -219,7 +219,7 @@ func number(f string, v modules.Value) (int, string, error) {
 	return n, f[i:], nil
 }
 
-// sprintf formats args by the format string (DR-0055 item 3).
+// sprintf formats args by the format string.
 func sprintf(c *modules.Call, format modules.Value, args []modules.Value) (string, error) {
 	f, err := format.String()
 	if err != nil {
@@ -384,7 +384,7 @@ func sprint(c *modules.Call, args []modules.Value, ln bool) (string, error) {
 	return out.String(), nil
 }
 
-// fmtModule is Fmt (DR-0055): sprint and fprint, each in three forms, and the
+// fmtModule is Fmt: sprint and fprint, each in three forms, and the
 // Stringer interface.
 func fmtModule() modules.Module {
 	str := func(c *modules.Call, f func() (string, error)) (modules.Value, error) {

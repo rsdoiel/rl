@@ -449,7 +449,7 @@ func TestEmbedReloadPathKeepsPermanentBlocks(t *testing.T) {
 	}
 }
 
-// Collect frees an unloaded module, and Retired says so (DR-0058).
+// Collect frees an unloaded module, and Retired says so.
 func TestEmbedCollectRetired(t *testing.T) {
 	s := embedSession(t)
 	if err := s.LoadSource("Gone", `(module Gone (export f) (define (f) 1))`); err != nil {

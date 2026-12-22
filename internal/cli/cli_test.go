@@ -357,8 +357,7 @@ func TestVersionBefore(t *testing.T) {
 }
 
 // A program imports a standard module with no rl.imports at all: compile reads
-// its form from the registry, run provides it, and build does not copy it
-// (DR-0050).
+// its form from the registry, run provides it, and build does not copy it.
 func TestStandardModule(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "Paths.rl")
@@ -390,7 +389,7 @@ func TestStandardModule(t *testing.T) {
 }
 
 // Os: the arguments after the name, the exit code, the environment, the
-// working directory and the application directory (DR-0050).
+// working directory and the application directory.
 func TestOsModule(t *testing.T) {
 	root := t.TempDir()
 	write := func(name, text string) string {
@@ -463,7 +462,7 @@ func TestOsModule(t *testing.T) {
 }
 
 // Io: a program reads standard input and writes standard output and error
-// through the handles, in order with write-string (DR-0054).
+// through the handles, in order with write-string.
 func TestIoModule(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "Echo.rl")

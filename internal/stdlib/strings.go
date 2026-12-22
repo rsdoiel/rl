@@ -88,7 +88,7 @@ func runeOf(v modules.Value) (rune, error) {
 	return rune(n), nil
 }
 
-// stringsModule is Strings (DR-0052), after Go's strings package. Every offset
+// stringsModule is Strings, after Go's strings package. Every offset
 // and count is in bytes, as string-length is; only the rune functions decode.
 func stringsModule() modules.Module {
 	return modules.Module{Name: "Strings", Exports: []modules.Export{

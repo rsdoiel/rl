@@ -1,4 +1,4 @@
-# Whole programs (DR-0027): each runs on the seed and as a compiled module, and
+# Whole programs: each runs on the seed and as a compiled module, and
 # standard output, standard error and whether it trapped must be the same.
 # After a line holding -- comes input for (read), which only the last form of
 # the program may call, since on the seed the program is the input too.
@@ -43,7 +43,7 @@
 (write (list (bytevector-length b) (bytevector-u8-ref b 1) (bytevector? b) b (make-bytevector 2 7)))
 (write (symbol->bytevector (quote ab)))
 
-== bytevector->symbol interns the bytes (DR-0051)
+== bytevector->symbol interns the bytes
 (define s (bytevector->symbol (symbol->bytevector (quote ab))))
 (write (list s (eq? s (quote ab)) (eq? (bytevector->symbol (symbol->bytevector (quote cd))) (quote ab))))
 
@@ -208,7 +208,7 @@ one (two 3) 4
 == both streams
 (write 1) (write-error 2) (define w write-error) (w (quote (a b))) (apply write (list 3))
 
-== strings (DR-0049)
+== strings
 (write "hello")
 (write (list "a" "b c" (quote x) 7))
 (write (string-length "h\u{e9}"))

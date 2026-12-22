@@ -1,4 +1,4 @@
-;; Unit 042: strings (DR-0049). See contract/CONTRACT.md "Heap objects" and
+;; Unit 042: strings. See contract/CONTRACT.md "Heap objects" and
 ;; "Unit 042". A string is a header word (length << 8 | 4) followed by the
 ;; bytes, which are well-formed UTF-8. Nothing writes into one once made.
 

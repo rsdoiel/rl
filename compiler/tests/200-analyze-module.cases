@@ -1,11 +1,11 @@
-# Pass 2 over a module (DS-0001, step 3). Each case is the symbol files of the
+# Pass 2 over a module. Each case is the symbol files of the
 # imports and a module, a line holding -- and what
 #   (write (c:analyze-module (c:read-all)))
 # puts on standard error:
 #   (module name (key k) (imports (name key) ...) (exports entry ...)
 #     (own name ...) program types)
 # The keys were computed outside rl: h = (h * 257 + byte) mod 2147483647 over
-# the written form (name entry ...) (DR-0041).
+# the written form (name entry ...).
 
 == an import, an export, definitions and the begin body
 (symbols Files (key 90211734) (imports) (exports (read 1)))
@@ -123,7 +123,7 @@ mainrl error 1: bad-main
 --
 mainrl error 1: bad-main
 
-== an import the code never references (DR-0046)
+== an import the code never references
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define x 1))
 --
@@ -149,12 +149,12 @@ Arl error 1: unused-import
 --
 Brl error 1: unused-import
 
-== a record (DR-0051): the descriptor is made from the qualified name and the layout key
+== a record: the descriptor is made from the qualified name and the layout key
 (module Geo (export make-Point) (record Point x y))
 --
 (module Geo (key 156860127) (imports) (exports (make-Point 2)) (own Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (program (Point%type make-Point Point? Point-x set-Point-x! Point-y set-Point-y!) (Geo.Point) ((2 #f 3 () 0 (let ((2 (prim %make-record (global Point%type) (imm 2)))) (seq (prim %record-set! (local 2) (global Point%type) (imm 0) (local 0)) (prim %record-set! (local 2) (global Point%type) (imm 1) (local 1)) (local 2)))) (1 #f 1 () 0 (prim %record-is (local 0) (global Point%type))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 0))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 0) (local 1))) (1 #f 1 () 0 (prim %record-ref (local 0) (global Point%type) (imm 1))) (2 #f 2 () 0 (prim %record-set! (local 0) (global Point%type) (imm 1) (local 1)))) (0 () (define Point%type (prim %type (constant 0) (imm 444252852))) (define make-Point (closure 0)) (define Point? (closure 1)) (define Point-x (closure 2)) (define set-Point-x! (closure 3)) (define Point-y (closure 4)) (define set-Point-y! (closure 5)))) ((types (Point (key 444252852) (fields x y)))))
 
-== a method of an import's generic installs under its full name (DR-0051)
+== a method of an import's generic installs under its full name
 (symbols Io (key 1) (imports) (exports (write 2)) (interfaces (Writer (write 2))))
 (module Geo (import Io) (record Buf data) (method Buf (Io.write b s) s))
 --

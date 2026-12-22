@@ -5,13 +5,13 @@ import (
 	"strconv"
 )
 
-// Form is what a symbol form says about a module (DS-0001, DR-0041).
+// Form is what a symbol form says about a module.
 type Form struct {
 	Name       string
 	Key        int32
 	Imports    []Import    // the key each import had when this module was compiled
 	Exports    []string    // names, without the module prefix
-	Types      []Type      // the record types the module declares (DR-0051)
+	Types      []Type      // the record types the module declares
 	Interfaces []Interface // the interfaces it declares
 }
 

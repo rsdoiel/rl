@@ -9,7 +9,7 @@ import (
 )
 
 // geoModule is a virtual module with a record type, an interface and a Go
-// method (DR-0053).
+// method.
 func geoModule() modules.Module {
 	return modules.Module{
 		Name: "Geo",
@@ -169,7 +169,7 @@ func TestRegisterTypeRefusals(t *testing.T) {
 }
 
 // A Go function calls a generic by name on any record: a virtual one, a
-// program's own, or none (DR-0055 item 2).
+// program's own, or none.
 func TestCallGeneric(t *testing.T) {
 	mods := []modules.Module{geoModule(), shoutModule()}
 	s := newRegistered(t, nil, mods...)
