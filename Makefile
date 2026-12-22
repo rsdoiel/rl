@@ -16,7 +16,7 @@ PREFIX ?= $(HOME)
 # verbs are section 1 pages (rl-TOPIC.1.md), the concepts section 7
 # (rl-TOPIC.7.md). make man-pages writes them from `rl help TOPIC`.
 TOPICS_1 = compile build run test vet fmt
-TOPICS_7 = imports exit-status
+TOPICS_7 = imports modules exit-status
 
 MAN_PAGES_1 = rl.1 $(addprefix rl-,$(addsuffix .1,$(TOPICS_1)))
 MAN_PAGES_7 = $(addprefix rl-,$(addsuffix .7,$(TOPICS_7)))

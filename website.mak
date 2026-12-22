@@ -21,7 +21,7 @@ PANDOC = $(shell which pandoc)
 # The manual pages, the same lists as TOPICS_1 and TOPICS_7 in the Makefile
 # (site_test.go checks): the verbs are section 1, the concepts section 7.
 TOPICS_1 = compile build run test vet fmt
-TOPICS_7 = imports exit-status
+TOPICS_7 = imports modules exit-status
 
 # Every published page, in the order of the table of contents, README.md first:
 # it is the home page. The files in NO_PUBLISH are not pages.

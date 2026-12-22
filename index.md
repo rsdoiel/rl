@@ -68,7 +68,7 @@ built as the next section shows.
 `(write ...)` and `(write-bytevector ...)` go to standard output,
 `(write-error ...)` to standard error. `bin/rl -h` is the manual page, and
 `bin/rl help index` lists the topics, one page each (`bin/rl help exit-status`
-for the exit codes).
+for the exit codes, `bin/rl help modules` for the built-in modules).
 
 ## A program in modules
 

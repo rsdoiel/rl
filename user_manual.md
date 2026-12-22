@@ -40,6 +40,7 @@ The concepts behind the verbs are manual pages in section 7.
 | Topic | Manual page | What it covers |
 |---|---|---|
 | `imports` | [rl-imports(7)](rl-imports.7.md) | `rl.imports`, application directories and how a module is found |
+| `modules` | [rl-modules(7)](rl-modules.7.md) | the procedures of the built-in modules Os, Io, Path, Strings, Fmt and Test |
 | `exit-status` | [rl-exit-status(7)](rl-exit-status.7.md) | the exit codes of `rl` and each verb |
 
 ---

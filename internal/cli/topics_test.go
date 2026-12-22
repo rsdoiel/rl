@@ -33,7 +33,7 @@ func pageName(t Topic) string {
 
 func TestHelpIndexListsTheTopics(t *testing.T) {
 	got := strings.Join(indexNames(t), " ")
-	if got != "compile build run test vet fmt imports exit-status" {
+	if got != "compile build run test vet fmt imports modules exit-status" {
 		t.Errorf("help index lists %q", got)
 	}
 }

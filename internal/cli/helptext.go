@@ -96,5 +96,5 @@ Each verb's page gives its own codes; {app_name}-exit-status(7) has them all.
 
 {app_name}-compile(1), {app_name}-build(1), {app_name}-run(1),
 {app_name}-test(1), {app_name}-vet(1), {app_name}-fmt(1),
-{app_name}-imports(7), {app_name}-exit-status(7)
+{app_name}-imports(7), {app_name}-modules(7), {app_name}-exit-status(7)
 `

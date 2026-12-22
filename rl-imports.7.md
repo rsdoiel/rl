@@ -26,7 +26,7 @@ named for the module, and one directory can hold several modules.
 **compile** finds rl.imports in the source's directory or the nearest one
 above it. A relative path is relative to the directory holding rl.imports. The
 standard modules (Os, Io, Path, Strings, Fmt) are built into rl and
-need no entry. examples/ in the source repository has a worked example.
+need no entry; rl-modules(7) lists what they offer. examples/ in the source repository has a worked example.
 
 # APPLICATION DIRECTORIES
 
@@ -45,4 +45,5 @@ none found exits 66 and names where it looked.
 
 # SEE ALSO
 
-rl(1), rl-compile(1), rl-build(1), rl-run(1)
+rl(1), rl-compile(1), rl-build(1), rl-run(1),
+rl-modules(7)

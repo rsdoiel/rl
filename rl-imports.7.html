@@ -37,8 +37,9 @@ modules.</p>
 <p><strong>compile</strong> finds rl.imports in the source’s directory
 or the nearest one above it. A relative path is relative to the
 directory holding rl.imports. The standard modules (Os, Io, Path,
-Strings, Fmt) are built into rl and need no entry. examples/ in the
-source repository has a worked example.</p>
+Strings, Fmt) are built into rl and need no entry; rl-modules(7) lists
+what they offer. examples/ in the source repository has a worked
+example.</p>
 <h1 id="application-directories">APPLICATION DIRECTORIES</h1>
 <p>An application directory is one <strong>build</strong> wrote, or a
 hand-written one holding Name.wasm and Name.symb for its own name. Its
@@ -52,7 +53,7 @@ as a directory in the current directory, then as a directory in each
 absolute directory of PATH; none found exits 66 and names where it
 looked.</p>
 <h1 id="see-also">SEE ALSO</h1>
-<p>rl(1), rl-compile(1), rl-build(1), rl-run(1)</p>
+<p>rl(1), rl-compile(1), rl-build(1), rl-run(1), rl-modules(7)</p>
 </section>
 <footer>
 <p>rl. This page is also published as <a href="rl-imports.7.md">Markdown</a>.</p>

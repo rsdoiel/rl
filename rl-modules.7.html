@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>rl</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="alternate" type="text/markdown" href="rl-modules.7.md">
+</head>
+<body>
+<a href="#main-content" class="visually-hidden">Skip to main content</a>
+<nav>
+<ul>
+    <li><a href="index.html">Home</a></li>
+    <li><a href="user_manual.html">User Manual</a></li>
+    <li><a href="INSTALL.html">INSTALL</a></li>
+    <li><a href="CHANGES.html">Changes</a></li>
+    <li><a href="LICENSE">LICENSE</a></li>
+    <li><a href="about.html">About</a></li>
+    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+</ul>
+</nav>
+<section id="main-content" tabindex="-1">
+<h1 id="name">NAME</h1>
+<p>rl-modules - the built-in modules: Os, Io, Path, Strings, Fmt and
+Test</p>
+<h1 id="description">DESCRIPTION</h1>
+<p>Six modules are built into rl and need no entry in rl.imports. A
+module names one with (import Strings) and calls a procedure as in
+(Strings.index S T). Test is registered only by <strong>test</strong>,
+for the tests in Name_test.rl files.</p>
+<p>A procedure with no answer gives #f, not a magic number. A wrong type
+is error 11, a bad index or range error 12, and an input or output
+failure error 21 (see rl-exit-status(7) for what an error does to a
+program). Strings are UTF-8, and every offset and count is in bytes
+unless a name says rune.</p>
+<h1 id="os">OS</h1>
+<p>Arguments, the environment and files.</p>
+<dl>
+<dt>(Os.args)</dt>
+<dd>
+the program’s arguments, a list of strings
+</dd>
+<dt>(Os.getenv NAME)</dt>
+<dd>
+the environment variable’s value, or #f when it is not set
+</dd>
+<dt>(Os.getwd)</dt>
+<dd>
+the current directory
+</dd>
+<dt>(Os.app-dir)</dt>
+<dd>
+the application directory, or #f when the program is not in one
+</dd>
+<dt>(Os.open PATH)</dt>
+<dd>
+open a file for reading and give an Io.File; when it cannot be opened
+give an Os.Error, and the program goes on
+</dd>
+<dt>(Os.create PATH)</dt>
+<dd>
+create a file, or truncate one that exists, for writing; gives an
+Io.File or an Os.Error
+</dd>
+<dt>(Os.error? V)</dt>
+<dd>
+#t for an Os.Error and #f for anything else
+</dd>
+<dt>(Os.exit CODE)</dt>
+<dd>
+end the program with the exit code, 0 to 255
+</dd>
+</dl>
+<p>Os.Error is a record of the text of Go’s error message, such as open
+x.md: no such file or directory. Fmt.string gives the text, so
+Fmt.sprint and the %v verb show it.</p>
+<h1 id="io">IO</h1>
+<p>Readers and writers. Io.File is a record of one private field; the
+standard streams and the files Os opens are Io.Files. A record of a
+program’s own with a read, write or close method is a reader, writer or
+closer too.</p>
+<dl>
+<dt>(Io.stdin), (Io.stdout), (Io.stderr)</dt>
+<dd>
+the standard streams; a program cannot close them
+</dd>
+<dt>(Io.read R N)</dt>
+<dd>
+up to N bytes, 1 or more, as a bytevector, waiting until some arrive; an
+empty bytevector at the end of the input
+</dd>
+<dt>(Io.write W X)</dt>
+<dd>
+write all of X, a string or a bytevector, and give the number of bytes
+</dd>
+<dt>(Io.close C)</dt>
+<dd>
+close a file and give #t; closing it twice, or reading or writing it
+after, is error 21
+</dd>
+<dt>(Io.read-all R)</dt>
+<dd>
+everything left in R, as a bytevector
+</dd>
+<dt>(Io.read-text R)</dt>
+<dd>
+the same as a string; error 13 when it is not UTF-8
+</dd>
+<dt>(Io.write-line W S)</dt>
+<dd>
+write the string S and a newline
+</dd>
+</dl>
+<p>Interfaces: Io.Reader (read), Io.Writer (write), Io.Closer (close).
+Files are not buffered, and <strong>run</strong> and
+<strong>test</strong> close those a program left open. A written file
+therefore needs no close to keep its data, but a program that opens many
+files should close each.</p>
+<h1 id="path">PATH</h1>
+<p>Slash-separated names after Go’s path package, whatever the
+machine.</p>
+<dl>
+<dt>(Path.base P), (Path.dir P), (Path.ext P), (Path.clean P)</dt>
+<dd>
+the last element, all but the last, the extension with its dot, and the
+shortest equivalent path
+</dd>
+<dt>(Path.is-abs P)</dt>
+<dd>
+#t when the path starts with a slash
+</dd>
+<dt>(Path.join P …)</dt>
+<dd>
+join any number of elements, cleaned
+</dd>
+</dl>
+<h1 id="strings">STRINGS</h1>
+<p>Byte offsets, with Go’s strings package as the model. A cut inside a
+UTF-8 character is error 12, never a broken string.</p>
+<dl>
+<dt>(Strings.sub S START END)</dt>
+<dd>
+the bytes from START up to END
+</dd>
+<dt>(Strings.index S T), (Strings.last-index S T)</dt>
+<dd>
+the byte offset of the first or last T in S, or #f
+</dd>
+<dt>(Strings.contains S T), (Strings.has-prefix S T),
+(Strings.has-suffix S T)</dt>
+<dd>
+#t or #f
+</dd>
+<dt>(Strings.equal S T), (Strings.compare S T)</dt>
+<dd>
+#t or #f; -1, 0 or 1 by bytes
+</dd>
+<dt>(Strings.split S SEP)</dt>
+<dd>
+a list of strings; an empty SEP splits into characters
+</dd>
+<dt>(Strings.join LIST SEP)</dt>
+<dd>
+the strings of LIST with SEP between
+</dd>
+<dt>(Strings.fields S)</dt>
+<dd>
+S split on white space
+</dd>
+<dt>(Strings.trim-space S), (Strings.trim S CUTSET)</dt>
+<dd>
+S without leading and trailing white space, or characters of CUTSET
+</dd>
+<dt>(Strings.replace S OLD NEW N)</dt>
+<dd>
+replace the first N places, or all of them when N is -1
+</dd>
+<dt>(Strings.repeat S N)</dt>
+<dd>
+S N times; error 12 when N is negative
+</dd>
+<dt>(Strings.to-upper S), (Strings.to-lower S)</dt>
+<dd>
+change the case
+</dd>
+<dt>(Strings.rune-count S)</dt>
+<dd>
+the number of characters
+</dd>
+<dt>(Strings.runes S)</dt>
+<dd>
+the code points, a list of integers
+</dd>
+<dt>(Strings.rune-at S I)</dt>
+<dd>
+the code point starting at byte offset I; error 12 unless I is the start
+of a character
+</dd>
+<dt>(Strings.rune-width R)</dt>
+<dd>
+the UTF-8 bytes of the code point R, 1 to 4
+</dd>
+<dt>(Strings.from-runes LIST), (Strings.from-rune R)</dt>
+<dd>
+a string from code points; error 12 for a surrogate or a value above
+10FFFF
+</dd>
+<dt>(Strings.from-symbol SYM)</dt>
+<dd>
+the symbol’s name
+</dd>
+<dt>(Strings.from-int N), (Strings.parse-int S)</dt>
+<dd>
+N in decimal; the integer in S, or #f when S is not a decimal integer
+</dd>
+</dl>
+<p>Nothing converts silently: a number is not a string until from-int
+says so.</p>
+<h1 id="fmt">FMT</h1>
+<p>Formatting after Go’s fmt package. The sprint family gives a string;
+the fprint family writes to any writer, in one write, so a bad verb
+writes nothing.</p>
+<dl>
+<dt>(Fmt.sprint X …), (Fmt.sprintln X …), (Fmt.sprintf FORMAT X …)</dt>
+<dd>
+a string; sprint puts a space between two operands that are not strings
+and sprintln always does and adds a newline
+</dd>
+<dt>(Fmt.fprint W X …), (Fmt.fprintln W X …), (Fmt.fprintf W FORMAT X
+…)</dt>
+<dd>
+write to W and give the number of bytes
+</dd>
+</dl>
+<p>The verbs are %v %s %d %x %q %c %t and %%, with the flags - and 0, a
+width and a precision (%5d, %-8s, %05d, %.3s). %v shows a value as print
+does, strings quoted; %s is the plain text. A verb given the wrong type
+is error 11; a missing or extra argument, or an unknown verb, is error
+12.</p>
+<dl>
+<dt>(Fmt.string X)</dt>
+<dd>
+the Fmt.Stringer method; a record that defines it is shown by it in %v,
+%s and the sprint family
+</dd>
+</dl>
+<h1 id="test">TEST</h1>
+<p>Registered by <strong>test</strong> only. Each test procedure takes a
+Test.T, and what the test records through it is reported when it ends.
+Messages are strings; build one with Fmt.sprintf.</p>
+<dl>
+<dt>(Test.error T MSG)</dt>
+<dd>
+record a failure and go on
+</dd>
+<dt>(Test.fatal T MSG)</dt>
+<dd>
+record a failure and stop this test
+</dd>
+<dt>(Test.log T MSG)</dt>
+<dd>
+record a line shown with the test’s result
+</dd>
+<dt>(Test.fail T), (Test.fail-now T)</dt>
+<dd>
+mark the test failed and go on; mark it failed and stop it
+</dd>
+<dt>(Test.failed? T)</dt>
+<dd>
+#t when the test has failed so far
+</dd>
+<dt>(Test.skip T MSG)</dt>
+<dd>
+record the reason and stop; the report counts the test as skipped
+</dd>
+</dl>
+<h1 id="see-also">SEE ALSO</h1>
+<p>rl(1), rl-imports(7), rl-test(1), rl-exit-status(7)</p>
+</section>
+<footer>
+<p>rl. This page is also published as <a href="rl-modules.7.md">Markdown</a>.</p>
+</footer>
+</body>
+</html>

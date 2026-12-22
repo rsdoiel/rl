@@ -31,6 +31,8 @@ but it is not yet a usable Lisp.
 - **The language** has modules with imports and exports, a loader that checks
   each module's key, strings (UTF-8), records, methods and interfaces, and a
   standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
+  `rl help modules` (rl-modules(7)) lists every procedure of those modules
+  and of `Test`; a test keeps the page in step with the code.
 - **Built-in forms and list procedures**: every program and module has `cond`,
   `and`, `or` and `let*`, and `map`, `for-each`, `filter`, `reverse`,
   `member`, `assoc`, `equal?`, `<=` and `>=`, with Scheme's behaviour (`cond`

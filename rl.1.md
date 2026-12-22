@@ -113,4 +113,4 @@ Each verb's page gives its own codes; rl-exit-status(7) has them all.
 
 rl-compile(1), rl-build(1), rl-run(1),
 rl-test(1), rl-vet(1), rl-fmt(1),
-rl-imports(7), rl-exit-status(7)
+rl-imports(7), rl-modules(7), rl-exit-status(7)

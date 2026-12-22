@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -81,8 +82,12 @@ func TestTestFileNotInBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := build()
+	// rl.imports records when the directory was built, to the second, so two
+	// builds may differ in that one line; the date is not what is tested.
+	built := regexp.MustCompile(`\(date-built "[^"]*"\)`)
+	same := func(b []byte) []byte { return built.ReplaceAll(b, []byte(`(date-built "")`)) }
 	for f, b := range before {
-		if !bytes.Equal(b, after[f]) {
+		if !bytes.Equal(same(b), same(after[f])) {
 			t.Errorf("%s changed when Calc_test.rl was added", f)
 		}
 	}
