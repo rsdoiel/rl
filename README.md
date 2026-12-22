@@ -4,9 +4,9 @@ I like lisps but I never got a chance to use them professionally. A concept I fi
 
 The `rl` command is a toolbox including a compiler, builder and runner among other abilities. `rl` is written in Go and includes a small set of virtual modules for writing software (Os, Io, Path, Strings and Fmt). These are inspired by Go's standard packages, and the module system by Oberon's.
 
-The **rl** command supports Raspberry Pi OS as its native environment, but because Go easily cross-compiles, releases are built for macOS, Windows and Linux on common CPUs like aarch64 and amd64. It has been tested on Raspberry Pi OS and macOS; Windows is not yet tested.
+The **rl** command supports Raspberry Pi OS as its native environment, but because Go easily cross-compiles, releases are built for macOS, Windows and Linux on common CPUs like aarch64 and amd64. It has been tested on Raspberry Pi OS and only minimaly tested on macOS; Windows is not yet tested.
 
-What got me thinking about Lisps again was WAT. Its syntax style looks a lot like a Lisp. When I was young I remember seeing a Symbolics machine. My cousin showed me how it worked, how the operating system was Lisp all the way down to a Lisp-like assembly notation. I never had a chance to use a Symbolics machine but that demo stuck with me. When I eventually learned about Oberon Systems that Wirth designed I recognized a lot of commonality. A single user system, a system that assumed a graphics monitor, mouse, and network resources. When I was looking at WAT and learning about WASM, I remembered what I had read about and seen demonstrated on those two systems. What if something like that was available on a Raspberry Pi SOC? Could you do something interesting from an SOC as limited as a Pi Zero? When Lisp or Oberon was invented there was prior art but computers were not yet commodity items and we didn't yet have as many standardized protocols. Much less needs to be invented today to explore the possibilities of a path less traveled back then.
+What got me thinking about Lisps again was WAT. Its syntax style looks a lot like a Lisp. When I was young I remember seeing a Symbolics machine. My cousin showed me how it worked, how the operating system was Lisp all the way down to LAP, the Lisp Assembly Program, an assembly language written as s-expressions. I never had a chance to use a Symbolics machine but that demo stuck with me. When I eventually learned about Oberon Systems that Wirth designed I recognized a lot of commonality. A single user system, a system that assumed a graphics monitor, mouse, and network resources. When I was looking at WAT and learning about WASM, I remembered what I had read about and seen demonstrated on those two systems. What if something like that was available on a Raspberry Pi SOC? Could you do something interesting from an SOC as limited as a Pi Zero? When Lisp or Oberon was invented there was prior art but computers were not yet commodity items and we didn't yet have as many standardized protocols. Much less needs to be invented today to explore the possibilities of a path less traveled back then.
 
 The aim is for `rl` to provide a runtime and a compiler for a Lisp-like language that emphasizes modularity and structure. Rather than focus on compiling to native code in a.out, ELF or another format, why not focus on something portable like WASM? With that I think I can build an interactive environment, written in `rl`, that provides a REPL, TUI or other environment similar to Oberon's. Not all of this is built yet. It's an experiment after all. Status lists are below.
 
@@ -24,27 +24,29 @@ conventions of compiled modules.
 
 ## Layout
 
-    contract/CONTRACT.md   tags, layouts, globals, signatures
-    seed/units/            the seed, one numbered unit per file
-    seed/tests/            test cases as data, one file per unit
-    harness/               Go package: runs a case file against a module with wazero
-    cmd/rlharness/         command line for the harness
-    cmd/rl/                compile and run a program
-    internal/cli/          the command line of rl
-    internal/host/         compile and run with wazero; embeds the two modules
-    tools/build-wasm       build the modules rl embeds
-    tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
-    testdata/              a hand-written stand-in for a compiled module
-    tools/rlgate N         build units <= N and run every case file up to N
-    tools/build-compiler    expand the compiler's macros: build/compiler-expanded.rl
-    tools/fixpoint          the compiler compiles itself; the two modules must match
-    tools/calibrate.py     throwaway driver: can a small local model write one function?
-    internal/wat/          Go helper around wat2wasm
-    internal/syntax/       reads rl source with its comments, for the tools below
-    internal/testmod/      the Test module and the runner of rl test
-    internal/vet/          the checks of rl vet
-    internal/format/       the layout of rl fmt
-    examples/              a library module, its tests and a program that imports it
+~~~text
+contract/CONTRACT.md   tags, layouts, globals, signatures
+seed/units/            the seed, one numbered unit per file
+seed/tests/            test cases as data, one file per unit
+harness/               Go package: runs a case file against a module with wazero
+cmd/rlharness/         command line for the harness
+cmd/rl/                compile and run a program
+internal/cli/          the command line of rl
+internal/host/         compile and run with wazero; embeds the two modules
+tools/build-wasm       build the modules rl embeds
+tools/build-seed       assemble build/seed.wasm and build/runtime.wasm (no _start)
+testdata/              a hand-written stand-in for a compiled module
+tools/rlgate N         build units <= N and run every case file up to N
+tools/build-compiler    expand the compiler's macros: build/compiler-expanded.rl
+tools/fixpoint          the compiler compiles itself; the two modules must match
+tools/calibrate.py     throwaway driver: can a small local model write one function?
+internal/wat/          Go helper around wat2wasm
+internal/syntax/       reads rl source with its comments, for the tools below
+internal/testmod/      the Test module and the runner of rl test
+internal/vet/          the checks of rl vet
+internal/format/       the layout of rl fmt
+examples/              a library module, its tests and a program that imports it
+~~~
 
 ## Try it
 
@@ -53,8 +55,15 @@ command that results needs nothing else installed. `go install` alone does not
 work, since `make` first has to build the two modules the command embeds.
 [DEVELOPER_NOTES.md](DEVELOPER_NOTES.md) suggests a development environment.
 
-    make               # the seed and bin/rl
-    bin/rl x.rl < input    # compile and run; the first (read) reads all of input
+~~~shell
+make               # the seed and bin/rl
+bin/rl x.rl < input    # compile and run; the first (read) reads all of input
+~~~
+
+Running a single `.rl` file with no module form is a bootstrap feature: it is
+how the seed and the compiler were tested before modules existed, and it stays
+handy for small experiments. Programs are meant to be modules, compiled and
+built as the next section shows.
 
 `(write ...)` and `(write-bytevector ...)` go to standard output,
 `(write-error ...)` to standard error. `bin/rl -h` is the manual page, and
@@ -68,61 +77,129 @@ one from another, and build a program. There is no REPL yet. The files below
 are in `examples/`, and a Go test (`internal/cli/examples_test.go`) runs every
 step of this walkthrough.
 
-    examples/
-      lib/Greet.rl         a library module
-      lib/Greet_test.rl    its tests
-      hello/Hello.rl       a program module: it has a main
-      hello/rl.imports     says where Greet's compiled files are
+~~~text
+examples/
+  lib/Greet.rl         a library module
+  lib/Greet_test.rl    its tests
+  hello/Hello.rl       a program module: it has a main
+  hello/rl.imports     says where Greet's compiled files are
+~~~
 
 `Greet` imports the built-in `Strings` module and exports two procedures:
 
-    (module Greet
-      (import Strings)
-      (export greeting shout)
-      ; greeting is "Hello, NAME!".
-      (define (greeting name) (string-append "Hello, " name "!"))
-      ; shout is the greeting in capitals.
-      (define (shout name) (Strings.to-upper (greeting name))))
+~~~lisp
+(module Greet
+  (import Strings)
+  (export greeting shout)
+  ; greeting is "Hello, NAME!".
+  (define (greeting name) (string-append "Hello, " name "!"))
+  ; shout is the greeting in capitals.
+  (define (shout name) (Strings.to-upper (greeting name))))
+~~~
 
 `Hello` imports `Greet` and the built-in `Os`. Its `main` greets each name on
 the command line, or the world:
 
-    (module Hello
-      (import Greet Os)
-      ; greet-all writes a greeting for each name, one to a line.
-      (define (greet-all names)
-        (if (null? names)
-            #t
-            (begin (write-string (Greet.greeting (car names)))
-              (write-string "\n")
-              (greet-all (cdr names)))))
-      (define (main)
-        (let ((names (Os.args)))
-          (greet-all (if (null? names) (list "world") names)))))
+~~~lisp
+(module Hello
+  (import Greet Os)
+  ; greet-all writes a greeting for each name, one to a line.
+  (define (greet-all names)
+    (if (null? names)
+        #t
+        (begin (write-string (Greet.greeting (car names)))
+          (write-string "\n")
+          (greet-all (cdr names)))))
+  (define (main)
+    (let ((names (Os.args)))
+      (greet-all (if (null? names) (list "world") names)))))
+~~~
 
 `hello/rl.imports` maps `Greet` to the **directory** that holds `Greet.wasm`
 and `Greet.symb`, relative to the `rl.imports` file. The built-in modules need
 no entry.
 
-    (imports (Greet "../lib"))
+~~~lisp
+(imports (Greet "../lib"))
+~~~
 
 Test and compile the library, then compile and run the program. `rl run` loads
 the compiled modules; it compiles nothing.
 
-    cd examples
-    rl test ./...                # ok  Greet
-    rl compile lib/Greet.rl      # writes lib/Greet.wasm and lib/Greet.symb
-    rl compile hello/Hello.rl    # imports must be compiled first
-    rl run hello/Hello Ada       # Hello, Ada!
+~~~shell
+cd examples
+rl test ./...                # ok  Greet
+rl compile lib/Greet.rl      # writes lib/Greet.wasm and lib/Greet.symb
+rl compile hello/Hello.rl    # imports must be compiled first
+rl run hello/Hello Ada       # Hello, Ada!
+~~~
 
 `rl build` makes an application directory holding the program and every module
 it imports, with an `rl.imports` that names its entry. It runs from anywhere:
 
-    rl build -o hello-app hello/Hello.rl
-    rl run hello-app             # Hello, world!
+~~~shell
+rl build -o hello-app hello/Hello.rl
+rl run hello-app             # Hello, world!
+~~~
 
 A built program is a directory run with `rl run`, not a single executable.
 `rl help imports` says how `rl.imports` is found and how `run` finds a name.
+
+## S-expressions knit modules and programs together
+
+Everything that ties modules into a program is written as s-expressions, the
+same notation as the source, so a person or an rl program can read and write
+it. There are three kinds of file.
+
+A **symbol file**, `Name.symb`, is written by `rl compile` beside `Name.wasm`.
+It names the module, gives its key (a hash of its name and its exports), and lists what
+it imports, with the key it was compiled against, and what it exports, with
+each procedure's number of arguments:
+
+~~~lisp
+(symbols Greet (key 2023608570) (imports (Strings 1486323199)) (exports (greeting 1) (shout 1)))
+(symbols Hello (key 2039411102) (imports (Greet 2023608570) (Os 1906670426)) (exports))
+~~~
+
+`Hello.symb` records the key of the `Greet` it was compiled against. When a
+module is loaded, each import's key must match. A change inside `Greet`'s
+procedures keeps its key, so `Hello` runs with the new `Greet` as it is. A
+change to what `Greet` exports changes the key, and `Hello` is refused until it
+is compiled again (`Hello was compiled against another Greet ...: compile
+Hello again`, exit 65), rather than run out of step.
+Records and interfaces add `(types ...)` and `(interfaces ...)` clauses.
+
+An **import map**, `rl.imports`, says where each imported module's files are.
+In the source tree it points at directories:
+
+~~~lisp
+(imports (Greet "../lib"))
+~~~
+
+An **application directory**, written by `rl build`, holds a program's modules
+side by side, the `.wasm` and `.symb` of each, and an `rl.imports` whose
+`(app ...)` form names the entry module and records how it was built:
+
+~~~lisp
+(imports
+  (Greet "."))
+
+(app
+  (entry Hello)
+  (rl-version "0.0.1")
+  (date-built "2026-12-22T00:54:41Z"))
+~~~
+
+`rl run` reads that file and nothing else to start the program: no launcher
+script, no search for libraries.
+
+The application directory is the start of something larger. A program today is
+its modules and their metadata. When Lisp machines and Oberon were designed
+there was no Web, and multimedia was new and exotic. Today a program draws on
+standard resources: image, audio and video formats, documents, data, things
+found on the Web. A directory described by s-expressions can hold those beside
+the modules, and the `(app ...)` form can grow to name them, as the compiler and
+the language mature. None of that is built yet: `rl build` copies only modules.
 
 ## Working on a module: test, vet and fmt
 
@@ -130,9 +207,11 @@ Beside compiling and running, `rl` has three verbs for working on source, after
 `go test`, `go vet` and `gofmt` (DR-0059). Each takes files, directories or
 `DIR/...` (the directory and those below it); with none, the current directory.
 
-    bin/rl test ./...      # run the tests of every module that has them
-    bin/rl vet ./...       # report mistakes that are very likely wrong
-    bin/rl fmt ./...       # lay out the source in the one rl way
+~~~shell
+bin/rl test ./...      # run the tests of every module that has them
+bin/rl vet ./...       # report mistakes that are very likely wrong
+bin/rl fmt ./...       # lay out the source in the one rl way
+~~~
 
 **test** runs the tests in `Name_test.rl`, beside `Name.rl`. The test file is
 one module form with the module's name, importing `Test`, with no export
@@ -142,16 +221,18 @@ of `compile`, `build` or `run`.
 
 The tests of `Greet`, `examples/lib/Greet_test.rl`:
 
-    (module Greet
-      (import Test)
-      (define (test-greeting t)
-        (if (Strings.equal (greeting "rl") "Hello, rl!")
-            #t
-            (Test.error t "greeting is wrong")))
-      (define (test-shout t)
-        (if (Strings.equal (shout "rl") "HELLO, RL!")
-            #t
-            (Test.error t "shout is wrong"))))
+~~~lisp
+(module Greet
+  (import Test)
+  (define (test-greeting t)
+    (if (Strings.equal (greeting "rl") "Hello, rl!")
+        #t
+        (Test.error t "greeting is wrong")))
+  (define (test-shout t)
+    (if (Strings.equal (shout "rl") "HELLO, RL!")
+        #t
+        (Test.error t "shout is wrong"))))
+~~~
 
 The test file can use what its module imports (`Strings` here) without
 importing it again.
@@ -180,23 +261,29 @@ give the full rules and the exit codes.
 
 ## Building and testing rl
 
-    make test          # Go tests, the gate over every unit, and wasmtime if installed
-    make gate N=30     # the gate for one unit (and the ones below it)
-    make fixpoint      # the compiler compiles itself (needs wasmtime)
+~~~shell
+make test          # Go tests, the gate over every unit, and wasmtime if installed
+make gate N=30     # the gate for one unit (and the ones below it)
+make fixpoint      # the compiler compiles itself (needs wasmtime)
+~~~
 
 After `make fixpoint`, compile and run a program. The compiler takes its mode
 as the first datum on standard input (`build` for a program, `compile` for a
 module; see `DEVELOPER_NOTES.md`):
 
-    (echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm > x.wasm
-    wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # the first (read) reads all of it
+~~~shell
+(echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm > x.wasm
+wasmtime run --preload rl=build/runtime.wasm x.wasm < input    # the first (read) reads all of it
+~~~
 
 A case file looks like this (the grammar is in `harness/harness.go`):
 
-    == cons car cdr
-    call cons fix(1) nil => $p
-    call car $p => fix(1)
-    text read_print "(1 (2 3))" => "(1 (2 3))"
+~~~text
+== cons car cdr
+call cons fix(1) nil => $p
+call car $p => fix(1)
+text read_print "(1 (2 3))" => "(1 (2 3))"
+~~~
 
 ## Documents
 
