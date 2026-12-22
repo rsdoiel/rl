@@ -61,6 +61,22 @@ a loader that checks each module’s key, strings (UTF-8), records,
 methods and interfaces, and a standard set of built-in modules:
 <code>Os</code>, <code>Io</code>, <code>Path</code>,
 <code>Strings</code> and <code>Fmt</code>.</li>
+<li><strong>Built-in forms and list procedures</strong>: every program
+and module has <code>cond</code>, <code>and</code>, <code>or</code> and
+<code>let*</code>, and <code>map</code>, <code>for-each</code>,
+<code>filter</code>, <code>reverse</code>, <code>member</code>,
+<code>assoc</code>, <code>equal?</code>, <code>&lt;=</code> and
+<code>&gt;=</code>, with Scheme’s behaviour (<code>cond</code> without
+<code>=&gt;</code>). The compiler supplies them, so a module carries
+only the procedures it uses; their names cannot be redefined.</li>
+<li><strong>Files</strong>: <code>(Os.open path)</code> and
+<code>(Os.create path)</code> give an <code>Io.File</code> that
+<code>Io.read-text</code>, <code>Io.write-line</code>,
+<code>Fmt.fprint</code> and the rest work on, and
+<code>(Io.close f)</code> closes it. A file that cannot be opened gives
+an <code>Os.Error</code> instead of ending the program:
+<code>(Os.error? v)</code> tests for one, and printing it shows Go’s
+message. Files left open are closed when the run ends.</li>
 <li><strong>Installers</strong>: <code>installer.sh</code> (macOS,
 Linux) and <code>installer.ps1</code> (Windows) fetch a release, check
 its checksum and install <code>rl</code>; see

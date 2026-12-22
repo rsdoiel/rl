@@ -1,11 +1,11 @@
 # Tutorial: a table of contents for Markdown
 
 This tutorial builds a small, useful program in two modules. `MdToc` reads a
-Markdown document on standard input and writes its table of contents, a nested
-list of links to its headings:
+Markdown document and writes its table of contents, a nested list of links to
+its headings:
 
 ~~~shell
-rl run mdtoc/MdToc < user_manual.md
+rl run mdtoc/MdToc user_manual.md
 ~~~
 
 ~~~markdown
@@ -20,30 +20,34 @@ Paste the list into the top of a long document and each line jumps to its
 section, on GitHub and on a site built with pandoc, which make the same
 anchors for these headings.
 
-Along the way it uses a record with a method, the built-in `Strings`, `Fmt`,
-`Io` and `Os` modules, tests, and an application directory. It assumes you
+Along the way it uses records and a method, `cond`, `map` and `filter`, files,
+the built-in `Strings`, `Fmt`, `Io` and `Os` modules, tests, and an
+application directory. It assumes you
 have read [A program in modules](README.md#a-program-in-modules) in the
 README. The files are in `examples/`, and a Go test
 (`internal/cli/examples_test.go`) runs every step below and checks that each
 piece of code shown here is in them.
 
-~~~text
-examples/
-  toc/Toc.rl           the library: finds headings, makes the table
-  toc/Toc_test.rl      its tests
-  mdtoc/MdToc.rl       the program: the command line, input and output
-  mdtoc/rl.imports     says where Toc's compiled files are
-~~~
+| File | What it is |
+|---|---|
+| [examples/toc/Toc.rl](examples/toc/Toc.rl) | the library: finds headings, makes the table |
+| [examples/toc/Toc_test.rl](examples/toc/Toc_test.rl) | its tests |
+| [examples/mdtoc/MdToc.rl](examples/mdtoc/MdToc.rl) | the program: the command line, input and output |
+| [examples/mdtoc/rl.imports](examples/mdtoc/rl.imports) | says where `Toc`'s compiled files are |
 
-## A small core
+Each name links to the file, to read it whole or save a copy. To follow along,
+copy the `toc` and `mdtoc` directories, keeping them side by side, and run the
+commands below from the directory that holds them.
 
-rl's core language is small on purpose. A module has `quote`, `if`, `begin`,
-`lambda`, `define`, `set!`, `let` and `define-macro`, and primitives such as
-`car`, `cons`, `<`, `>`, `=`, `string-append` and `string-byte-ref`. There is
-no `cond`, `and`, `or`, `<=` or `map` yet. The program below writes what it
-needs as small procedures of its own, which is also a fair way to learn the
-language. A loop is a procedure that calls itself in tail position; rl makes
-those calls without growing the stack.
+## The language it uses
+
+rl is a Lisp: a program is lists, a call is `(procedure argument ...)`, and a
+loop is a procedure that calls itself in tail position, which rl makes without
+growing the stack. Besides `quote`, `if`, `begin`, `lambda`, `define`, `set!`
+and `let`, every program has `cond`, `and`, `or` and `let*`, and the list
+procedures `map`, `for-each`, `filter`, `reverse`, `member`, `assoc`,
+`equal?`, `<=` and `>=`, all as in Scheme. Only `#f` is false: `0` and `""`
+are true.
 
 ## The Heading record
 
@@ -76,39 +80,47 @@ and `%v` show the heading as a Markdown link instead of `#<Toc.Heading ...>`:
 ## Finding a heading
 
 A heading line starts with one to six `#` characters and then a space or a
-tab. `count-hashes` steps along the line's bytes with `string-byte-ref`, and
+tab. `count-hashes` steps along the line's bytes with `string-byte-ref` and
 stops at the first byte that is not `#` (byte 35). It calls itself in tail
 position, so it is a loop:
 
 ~~~lisp
   (define (count-hashes line i)
-    (if (< i (string-length line))
-        (if (= (string-byte-ref line i) 35) (count-hashes line (+ i 1)) i)
+    (if (and (< i (string-length line)) (= (string-byte-ref line i) 35))
+        (count-hashes line (+ i 1))
         i))
 ~~~
 
-With no `<=` and no `and`, a range check is a procedure of its own and
-the conditions nest:
-
-~~~lisp
-  (define (between? n lo hi) (if (< n lo) #f (not (> n hi))))
-~~~
+`and` stops at the first false test, so `string-byte-ref` is never asked for a
+byte past the end. `heading-level` checks the rest:
 
 ~~~lisp
   (define (heading-level line)
     (let ((n (count-hashes line 0)))
-      (if (between? n 1 6)
-          (if (< n (string-length line))
-              (if (blank? (string-byte-ref line n)) n 0)
-              0)
+      (if (and (<= 1 n)
+               (<= n 6)
+               (< n (string-length line))
+               (blank? (string-byte-ref line n)))
+          n
           0)))
 ~~~
 
 `heading-text` takes what follows the `#`s with `Strings.sub` (a start and an
 end, in bytes), trims it, and drops a closing sequence, the `##` in
-`## Title ##`. `heading` puts the parts together. It gives a `Heading`, or
-`#f` when the line is not a heading. Only `#f` is false in rl: `0` and `""` are
-true.
+`## Title ##`. `cond` takes the first clause whose test is true:
+
+~~~lisp
+  (define (strip-closing s)
+    (let ((i (closing-start s (string-length s))))
+      (cond ((= i (string-length s)) s)
+            ((= i 0) "")
+            ((blank? (string-byte-ref s (- i 1)))
+             (Strings.trim-space (Strings.sub s 0 i)))
+            (else s))))
+~~~
+
+`heading` puts the parts together. It gives a `Heading`, or `#f` when the line
+is not a heading.
 
 ~~~lisp
   (define (heading line seen)
@@ -125,31 +137,35 @@ true.
 
 The anchor of `Working on a module: test, vet and fmt` is
 `working-on-a-module-test-vet-and-fmt`: lower case, spaces to `-`, other
-punctuation dropped. `Strings.runes` gives the text's code points as a list of
-numbers, `anchor-runes` builds a new list from them, and `Strings.from-runes`
-turns it back into a string:
-
-~~~lisp
-  (define (anchor-runes rs)
-    (if (null? rs)
-        (quote ())
-        (let ((r (car rs)) (rest (anchor-runes (cdr rs))))
-          (if (= r 32) (cons 45 rest) (if (keep-rune? r) (cons r rest) rest)))))
-~~~
+punctuation dropped, as GitHub makes them. `Strings.runes` gives the text's
+code points as a list of numbers. `map` turns each space (32) into `-` (45),
+and `filter` keeps what an anchor may hold. `let*` binds `runes` before
+`dashed`, which uses it:
 
 ~~~lisp
   (define (anchor text)
-    (Strings.from-runes (anchor-runes (Strings.runes (Strings.to-lower text)))))
+    (let* ((runes (Strings.runes (Strings.to-lower text)))
+           (dashed (map (lambda (r) (if (= r 32) 45 r)) runes)))
+      (Strings.from-runes (filter keep-rune? dashed))))
+~~~
+
+~~~lisp
+  (define (keep-rune? r)
+    (or (and (>= r 97) (<= r 122))
+        (and (>= r 48) (<= r 57))
+        (= r 45)
+        (= r 95)
+        (and (> r 127) (not (and (>= r 8192) (<= r 8303))))))
 ~~~
 
 Two headings with the same text need different anchors, so the second
 `## Example` becomes `example-1`. `unique` tries `a`, then `a-1`, `a-2` and so
-on, until it finds one not in `seen`:
+on, until `member` does not find it in `seen`:
 
 ~~~lisp
   (define (unique a seen n)
     (let ((candidate (if (= n 0) a (string-append a "-" (Strings.from-int n)))))
-      (if (member? candidate seen) (unique a seen (+ n 1)) candidate)))
+      (if (member candidate seen) (unique a seen (+ n 1)) candidate)))
 ~~~
 
 ## Walking the lines
@@ -157,32 +173,27 @@ on, until it finds one not in `seen`:
 `headings` splits the text into lines and hands them to `collect`. Nothing is
 assigned. Everything `collect` must remember between lines is an argument of
 the next call: `fence`, the fence of the code block it is in (or `#f`); `seen`,
-the anchors so far; and `found`, the headings so far. A `#` line inside a
-fenced code block is a shell comment, not a heading, so `collect` skips lines
-until the closing fence.
+the anchors so far; and `found`, the headings so far, last first. A `#` line
+inside a fenced code block is a shell comment, not a heading, so `collect`
+skips lines until the closing fence.
 
 ~~~lisp
   (define (collect lines fence seen found)
     (if (null? lines)
-        (reverse-onto found (quote ()))
-        (let ((line (car lines)) (rest (cdr lines)))
-          (if fence
-              (collect rest
-                       (if (Strings.has-prefix (Strings.trim-space line) fence)
-                           #f
-                           fence)
-                       seen
-                       found)
-              (let ((opens (fence-of line)))
-                (if opens
-                    (collect rest opens seen found)
-                    (let ((h (heading line seen)))
-                      (if h
-                          (collect rest
-                                   #f
-                                   (cons (Heading-anchor h) seen)
-                                   (cons h found))
-                          (collect rest #f seen found)))))))))
+        (reverse found)
+        (let* ((line (car lines))
+               (rest (cdr lines))
+               (h (if fence #f (heading line seen))))
+          (cond (fence (collect rest
+                                (if (closes? line fence) #f fence)
+                                seen
+                                found))
+                ((fence-of line) (collect rest (fence-of line) seen found))
+                (h (collect rest
+                            #f
+                            (cons (Heading-anchor h) seen)
+                            (cons h found)))
+                (else (collect rest #f seen found))))))
 ~~~
 
 ~~~lisp
@@ -191,37 +202,37 @@ until the closing fence.
 ~~~
 
 Consing each heading onto `found` puts the last one first, so at the end
-`reverse-onto` turns the list around.
+`reverse` turns the list around.
 
 ## Writing the table
 
 `table` keeps the headings no deeper than `depth`, finds the top level among
-them, and writes each as a list item. Each item is indented two spaces for each
-level below the top one. The link itself comes from the `Fmt.string` method,
-through `Fmt.sprint`:
-
-~~~lisp
-  (define (lines hs level)
-    (if (null? hs)
-        (quote ())
-        (cons (string-append (indent (car hs) level) "- " (Fmt.sprint (car hs)))
-              (lines (cdr hs) level))))
-~~~
+them, and makes each a list item, indented two spaces for each level below the
+top one. The link itself comes from the `Fmt.string` method, through
+`Fmt.sprint`:
 
 ~~~lisp
   (define (table hs depth)
-    (let ((kept (keep hs depth))) (lines kept (top kept 6)))))
+    (let* ((kept (filter (lambda (h) (<= (Heading-level h) depth)) hs))
+           (level (top kept 6)))
+      (map (lambda (h) (string-append (indent h level) "- " (Fmt.sprint h)))
+           kept))))
 ~~~
 
 ## Testing the library
 
 `toc/Toc_test.rl` is compiled together with `Toc`, so its tests can call the
-private procedures too. Its helpers turn a document written as a list of lines
-into a table of contents and compare the result with the lines expected:
+private procedures too. `expect` compares with `equal?`, which compares
+strings by their bytes and lists element by element:
 
 ~~~lisp
-  (define (toc doc depth) (table (headings (Strings.join doc "\n")) depth))
+  (define (expect t what got want)
+    (if (equal? got want)
+        #t
+        (Test.error t (Fmt.sprintf "%s: got %v, want %v" what got want))))
 ~~~
+
+A document is written as a list of lines:
 
 ~~~lisp
   (define (test-table t)
@@ -241,7 +252,8 @@ into a table of contents and compare the result with the lines expected:
 ~~~
 
 Other tests cover anchors, closing sequences, `-depth`, a document whose top
-level is 2, code blocks and repeated headings. Run them from `examples/`:
+level is 2, code blocks and repeated headings. Run them from the directory that
+holds `toc` and `mdtoc`:
 
 ~~~shell
 rl test -v toc
@@ -249,43 +261,93 @@ rl test -v toc
 
 ## The program
 
-`MdToc` imports `Toc` and three built-in modules. `Os.args` is the command
-line after the program's name, a list of strings. With nothing, every heading
-is kept. With `-depth N`, the headings deeper than level `N` are left out.
-Anything else is a usage error: the program says so on standard error and
-exits with 2, as `rl` itself does for a wrong command line.
+`MdToc` imports `Toc` and four built-in modules:
+
+~~~text
+rl run MdToc [-depth N] [-o FILE] [FILE.md]
+~~~
+
+It reads `FILE.md`, or standard input when no file is named, and writes to the
+file `-o` names, or to standard output. A record holds what the command line
+asks for, `#f` standing for a standard stream:
 
 ~~~lisp
-  (define (usage)
-    (begin (Io.write-line (Io.stderr) "usage: MdToc [-depth N] < FILE.md")
-      (Os.exit 2)))
+  (record Options depth input output)
+~~~
+
+`Os.args` is the command line after the program's name, a list of strings.
+`parse` reads it into an `Options` record with the writers the record defines,
+such as `set-Options-depth!`. A clause of `cond` may hold several forms, done
+in order. Anything it does not understand is a usage error: the program says so
+on standard error and exits with 2, as `rl` itself does for a wrong command
+line.
+
+~~~lisp
+  (define (parse args opts)
+    (cond ((null? args) opts)
+          ((and (equal? (car args) "-depth") (pair? (cdr args)))
+           (set-Options-depth! opts
+                               (depth-in (Strings.parse-int (car (cdr args)))))
+           (parse (cdr (cdr args)) opts))
+          ((and (equal? (car args) "-o") (pair? (cdr args)))
+           (set-Options-output! opts (car (cdr args)))
+           (parse (cdr (cdr args)) opts))
+          ((and (null? (cdr args)) (not (Strings.has-prefix (car args) "-")))
+           (set-Options-input! opts (car args))
+           opts)
+          (else (usage))))
+~~~
+
+## Reading and writing files
+
+`(Os.open name)` opens a file for reading and gives an `Io.File`, the same kind
+of value as `(Io.stdin)`, so `Io.read-text` reads either. When the file cannot
+be opened, `Os.open` does not stop the program: it gives an `Os.Error`, and
+`Os.error?` tells the two apart. The program decides what to do. `MdToc` writes
+the error, which prints as Go's message, and exits with 66, the code `sysexits`
+gives input that cannot be read. A file it opened it closes with `Io.close`.
+
+~~~lisp
+  (define (read-input name)
+    (let ((f (if name (Os.open name) (Io.stdin))))
+      (cond ((Os.error? f) (fail f 66))
+            (name (let ((text (Io.read-text f)))
+                    (Io.close f)
+                    text))
+            (else (Io.read-text f)))))
 ~~~
 
 ~~~lisp
-  (define (depth-of args)
-    (if (null? args)
-        6
-        (if (Strings.equal (car args) "-depth")
-            (if (null? (cdr args))
-                (usage)
-                (if (null? (cdr (cdr args)))
-                    (depth-in (Strings.parse-int (car (cdr args))))
-                    (usage)))
-            (usage))))
+  (define (fail err code)
+    (begin (Fmt.fprintln (Io.stderr) "MdToc:" err)
+      (Os.exit code)))
 ~~~
 
-`Strings.parse-int` gives a number, or `#f` for text that is not one, and
-`depth-in` checks the number is from 1 to 6. `main` checks the command line
-first, so a usage error never waits for input. Then it reads all of standard
-input with `Io.read-text`, which gives a string, and writes each line of the
-table with `Io.write-line`. The two `let`s are nested to put those steps in
-that order:
+`(Os.create name)` creates a file, or empties one that exists, for writing.
+`for-each` writes each line of the table with `Io.write-line`; it is `map` for
+what the procedure does, not for a list of results. A file that cannot be
+created ends the program with 73.
+
+~~~lisp
+  (define (write-output name lines)
+    (let ((f (if name (Os.create name) (Io.stdout))))
+      (cond ((Os.error? f) (fail f 73))
+            (else (for-each (lambda (line) (Io.write-line f line)) lines)
+                  (if name (Io.close f) #t)))))
+~~~
+
+A file left open is closed when the program ends, and nothing written is lost,
+but closing what you open is a good habit: a program that runs for a long time
+can run out of files.
+
+`main` reads the steps in order with `let*`: the options, the text, the table.
 
 ~~~lisp
   (define (main)
-    (let ((depth (depth-of (Os.args))))
-      (let ((text (Io.read-text (Io.stdin))))
-        (write-lines (Io.stdout) (Toc.table (Toc.headings text) depth))))))
+    (let* ((opts (parse (Os.args) (make-Options 6 #f #f)))
+           (text (read-input (Options-input opts)))
+           (lines (Toc.table (Toc.headings text) (Options-depth opts))))
+      (write-output (Options-output opts) lines))))
 ~~~
 
 `mdtoc/rl.imports` says where `Toc`'s compiled files are. The built-in modules
@@ -298,21 +360,22 @@ need no entry.
 ## Compile, run and build
 
 From `examples/`, compile the library before the program that imports it, then
-run the program with a document on standard input:
+run the program on a document:
 
 ~~~shell
 rl compile toc/Toc.rl
 rl compile mdtoc/MdToc.rl
-rl run mdtoc/MdToc < ../README.md
-rl run mdtoc/MdToc -depth 1 < ../README.md    # - [Robert's Lisp](#roberts-lisp)
-rl run mdtoc/MdToc -depth 0 < ../README.md    # usage: ..., exit status 2
+rl run mdtoc/MdToc ../README.md
+rl run mdtoc/MdToc -depth 1 ../README.md    # - [Robert's Lisp](#roberts-lisp)
+rl run mdtoc/MdToc -depth 2 -o toc.md ../user_manual.md
+rl run mdtoc/MdToc missing.md               # MdToc: open missing.md: no such file or directory, exit status 66
+rl run mdtoc/MdToc -depth 0 ../README.md    # usage: ..., exit status 2
 ~~~
 
-Files come in and go out by redirection. `Io` has standard input, output and
-error, but it cannot open a file by name yet:
+With no file named, it reads standard input, so it works in a pipeline too:
 
 ~~~shell
-rl run mdtoc/MdToc -depth 2 < ../user_manual.md > toc.md
+cat ../CHANGES.md | rl run mdtoc/MdToc -depth 2
 ~~~
 
 `rl build` writes an application directory holding `MdToc` and `Toc`, which
@@ -320,7 +383,7 @@ runs from anywhere:
 
 ~~~shell
 rl build -o mdtoc-app mdtoc/MdToc.rl
-rl run mdtoc-app < ../CHANGES.md
+rl run mdtoc-app ../CHANGES.md
 ~~~
 
 ## Things to try
@@ -331,6 +394,8 @@ rl run mdtoc-app < ../CHANGES.md
   title.
 - A heading that holds a link, `## [rl](https://...)`, gets an anchor with the
   address in it. Drop the `(...)` part before making the anchor.
+- pandoc keeps the dots in a heading's anchor (`v0.0.1-2026-12-21`), where
+  GitHub drops them (`v001--2026-12-21`). Add `-pandoc` for pandoc's anchors.
 - `collect` ends a code block at any line that starts with the same three
   characters. CommonMark wants a closing fence at least as long as the
   opening one. Keep the whole fence in `fence` and compare lengths.

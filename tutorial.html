@@ -24,10 +24,9 @@
 <h1 id="tutorial-a-table-of-contents-for-markdown">Tutorial: a table of
 contents for Markdown</h1>
 <p>This tutorial builds a small, useful program in two modules.
-<code>MdToc</code> reads a Markdown document on standard input and
-writes its table of contents, a nested list of links to its
-headings:</p>
-<pre class="shell"><code>rl run mdtoc/MdToc &lt; user_manual.md</code></pre>
+<code>MdToc</code> reads a Markdown document and writes its table of
+contents, a nested list of links to its headings:</p>
+<pre class="shell"><code>rl run mdtoc/MdToc user_manual.md</code></pre>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="co">[</span><span class="ot">rl User Manual</span><span class="co">](#rl-user-manual)</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ss">  - </span><span class="co">[</span><span class="ot">Quick Start</span><span class="co">](#quick-start)</span></span>
@@ -37,42 +36,73 @@ class="sourceCode markdown"><code class="sourceCode markdown"><span id="cb2-1"><
 <p>Paste the list into the top of a long document and each line jumps to
 its section, on GitHub and on a site built with pandoc, which make the
 same anchors for these headings.</p>
-<p>Along the way it uses a record with a method, the built-in
+<p>Along the way it uses records and a method, <code>cond</code>,
+<code>map</code> and <code>filter</code>, files, the built-in
 <code>Strings</code>, <code>Fmt</code>, <code>Io</code> and
 <code>Os</code> modules, tests, and an application directory. It assumes
 you have read <a href="index.html#a-program-in-modules">A program in
 modules</a> in the README. The files are in <code>examples/</code>, and
 a Go test (<code>internal/cli/examples_test.go</code>) runs every step
 below and checks that each piece of code shown here is in them.</p>
-<pre class="text"><code>examples/
-  toc/Toc.rl           the library: finds headings, makes the table
-  toc/Toc_test.rl      its tests
-  mdtoc/MdToc.rl       the program: the command line, input and output
-  mdtoc/rl.imports     says where Toc&#39;s compiled files are</code></pre>
-<h2 id="a-small-core">A small core</h2>
-<p>rl’s core language is small on purpose. A module has
-<code>quote</code>, <code>if</code>, <code>begin</code>,
-<code>lambda</code>, <code>define</code>, <code>set!</code>,
-<code>let</code> and <code>define-macro</code>, and primitives such as
-<code>car</code>, <code>cons</code>, <code>&lt;</code>,
-<code>&gt;</code>, <code>=</code>, <code>string-append</code> and
-<code>string-byte-ref</code>. There is no <code>cond</code>,
-<code>and</code>, <code>or</code>, <code>&lt;=</code> or
-<code>map</code> yet. The program below writes what it needs as small
-procedures of its own, which is also a fair way to learn the language. A
-loop is a procedure that calls itself in tail position; rl makes those
-calls without growing the stack.</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th scope="col">File</th>
+<th scope="col">What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="examples/toc/Toc.rl">examples/toc/Toc.rl</a></td>
+<td>the library: finds headings, makes the table</td>
+</tr>
+<tr class="even">
+<td><a href="examples/toc/Toc_test.rl">examples/toc/Toc_test.rl</a></td>
+<td>its tests</td>
+</tr>
+<tr class="odd">
+<td><a href="examples/mdtoc/MdToc.rl">examples/mdtoc/MdToc.rl</a></td>
+<td>the program: the command line, input and output</td>
+</tr>
+<tr class="even">
+<td><a
+href="examples/mdtoc/rl.imports">examples/mdtoc/rl.imports</a></td>
+<td>says where <code>Toc</code>’s compiled files are</td>
+</tr>
+</tbody>
+</table>
+<p>Each name links to the file, to read it whole or save a copy. To
+follow along, copy the <code>toc</code> and <code>mdtoc</code>
+directories, keeping them side by side, and run the commands below from
+the directory that holds them.</p>
+<h2 id="the-language-it-uses">The language it uses</h2>
+<p>rl is a Lisp: a program is lists, a call is
+<code>(procedure argument ...)</code>, and a loop is a procedure that
+calls itself in tail position, which rl makes without growing the stack.
+Besides <code>quote</code>, <code>if</code>, <code>begin</code>,
+<code>lambda</code>, <code>define</code>, <code>set!</code> and
+<code>let</code>, every program has <code>cond</code>, <code>and</code>,
+<code>or</code> and <code>let*</code>, and the list procedures
+<code>map</code>, <code>for-each</code>, <code>filter</code>,
+<code>reverse</code>, <code>member</code>, <code>assoc</code>,
+<code>equal?</code>, <code>&lt;=</code> and <code>&gt;=</code>, all as
+in Scheme. Only <code>#f</code> is false: <code>0</code> and
+<code>""</code> are true.</p>
 <h2 id="the-heading-record">The Heading record</h2>
 <p><code>Toc</code> imports <code>Strings</code> and <code>Fmt</code>
 and exports two procedures, <code>headings</code> and
 <code>table</code>. Everything else in the module is private to it.</p>
-<div class="sourceCode" id="cb4"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>(module Toc</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">import</span> Strings Fmt)</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">export</span> headings table)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="co">; A Heading is one heading of the document: its level (1 to 6), its text, and</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="co">; the anchor a link to it uses.</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  (record Heading level text anchor)</span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>(module Toc</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">import</span> Strings Fmt)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">export</span> headings table)</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="co">; A Heading is one heading of the document: its level (1 to 6), its text, and</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="co">; the anchor a link to it uses.</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  (record Heading level text anchor)</span></code></pre></div>
 <p><code>(record Heading level text anchor)</code> defines
 <code>make-Heading</code>, the test <code>Heading?</code>, and for each
 field a reader and a writer, such as <code>Heading-text</code> and
@@ -82,206 +112,258 @@ of the built-in <code>Fmt</code> module with one method,
 <code>string</code>. When a <code>Heading</code> has it,
 <code>Fmt.sprint</code> and <code>%v</code> show the heading as a
 Markdown link instead of <code>#&lt;Toc.Heading ...&gt;</code>:</p>
-<div class="sourceCode" id="cb5"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">method</span> Heading</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>          (Fmt.<span class="kw">string</span> h)</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>          (string-append <span class="st">&quot;[&quot;</span> (Heading-text h) <span class="st">&quot;](#&quot;</span> (Heading-anchor h) <span class="st">&quot;)&quot;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>  (<span class="kw">method</span> Heading</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>          (Fmt.<span class="kw">string</span> h)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>          (string-append <span class="st">&quot;[&quot;</span> (Heading-text h) <span class="st">&quot;](#&quot;</span> (Heading-anchor h) <span class="st">&quot;)&quot;</span>))</span></code></pre></div>
 <h2 id="finding-a-heading">Finding a heading</h2>
 <p>A heading line starts with one to six <code>#</code> characters and
 then a space or a tab. <code>count-hashes</code> steps along the line’s
-bytes with <code>string-byte-ref</code>, and stops at the first byte
-that is not <code>#</code> (byte 35). It calls itself in tail position,
-so it is a loop:</p>
+bytes with <code>string-byte-ref</code> and stops at the first byte that
+is not <code>#</code> (byte 35). It calls itself in tail position, so it
+is a loop:</p>
+<div class="sourceCode" id="cb5"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>  (define (count-hashes line i)</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (<span class="kw">and</span> (<span class="op">&lt;</span> i (string-length line)) (<span class="op">=</span> (string-byte-ref line i) <span class="dv">35</span>))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>        (count-hashes line (<span class="op">+</span> i <span class="dv">1</span>))</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>        i))</span></code></pre></div>
+<p><code>and</code> stops at the first false test, so
+<code>string-byte-ref</code> is never asked for a byte past the end.
+<code>heading-level</code> checks the rest:</p>
 <div class="sourceCode" id="cb6"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>  (define (count-hashes line i)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (<span class="op">&lt;</span> i (string-length line))</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">if</span> (<span class="op">=</span> (string-byte-ref line i) <span class="dv">35</span>) (count-hashes line (<span class="op">+</span> i <span class="dv">1</span>)) i)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>        i))</span></code></pre></div>
-<p>With no <code>&lt;=</code> and no <code>and</code>, a range check is
-a procedure of its own and the conditions nest:</p>
-<div class="sourceCode" id="cb7"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>  (define (between? n lo hi) (<span class="kw">if</span> (<span class="op">&lt;</span> n lo) <span class="dv">#f</span> (<span class="kw">not</span> (<span class="op">&gt;</span> n hi))))</span></code></pre></div>
-<div class="sourceCode" id="cb8"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>  (define (heading-level line)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((n (count-hashes line <span class="dv">0</span>)))</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (between? n <span class="dv">1</span> <span class="dv">6</span>)</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">if</span> (<span class="op">&lt;</span> n (string-length line))</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>              (<span class="kw">if</span> (blank? (string-byte-ref line n)) n <span class="dv">0</span>)</span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>              <span class="dv">0</span>)</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>          <span class="dv">0</span>)))</span></code></pre></div>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>  (define (heading-level line)</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((n (count-hashes line <span class="dv">0</span>)))</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (<span class="kw">and</span> (<span class="op">&lt;=</span> <span class="dv">1</span> n)</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>               (<span class="op">&lt;=</span> n <span class="dv">6</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>               (<span class="op">&lt;</span> n (string-length line))</span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>               (blank? (string-byte-ref line n)))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>          n</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>          <span class="dv">0</span>)))</span></code></pre></div>
 <p><code>heading-text</code> takes what follows the <code>#</code>s with
 <code>Strings.sub</code> (a start and an end, in bytes), trims it, and
 drops a closing sequence, the <code>##</code> in
-<code>## Title ##</code>. <code>heading</code> puts the parts together.
-It gives a <code>Heading</code>, or <code>#f</code> when the line is not
-a heading. Only <code>#f</code> is false in rl: <code>0</code> and
-<code>""</code> are true.</p>
-<div class="sourceCode" id="cb9"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>  (define (heading line seen)</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((level (heading-level line)))</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (<span class="op">=</span> level <span class="dv">0</span>)</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>          <span class="dv">#f</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">let</span> ((text (heading-text line level)))</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>            (<span class="kw">if</span> (<span class="op">=</span> (string-length text) <span class="dv">0</span>)</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>                <span class="dv">#f</span></span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>                (make-Heading level text (unique (anchor text) seen <span class="dv">0</span>)))))))</span></code></pre></div>
+<code>## Title ##</code>. <code>cond</code> takes the first clause whose
+test is true:</p>
+<div class="sourceCode" id="cb7"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>  (define (strip-closing s)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((i (closing-start s (string-length s))))</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">cond</span> ((<span class="op">=</span> i (string-length s)) s)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>            ((<span class="op">=</span> i <span class="dv">0</span>) <span class="st">&quot;&quot;</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>            ((blank? (string-byte-ref s (<span class="op">-</span> i <span class="dv">1</span>)))</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>             (Strings.trim-space (Strings.sub s <span class="dv">0</span> i)))</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>            (else s))))</span></code></pre></div>
+<p><code>heading</code> puts the parts together. It gives a
+<code>Heading</code>, or <code>#f</code> when the line is not a
+heading.</p>
+<div class="sourceCode" id="cb8"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>  (define (heading line seen)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((level (heading-level line)))</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (<span class="op">=</span> level <span class="dv">0</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>          <span class="dv">#f</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">let</span> ((text (heading-text line level)))</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>            (<span class="kw">if</span> (<span class="op">=</span> (string-length text) <span class="dv">0</span>)</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>                <span class="dv">#f</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>                (make-Heading level text (unique (anchor text) seen <span class="dv">0</span>)))))))</span></code></pre></div>
 <h2 id="anchors">Anchors</h2>
 <p>The anchor of <code>Working on a module: test, vet and fmt</code> is
 <code>working-on-a-module-test-vet-and-fmt</code>: lower case, spaces to
-<code>-</code>, other punctuation dropped. <code>Strings.runes</code>
-gives the text’s code points as a list of numbers,
-<code>anchor-runes</code> builds a new list from them, and
-<code>Strings.from-runes</code> turns it back into a string:</p>
+<code>-</code>, other punctuation dropped, as GitHub makes them.
+<code>Strings.runes</code> gives the text’s code points as a list of
+numbers. <code>map</code> turns each space (32) into <code>-</code>
+(45), and <code>filter</code> keeps what an anchor may hold.
+<code>let*</code> binds <code>runes</code> before <code>dashed</code>,
+which uses it:</p>
+<div class="sourceCode" id="cb9"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>  (define (anchor text)</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let*</span> ((runes (Strings.runes (Strings.to-lower text)))</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>           (dashed (<span class="kw">map</span> (<span class="kw">lambda</span> (r) (<span class="kw">if</span> (<span class="op">=</span> r <span class="dv">32</span>) <span class="dv">45</span> r)) runes)))</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>      (Strings.from-runes (filter keep-rune? dashed))))</span></code></pre></div>
 <div class="sourceCode" id="cb10"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>  (define (anchor-runes rs)</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? rs)</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">quote</span> ())</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">let</span> ((r (<span class="kw">car</span> rs)) (<span class="kw">rest</span> (anchor-runes (<span class="kw">cdr</span> rs))))</span>
-<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">if</span> (<span class="op">=</span> r <span class="dv">32</span>) (<span class="kw">cons</span> <span class="dv">45</span> <span class="kw">rest</span>) (<span class="kw">if</span> (keep-rune? r) (<span class="kw">cons</span> r <span class="kw">rest</span>) <span class="kw">rest</span>)))))</span></code></pre></div>
-<div class="sourceCode" id="cb11"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>  (define (anchor text)</span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    (Strings.from-runes (anchor-runes (Strings.runes (Strings.to-lower text)))))</span></code></pre></div>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>  (define (keep-rune? r)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">or</span> (<span class="kw">and</span> (<span class="op">&gt;=</span> r <span class="dv">97</span>) (<span class="op">&lt;=</span> r <span class="dv">122</span>))</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">and</span> (<span class="op">&gt;=</span> r <span class="dv">48</span>) (<span class="op">&lt;=</span> r <span class="dv">57</span>))</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>        (<span class="op">=</span> r <span class="dv">45</span>)</span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>        (<span class="op">=</span> r <span class="dv">95</span>)</span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">and</span> (<span class="op">&gt;</span> r <span class="dv">127</span>) (<span class="kw">not</span> (<span class="kw">and</span> (<span class="op">&gt;=</span> r <span class="dv">8192</span>) (<span class="op">&lt;=</span> r <span class="dv">8303</span>))))))</span></code></pre></div>
 <p>Two headings with the same text need different anchors, so the second
 <code>## Example</code> becomes <code>example-1</code>.
 <code>unique</code> tries <code>a</code>, then <code>a-1</code>,
-<code>a-2</code> and so on, until it finds one not in
-<code>seen</code>:</p>
-<div class="sourceCode" id="cb12"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>  (define (unique a seen n)</span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((candidate (<span class="kw">if</span> (<span class="op">=</span> n <span class="dv">0</span>) a (string-append a <span class="st">&quot;-&quot;</span> (Strings.from-int n)))))</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (member? candidate seen) (unique a seen (<span class="op">+</span> n <span class="dv">1</span>)) candidate)))</span></code></pre></div>
+<code>a-2</code> and so on, until <code>member</code> does not find it
+in <code>seen</code>:</p>
+<div class="sourceCode" id="cb11"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>  (define (unique a seen n)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((candidate (<span class="kw">if</span> (<span class="op">=</span> n <span class="dv">0</span>) a (string-append a <span class="st">&quot;-&quot;</span> (Strings.from-int n)))))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">if</span> (<span class="kw">member</span> candidate seen) (unique a seen (<span class="op">+</span> n <span class="dv">1</span>)) candidate)))</span></code></pre></div>
 <h2 id="walking-the-lines">Walking the lines</h2>
 <p><code>headings</code> splits the text into lines and hands them to
 <code>collect</code>. Nothing is assigned. Everything
 <code>collect</code> must remember between lines is an argument of the
 next call: <code>fence</code>, the fence of the code block it is in (or
 <code>#f</code>); <code>seen</code>, the anchors so far; and
-<code>found</code>, the headings so far. A <code>#</code> line inside a
-fenced code block is a shell comment, not a heading, so
+<code>found</code>, the headings so far, last first. A <code>#</code>
+line inside a fenced code block is a shell comment, not a heading, so
 <code>collect</code> skips lines until the closing fence.</p>
+<div class="sourceCode" id="cb12"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>  (define (collect lines fence seen found)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? lines)</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">reverse</span> found)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">let*</span> ((line (<span class="kw">car</span> lines))</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>               (<span class="kw">rest</span> (<span class="kw">cdr</span> lines))</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>               (h (<span class="kw">if</span> fence <span class="dv">#f</span> (heading line seen))))</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">cond</span> (fence (collect <span class="kw">rest</span></span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>                                (<span class="kw">if</span> (closes? line fence) <span class="dv">#f</span> fence)</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>                                seen</span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>                                found))</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>                ((fence-of line) (collect <span class="kw">rest</span> (fence-of line) seen found))</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>                (h (collect <span class="kw">rest</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>                            <span class="dv">#f</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>                            (<span class="kw">cons</span> (Heading-anchor h) seen)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>                            (<span class="kw">cons</span> h found)))</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>                (else (collect <span class="kw">rest</span> <span class="dv">#f</span> seen found))))))</span></code></pre></div>
 <div class="sourceCode" id="cb13"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>  (define (collect lines fence seen found)</span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? lines)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>        (reverse-onto found (<span class="kw">quote</span> ()))</span>
-<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">let</span> ((line (<span class="kw">car</span> lines)) (<span class="kw">rest</span> (<span class="kw">cdr</span> lines)))</span>
-<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>          (<span class="kw">if</span> fence</span>
-<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>              (collect <span class="kw">rest</span></span>
-<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>                       (<span class="kw">if</span> (Strings.has-prefix (Strings.trim-space line) fence)</span>
-<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>                           <span class="dv">#f</span></span>
-<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>                           fence)</span>
-<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>                       seen</span>
-<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>                       found)</span>
-<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>              (<span class="kw">let</span> ((opens (fence-of line)))</span>
-<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">if</span> opens</span>
-<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>                    (collect <span class="kw">rest</span> opens seen found)</span>
-<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>                    (<span class="kw">let</span> ((h (heading line seen)))</span>
-<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>                      (<span class="kw">if</span> h</span>
-<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>                          (collect <span class="kw">rest</span></span>
-<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>                                   <span class="dv">#f</span></span>
-<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>                                   (<span class="kw">cons</span> (Heading-anchor h) seen)</span>
-<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>                                   (<span class="kw">cons</span> h found))</span>
-<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>                          (collect <span class="kw">rest</span> <span class="dv">#f</span> seen found)))))))))</span></code></pre></div>
-<div class="sourceCode" id="cb14"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>  (define (headings text)</span>
-<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    (collect (Strings.split text <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>) <span class="dv">#f</span> (<span class="kw">quote</span> ()) (<span class="kw">quote</span> ())))</span></code></pre></div>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>  (define (headings text)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    (collect (Strings.split text <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>) <span class="dv">#f</span> (<span class="kw">quote</span> ()) (<span class="kw">quote</span> ())))</span></code></pre></div>
 <p>Consing each heading onto <code>found</code> puts the last one first,
-so at the end <code>reverse-onto</code> turns the list around.</p>
+so at the end <code>reverse</code> turns the list around.</p>
 <h2 id="writing-the-table">Writing the table</h2>
 <p><code>table</code> keeps the headings no deeper than
-<code>depth</code>, finds the top level among them, and writes each as a
-list item. Each item is indented two spaces for each level below the top
-one. The link itself comes from the <code>Fmt.string</code> method,
-through <code>Fmt.sprint</code>:</p>
-<div class="sourceCode" id="cb15"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>  (define (lines hs level)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? hs)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">quote</span> ())</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">cons</span> (string-append (indent (<span class="kw">car</span> hs) level) <span class="st">&quot;- &quot;</span> (Fmt.sprint (<span class="kw">car</span> hs)))</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>              (lines (<span class="kw">cdr</span> hs) level))))</span></code></pre></div>
-<div class="sourceCode" id="cb16"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>  (define (table hs depth)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((kept (keep hs depth))) (lines kept (top kept <span class="dv">6</span>)))))</span></code></pre></div>
+<code>depth</code>, finds the top level among them, and makes each a
+list item, indented two spaces for each level below the top one. The
+link itself comes from the <code>Fmt.string</code> method, through
+<code>Fmt.sprint</code>:</p>
+<div class="sourceCode" id="cb14"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>  (define (table hs depth)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let*</span> ((kept (filter (<span class="kw">lambda</span> (h) (<span class="op">&lt;=</span> (Heading-level h) depth)) hs))</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>           (level (top kept <span class="dv">6</span>)))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">map</span> (<span class="kw">lambda</span> (h) (string-append (indent h level) <span class="st">&quot;- &quot;</span> (Fmt.sprint h)))</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>           kept))))</span></code></pre></div>
 <h2 id="testing-the-library">Testing the library</h2>
 <p><code>toc/Toc_test.rl</code> is compiled together with
-<code>Toc</code>, so its tests can call the private procedures too. Its
-helpers turn a document written as a list of lines into a table of
-contents and compare the result with the lines expected:</p>
-<div class="sourceCode" id="cb17"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>  (define (toc doc depth) (table (headings (Strings.join doc <span class="st">&quot;</span><span class="sc">\n</span><span class="st">&quot;</span>)) depth))</span></code></pre></div>
-<div class="sourceCode" id="cb18"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>  (define (test-table <span class="kw">t</span>)</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    (expect-toc <span class="kw">t</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">list</span> <span class="st">&quot;# Guide&quot;</span></span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;&quot;</span></span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;Some text.&quot;</span></span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;&quot;</span></span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;## Install&quot;</span></span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;## Use it ##&quot;</span></span>
-<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;### Options&quot;</span>)</span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>                <span class="dv">6</span></span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">list</span> <span class="st">&quot;- [Guide](#guide)&quot;</span></span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;  - [Install](#install)&quot;</span></span>
-<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;  - [Use it](#use-it)&quot;</span></span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;    - [Options](#options)&quot;</span>)))</span></code></pre></div>
+<code>Toc</code>, so its tests can call the private procedures too.
+<code>expect</code> compares with <code>equal?</code>, which compares
+strings by their bytes and lists element by element:</p>
+<div class="sourceCode" id="cb15"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>  (define (expect <span class="kw">t</span> what got want)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (equal? got want)</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>        <span class="dv">#t</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>        (Test.<span class="kw">error</span> <span class="kw">t</span> (Fmt.sprintf <span class="st">&quot;%s: got %v, want %v&quot;</span> what got want))))</span></code></pre></div>
+<p>A document is written as a list of lines:</p>
+<div class="sourceCode" id="cb16"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>  (define (test-table <span class="kw">t</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    (expect-toc <span class="kw">t</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">list</span> <span class="st">&quot;# Guide&quot;</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;&quot;</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;Some text.&quot;</span></span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;&quot;</span></span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;## Install&quot;</span></span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;## Use it ##&quot;</span></span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;### Options&quot;</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>                <span class="dv">6</span></span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">list</span> <span class="st">&quot;- [Guide](#guide)&quot;</span></span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;  - [Install](#install)&quot;</span></span>
+<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;  - [Use it](#use-it)&quot;</span></span>
+<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>                      <span class="st">&quot;    - [Options](#options)&quot;</span>)))</span></code></pre></div>
 <p>Other tests cover anchors, closing sequences, <code>-depth</code>, a
 document whose top level is 2, code blocks and repeated headings. Run
-them from <code>examples/</code>:</p>
+them from the directory that holds <code>toc</code> and
+<code>mdtoc</code>:</p>
 <pre class="shell"><code>rl test -v toc</code></pre>
 <h2 id="the-program">The program</h2>
-<p><code>MdToc</code> imports <code>Toc</code> and three built-in
-modules. <code>Os.args</code> is the command line after the program’s
-name, a list of strings. With nothing, every heading is kept. With
-<code>-depth N</code>, the headings deeper than level <code>N</code> are
-left out. Anything else is a usage error: the program says so on
-standard error and exits with 2, as <code>rl</code> itself does for a
-wrong command line.</p>
+<p><code>MdToc</code> imports <code>Toc</code> and four built-in
+modules:</p>
+<pre class="text"><code>rl run MdToc [-depth N] [-o FILE] [FILE.md]</code></pre>
+<p>It reads <code>FILE.md</code>, or standard input when no file is
+named, and writes to the file <code>-o</code> names, or to standard
+output. A record holds what the command line asks for, <code>#f</code>
+standing for a standard stream:</p>
+<div class="sourceCode" id="cb19"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>  (record Options depth input output)</span></code></pre></div>
+<p><code>Os.args</code> is the command line after the program’s name, a
+list of strings. <code>parse</code> reads it into an
+<code>Options</code> record with the writers the record defines, such as
+<code>set-Options-depth!</code>. A clause of <code>cond</code> may hold
+several forms, done in order. Anything it does not understand is a usage
+error: the program says so on standard error and exits with 2, as
+<code>rl</code> itself does for a wrong command line.</p>
 <div class="sourceCode" id="cb20"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>  (define (usage)</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    (begin (Io.<span class="kw">write-line</span> (Io.stderr) <span class="st">&quot;usage: MdToc [-depth N] &lt; FILE.md&quot;</span>)</span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>      (Os.exit <span class="dv">2</span>)))</span></code></pre></div>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>  (define (parse args opts)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">cond</span> ((null? args) opts)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>          ((<span class="kw">and</span> (equal? (<span class="kw">car</span> args) <span class="st">&quot;-depth&quot;</span>) (pair? (<span class="kw">cdr</span> args)))</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>           (set-Options-depth! opts</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>                               (depth-in (Strings.parse-int (<span class="kw">car</span> (<span class="kw">cdr</span> args)))))</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>           (parse (<span class="kw">cdr</span> (<span class="kw">cdr</span> args)) opts))</span>
+<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a>          ((<span class="kw">and</span> (equal? (<span class="kw">car</span> args) <span class="st">&quot;-o&quot;</span>) (pair? (<span class="kw">cdr</span> args)))</span>
+<span id="cb20-8"><a href="#cb20-8" aria-hidden="true" tabindex="-1"></a>           (set-Options-output! opts (<span class="kw">car</span> (<span class="kw">cdr</span> args)))</span>
+<span id="cb20-9"><a href="#cb20-9" aria-hidden="true" tabindex="-1"></a>           (parse (<span class="kw">cdr</span> (<span class="kw">cdr</span> args)) opts))</span>
+<span id="cb20-10"><a href="#cb20-10" aria-hidden="true" tabindex="-1"></a>          ((<span class="kw">and</span> (null? (<span class="kw">cdr</span> args)) (<span class="kw">not</span> (Strings.has-prefix (<span class="kw">car</span> args) <span class="st">&quot;-&quot;</span>)))</span>
+<span id="cb20-11"><a href="#cb20-11" aria-hidden="true" tabindex="-1"></a>           (set-Options-input! opts (<span class="kw">car</span> args))</span>
+<span id="cb20-12"><a href="#cb20-12" aria-hidden="true" tabindex="-1"></a>           opts)</span>
+<span id="cb20-13"><a href="#cb20-13" aria-hidden="true" tabindex="-1"></a>          (else (usage))))</span></code></pre></div>
+<h2 id="reading-and-writing-files">Reading and writing files</h2>
+<p><code>(Os.open name)</code> opens a file for reading and gives an
+<code>Io.File</code>, the same kind of value as <code>(Io.stdin)</code>,
+so <code>Io.read-text</code> reads either. When the file cannot be
+opened, <code>Os.open</code> does not stop the program: it gives an
+<code>Os.Error</code>, and <code>Os.error?</code> tells the two apart.
+The program decides what to do. <code>MdToc</code> writes the error,
+which prints as Go’s message, and exits with 66, the code
+<code>sysexits</code> gives input that cannot be read. A file it opened
+it closes with <code>Io.close</code>.</p>
 <div class="sourceCode" id="cb21"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>  (define (depth-of args)</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">if</span> (null? args)</span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>        <span class="dv">6</span></span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>        (<span class="kw">if</span> (Strings.<span class="kw">equal</span> (<span class="kw">car</span> args) <span class="st">&quot;-depth&quot;</span>)</span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>            (<span class="kw">if</span> (null? (<span class="kw">cdr</span> args))</span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>                (usage)</span>
-<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>                (<span class="kw">if</span> (null? (<span class="kw">cdr</span> (<span class="kw">cdr</span> args)))</span>
-<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>                    (depth-in (Strings.parse-int (<span class="kw">car</span> (<span class="kw">cdr</span> args))))</span>
-<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>                    (usage)))</span>
-<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>            (usage))))</span></code></pre></div>
-<p><code>Strings.parse-int</code> gives a number, or <code>#f</code> for
-text that is not one, and <code>depth-in</code> checks the number is
-from 1 to 6. <code>main</code> checks the command line first, so a usage
-error never waits for input. Then it reads all of standard input with
-<code>Io.read-text</code>, which gives a string, and writes each line of
-the table with <code>Io.write-line</code>. The two <code>let</code>s are
-nested to put those steps in that order:</p>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>  (define (read-input name)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((f (<span class="kw">if</span> name (Os.<span class="kw">open</span> name) (Io.stdin))))</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">cond</span> ((Os.error? f) (fail f <span class="dv">66</span>))</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>            (name (<span class="kw">let</span> ((text (Io.read-text f)))</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>                    (Io.<span class="kw">close</span> f)</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>                    text))</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>            (else (Io.read-text f)))))</span></code></pre></div>
 <div class="sourceCode" id="cb22"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>  (define (main)</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((depth (depth-of (Os.args))))</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">let</span> ((text (Io.read-text (Io.stdin))))</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        (write-lines (Io.stdout) (Toc.table (Toc.headings text) depth))))))</span></code></pre></div>
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>  (define (fail err code)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    (begin (Fmt.fprintln (Io.stderr) <span class="st">&quot;MdToc:&quot;</span> err)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>      (Os.exit code)))</span></code></pre></div>
+<p><code>(Os.create name)</code> creates a file, or empties one that
+exists, for writing. <code>for-each</code> writes each line of the table
+with <code>Io.write-line</code>; it is <code>map</code> for what the
+procedure does, not for a list of results. A file that cannot be created
+ends the program with 73.</p>
+<div class="sourceCode" id="cb23"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>  (define (write-output name lines)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let</span> ((f (<span class="kw">if</span> name (Os.create name) (Io.stdout))))</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>      (<span class="kw">cond</span> ((Os.error? f) (fail f <span class="dv">73</span>))</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>            (else (for-each (<span class="kw">lambda</span> (line) (Io.<span class="kw">write-line</span> f line)) lines)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>                  (<span class="kw">if</span> name (Io.<span class="kw">close</span> f) <span class="dv">#t</span>)))))</span></code></pre></div>
+<p>A file left open is closed when the program ends, and nothing written
+is lost, but closing what you open is a good habit: a program that runs
+for a long time can run out of files.</p>
+<p><code>main</code> reads the steps in order with <code>let*</code>:
+the options, the text, the table.</p>
+<div class="sourceCode" id="cb24"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>  (define (main)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>    (<span class="kw">let*</span> ((opts (parse (Os.args) (make-Options <span class="dv">6</span> <span class="dv">#f</span> <span class="dv">#f</span>)))</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>           (text (read-input (Options-input opts)))</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>           (lines (Toc.table (Toc.headings text) (Options-depth opts))))</span>
+<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>      (write-output (Options-output opts) lines))))</span></code></pre></div>
 <p><code>mdtoc/rl.imports</code> says where <code>Toc</code>’s compiled
 files are. The built-in modules need no entry.</p>
-<div class="sourceCode" id="cb23"><pre
-class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>(imports (Toc <span class="st">&quot;../toc&quot;</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb25"><pre
+class="sourceCode lisp"><code class="sourceCode commonlisp"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>(imports (Toc <span class="st">&quot;../toc&quot;</span>))</span></code></pre></div>
 <h2 id="compile-run-and-build">Compile, run and build</h2>
 <p>From <code>examples/</code>, compile the library before the program
-that imports it, then run the program with a document on standard
-input:</p>
+that imports it, then run the program on a document:</p>
 <pre class="shell"><code>rl compile toc/Toc.rl
 rl compile mdtoc/MdToc.rl
-rl run mdtoc/MdToc &lt; ../README.md
-rl run mdtoc/MdToc -depth 1 &lt; ../README.md    # - [Robert&#39;s Lisp](#roberts-lisp)
-rl run mdtoc/MdToc -depth 0 &lt; ../README.md    # usage: ..., exit status 2</code></pre>
-<p>Files come in and go out by redirection. <code>Io</code> has standard
-input, output and error, but it cannot open a file by name yet:</p>
-<pre class="shell"><code>rl run mdtoc/MdToc -depth 2 &lt; ../user_manual.md &gt; toc.md</code></pre>
+rl run mdtoc/MdToc ../README.md
+rl run mdtoc/MdToc -depth 1 ../README.md    # - [Robert&#39;s Lisp](#roberts-lisp)
+rl run mdtoc/MdToc -depth 2 -o toc.md ../user_manual.md
+rl run mdtoc/MdToc missing.md               # MdToc: open missing.md: no such file or directory, exit status 66
+rl run mdtoc/MdToc -depth 0 ../README.md    # usage: ..., exit status 2</code></pre>
+<p>With no file named, it reads standard input, so it works in a
+pipeline too:</p>
+<pre class="shell"><code>cat ../CHANGES.md | rl run mdtoc/MdToc -depth 2</code></pre>
 <p><code>rl build</code> writes an application directory holding
 <code>MdToc</code> and <code>Toc</code>, which runs from anywhere:</p>
 <pre class="shell"><code>rl build -o mdtoc-app mdtoc/MdToc.rl
-rl run mdtoc-app &lt; ../CHANGES.md</code></pre>
+rl run mdtoc-app ../CHANGES.md</code></pre>
 <h2 id="things-to-try">Things to try</h2>
 <ul>
 <li>Setext headings, a line of text underlined with <code>===</code> or
@@ -292,6 +374,10 @@ needs the line before, as another argument.</li>
 <li>A heading that holds a link, <code>## [rl](https://...)</code>, gets
 an anchor with the address in it. Drop the <code>(...)</code> part
 before making the anchor.</li>
+<li>pandoc keeps the dots in a heading’s anchor
+(<code>v0.0.1-2026-12-21</code>), where GitHub drops them
+(<code>v001--2026-12-21</code>). Add <code>-pandoc</code> for pandoc’s
+anchors.</li>
 <li><code>collect</code> ends a code block at any line that starts with
 the same three characters. CommonMark wants a closing fence at least as
 long as the opening one. Keep the whole fence in <code>fence</code> and

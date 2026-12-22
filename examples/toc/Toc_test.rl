@@ -2,30 +2,27 @@
 ; procedures, such as anchor and heading-level.
 (module Toc
   (import Test)
-  ; expect reports an error unless got is the string want.
+  ; expect reports an error unless got is equal? to want.
   (define (expect t what got want)
-    (if (Strings.equal got want)
+    (if (equal? got want)
         #t
         (Test.error t (Fmt.sprintf "%s: got %v, want %v" what got want))))
   ; toc is the table of contents, to depth, of a document given as its lines.
   (define (toc doc depth) (table (headings (Strings.join doc "\n")) depth))
   ; expect-toc reports an error unless the table of contents of doc is want.
-  (define (expect-toc t doc depth want)
-    (expect t
-            "toc"
-            (Strings.join (toc doc depth) "\n")
-            (Strings.join want "\n")))
+  (define (expect-toc t doc depth want) (expect t "toc" (toc doc depth) want))
   (define (test-heading-level t)
-    (begin (if (= (heading-level "# Title") 1) #t (Test.error t "# Title"))
-      (if (= (heading-level "###\tTabbed") 3) #t (Test.error t "###\tTabbed"))
-      (if (= (heading-level "#hashtag") 0) #t (Test.error t "#hashtag"))
-      (if (= (heading-level "####### seven") 0) #t (Test.error t "seven #s"))
-      (if (= (heading-level "plain text") 0) #t (Test.error t "plain text"))))
+    (begin (expect t "# Title" (heading-level "# Title") 1)
+      (expect t "a tab" (heading-level "###\tTabbed") 3)
+      (expect t "#hashtag" (heading-level "#hashtag") 0)
+      (expect t "seven #s" (heading-level "####### seven") 0)
+      (expect t "plain text" (heading-level "plain text") 0)))
   (define (test-anchor t)
     (begin (expect t "spaces" (anchor "A program") "a-program")
       (expect t "punctuation" (anchor "Test, vet and fmt!") "test-vet-and-fmt")
       (expect t "code" (anchor "`rl fmt` options") "rl-fmt-options")
-      (expect t "beyond ASCII" (anchor "Café menu") "café-menu")))
+      (expect t "beyond ASCII" (anchor "Café menu") "café-menu")
+      (expect t "a dash" (anchor "v0.0.1 — 2026-12-21") "v001--2026-12-21")))
   (define (test-closing-sequence t)
     (begin (expect t "closing #s" (strip-closing "Title ##") "Title")
       (expect t "C#" (strip-closing "Learn C#") "Learn C#")))

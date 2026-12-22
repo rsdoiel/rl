@@ -31,6 +31,16 @@ but it is not yet a usable Lisp.
 - **The language** has modules with imports and exports, a loader that checks
   each module's key, strings (UTF-8), records, methods and interfaces, and a
   standard set of built-in modules: `Os`, `Io`, `Path`, `Strings` and `Fmt`.
+- **Built-in forms and list procedures**: every program and module has `cond`,
+  `and`, `or` and `let*`, and `map`, `for-each`, `filter`, `reverse`,
+  `member`, `assoc`, `equal?`, `<=` and `>=`, with Scheme's behaviour (`cond`
+  without `=>`). The compiler supplies them, so a module carries only the
+  procedures it uses; their names cannot be redefined.
+- **Files**: `(Os.open path)` and `(Os.create path)` give an `Io.File` that
+  `Io.read-text`, `Io.write-line`, `Fmt.fprint` and the rest work on, and
+  `(Io.close f)` closes it. A file that cannot be opened gives an `Os.Error`
+  instead of ending the program: `(Os.error? v)` tests for one, and printing
+  it shows Go's message. Files left open are closed when the run ends.
 - **Installers**: `installer.sh` (macOS, Linux) and `installer.ps1` (Windows)
   fetch a release, check its checksum and install `rl`; see `INSTALL.md`.
 - **A documentation website** at https://rsdoiel.github.io/rl/: the README, a
