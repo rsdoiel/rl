@@ -56,3 +56,7 @@ To match the workspace standard (knowledge and opml are the models; Go 1.27.3 ac
 - [x] Add release.bash and release.ps1 (2026-12-21, ported from knowledge, workspace DR-0012 and DR-0013).
 - [x] Add the macOS and Windows install notes. Not applicable yet: rl is a concept-status experiment with a hand-maintained Makefile (seed, test, gate) and no release; add this scaffolding when a release is wanted.
 - [x] Host calls that load importers again after a reload (DR-0045): `Session.Reload`, `Session.ReloadStale`; a front end that calls them does not exist yet, and `rl run` loads once and never reloads
+
+## GitHub
+
+- [ ] Literate programming for rl: write rl as Markdown, with the code in annotated code fences, so one `.md` file is both the documentation and the source. The rl tools would read the fences (the annotation saying which are rl code, and which module or file each belongs to) to compile, test, vet and format, as they do `.rl` files today. An idea, not designed: how fences are annotated, whether a module may span several fences or files, and how `rl fmt` rewrites code inside a Markdown file all need deciding
