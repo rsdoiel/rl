@@ -5,11 +5,11 @@ Markdown document and writes its table of contents, a nested list of links to
 its headings:
 
 ~~~shell
-rl run mdtoc/MdToc user_manual.md
+wil run mdtoc/MdToc user_manual.md
 ~~~
 
 ~~~markdown
-- [rl User Manual](#rl-user-manual)
+- [wil User Manual](#wil-user-manual)
   - [Quick Start](#quick-start)
   - [Command Reference](#command-reference)
   - [Concepts](#concepts)
@@ -30,10 +30,10 @@ piece of code shown here is in them.
 
 | File | What it is |
 |---|---|
-| [examples/toc/Toc.rl](examples/toc/Toc.rl) | the library: finds headings, makes the table |
-| [examples/toc/Toc_test.rl](examples/toc/Toc_test.rl) | its tests |
-| [examples/mdtoc/MdToc.rl](examples/mdtoc/MdToc.rl) | the program: the command line, input and output |
-| [examples/mdtoc/rl.imports](examples/mdtoc/rl.imports) | says where `Toc`'s compiled files are |
+| [examples/toc/Toc.wil](examples/toc/Toc.wil) | the library: finds headings, makes the table |
+| [examples/toc/Toc_test.wil](examples/toc/Toc_test.wil) | its tests |
+| [examples/mdtoc/MdToc.wil](examples/mdtoc/MdToc.wil) | the program: the command line, input and output |
+| [examples/mdtoc/wil.imports](examples/mdtoc/wil.imports) | says where `Toc`'s compiled files are |
 
 Each name links to the file, to read it whole or save a copy. To follow along,
 copy the `toc` and `mdtoc` directories, keeping them side by side, and run the
@@ -41,8 +41,8 @@ commands below from the directory that holds them.
 
 ## The language it uses
 
-rl is a Lisp: a program is lists, a call is `(procedure argument ...)`, and a
-loop is a procedure that calls itself in tail position, which rl makes without
+wil is a Lisp: a program is lists, a call is `(procedure argument ...)`, and a
+loop is a procedure that calls itself in tail position, which wil makes without
 growing the stack. Besides `quote`, `if`, `begin`, `lambda`, `define`, `set!`
 and `let`, every program has `cond`, `and`, `or` and `let*`, and the list
 procedures `map`, `for-each`, `filter`, `reverse`, `member`, `assoc`,
@@ -221,7 +221,7 @@ top one. The link itself comes from the `Fmt.string` method, through
 
 ## Testing the library
 
-`toc/Toc_test.rl` is compiled together with `Toc`, so its tests can call the
+`toc/Toc_test.wil` is compiled together with `Toc`, so its tests can call the
 private procedures too. `expect` compares with `equal?`, which compares
 strings by their bytes and lists element by element:
 
@@ -256,7 +256,7 @@ level is 2, code blocks and repeated headings. Run them from the directory that
 holds `toc` and `mdtoc`:
 
 ~~~shell
-rl test -v toc
+wil test -v toc
 ~~~
 
 ## The program
@@ -264,7 +264,7 @@ rl test -v toc
 `MdToc` imports `Toc` and four built-in modules:
 
 ~~~text
-rl run MdToc [-depth N] [-o FILE] [FILE.md]
+wil run MdToc [-depth N] [-o FILE] [FILE.md]
 ~~~
 
 It reads `FILE.md`, or standard input when no file is named, and writes to the
@@ -279,7 +279,7 @@ asks for, `#f` standing for a standard stream:
 `parse` reads it into an `Options` record with the writers the record defines,
 such as `set-Options-depth!`. A clause of `cond` may hold several forms, done
 in order. Anything it does not understand is a usage error: the program says so
-on standard error and exits with 2, as `rl` itself does for a wrong command
+on standard error and exits with 2, as `wil` itself does for a wrong command
 line.
 
 ~~~lisp
@@ -350,7 +350,7 @@ can run out of files.
       (write-output (Options-output opts) lines))))
 ~~~
 
-`mdtoc/rl.imports` says where `Toc`'s compiled files are. The built-in modules
+`mdtoc/wil.imports` says where `Toc`'s compiled files are. The built-in modules
 need no entry.
 
 ~~~lisp
@@ -363,27 +363,27 @@ From `examples/`, compile the library before the program that imports it, then
 run the program on a document:
 
 ~~~shell
-rl compile toc/Toc.rl
-rl compile mdtoc/MdToc.rl
-rl run mdtoc/MdToc ../README.md
-rl run mdtoc/MdToc -depth 1 ../README.md    # - [Robert's Lisp](#roberts-lisp)
-rl run mdtoc/MdToc -depth 2 -o toc.md ../user_manual.md
-rl run mdtoc/MdToc missing.md               # MdToc: open missing.md: no such file or directory, exit status 66
-rl run mdtoc/MdToc -depth 0 ../README.md    # usage: ..., exit status 2
+wil compile toc/Toc.wil
+wil compile mdtoc/MdToc.wil
+wil run mdtoc/MdToc ../README.md
+wil run mdtoc/MdToc -depth 1 ../README.md    # - [WAT Implemented Lisp](#wat-implemented-lisp)
+wil run mdtoc/MdToc -depth 2 -o toc.md ../user_manual.md
+wil run mdtoc/MdToc missing.md               # MdToc: open missing.md: no such file or directory, exit status 66
+wil run mdtoc/MdToc -depth 0 ../README.md    # usage: ..., exit status 2
 ~~~
 
 With no file named, it reads standard input, so it works in a pipeline too:
 
 ~~~shell
-cat ../CHANGES.md | rl run mdtoc/MdToc -depth 2
+cat ../CHANGES.md | wil run mdtoc/MdToc -depth 2
 ~~~
 
-`rl build` writes an application directory holding `MdToc` and `Toc`, which
+`wil build` writes an application directory holding `MdToc` and `Toc`, which
 runs from anywhere:
 
 ~~~shell
-rl build -o mdtoc-app mdtoc/MdToc.rl
-rl run mdtoc-app ../CHANGES.md
+wil build -o mdtoc-app mdtoc/MdToc.wil
+wil run mdtoc-app ../CHANGES.md
 ~~~
 
 ## Things to try
@@ -392,11 +392,11 @@ rl run mdtoc-app ../CHANGES.md
   found. Add them to `collect`: it needs the line before, as another argument.
 - Add `-from N` to leave out headings above level `N`, such as the document's
   title.
-- A heading that holds a link, `## [rl](https://...)`, gets an anchor with the
+- A heading that holds a link, `## [wil](https://...)`, gets an anchor with the
   address in it. Drop the `(...)` part before making the anchor.
 - pandoc keeps the dots in a heading's anchor (`v0.0.1-2026-12-21`), where
   GitHub drops them (`v001--2026-12-21`). Add `-pandoc` for pandoc's anchors.
 - `collect` ends a code block at any line that starts with the same three
   characters. CommonMark wants a closing fence at least as long as the
   opening one. Keep the whole fence in `fence` and compare lengths.
-- Write the tests first for each of these, in `Toc_test.rl`.
+- Write the tests first for each of these, in `Toc_test.wil`.

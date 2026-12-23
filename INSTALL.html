@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>rl</title>
+    <title>wil</title>
     <link rel="stylesheet" href="css/site.css">
     <link rel="alternate" type="text/markdown" href="INSTALL.md">
 </head>
@@ -17,39 +17,39 @@
     <li><a href="CHANGES.html">Changes</a></li>
     <li><a href="LICENSE">LICENSE</a></li>
     <li><a href="about.html">About</a></li>
-    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+    <li><a href="https://github.com/rsdoiel/wil">Code Repository</a></li>
 </ul>
 </nav>
 <section id="main-content" tabindex="-1">
-<h1 id="installing-rl">Installing rl</h1>
-<p>rl is a single program, <code>rl</code>. Once installed it needs
+<h1 id="installing-wil">Installing wil</h1>
+<p>wil is a single program, <code>wil</code>. Once installed it needs
 nothing else: it carries the seed and the compiler and runs them itself.
-What rl is and how to use it are in <a
+What wil is and how to use it are in <a
 href="index.html">README.md</a>.</p>
 <p>There are two ways to install it: the installer scripts, which fetch
 a release, or building from the source.</p>
 <h2 id="with-the-installer-scripts">With the installer scripts</h2>
 <p>On macOS or Linux (including Raspberry Pi OS), run this in a
 terminal:</p>
-<pre class="shell"><code>curl https://rsdoiel.github.io/rl/installer.sh | sh</code></pre>
+<pre class="shell"><code>curl https://rsdoiel.github.io/wil/installer.sh | sh</code></pre>
 <p>On Windows, in PowerShell:</p>
 <div class="sourceCode" id="cb2"><pre
-class="sourceCode ps1"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">irm</span> https<span class="op">://</span>rsdoiel<span class="op">.</span><span class="fu">github</span><span class="op">.</span><span class="fu">io</span><span class="op">/</span>rl<span class="op">/</span>installer<span class="op">.</span><span class="fu">ps1</span> <span class="op">|</span> <span class="fu">iex</span></span></code></pre></div>
+class="sourceCode ps1"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">irm</span> https<span class="op">://</span>rsdoiel<span class="op">.</span><span class="fu">github</span><span class="op">.</span><span class="fu">io</span><span class="op">/</span>wil<span class="op">/</span>installer<span class="op">.</span><span class="fu">ps1</span> <span class="op">|</span> <span class="fu">iex</span></span></code></pre></div>
 <p>The installer downloads the release zip for your system from the <a
-href="https://github.com/rsdoiel/rl/releases">releases page</a> into
+href="https://github.com/rsdoiel/wil/releases">releases page</a> into
 your <code>Downloads</code> folder, checks it against the release’s
-checksums, and puts <code>rl</code> in your <code>bin</code> folder
+checksums, and puts <code>wil</code> in your <code>bin</code> folder
 (<code>$HOME/bin</code>, or <code>bin</code> in your home folder on
 Windows), adding that folder to your PATH if it is missing. The shell
 installer also puts the man pages in <code>$HOME/man</code>. To install
 another version, give it to the shell installer:
 <code>sh installer.sh 0.0.1</code>.</p>
 <p>You can also download a zip from the releases page yourself, unzip
-it, and put <code>bin/rl</code> (<code>bin\rl.exe</code> on Windows) on
-your PATH.</p>
+it, and put <code>bin/wil</code> (<code>bin\wil.exe</code> on Windows)
+on your PATH.</p>
 <h3 id="macos-and-windows-security-warnings">macOS and Windows security
 warnings</h3>
-<p><code>rl</code> is not signed, so macOS or Windows may refuse to run
+<p><code>wil</code> is not signed, so macOS or Windows may refuse to run
 it the first time. See <a
 href="INSTALL_NOTES_macOS.html">INSTALL_NOTES_macOS.md</a> or <a
 href="INSTALL_NOTES_Windows.html">INSTALL_NOTES_Windows.md</a>.</p>
@@ -63,30 +63,31 @@ seed</li>
 <li>GNU Make 3 or later</li>
 <li>Pandoc 3 or later, for the man pages</li>
 </ul>
-<p>wabt and wasmtime are needed only to build <code>rl</code>, not to
+<p>wabt and wasmtime are needed only to build <code>wil</code>, not to
 run it. <a href="DEVELOPER_NOTES.html">DEVELOPER_NOTES.md</a> says how
 to install them.</p>
 <h3 id="build-test-and-install">Build, test and install</h3>
-<pre class="shell"><code>git clone https://github.com/rsdoiel/rl
-cd rl
+<pre class="shell"><code>git clone https://github.com/rsdoiel/wil
+cd wil
 make
 make test
 make install</code></pre>
-<p><code>make</code> builds <code>bin/rl</code>. <code>go install</code>
-alone does not work, because <code>make</code> first has to build the
-two WebAssembly modules the program embeds. <code>make install</code>
-copies <code>bin/rl</code> to <code>$HOME/bin</code> and the man pages
-to <code>$HOME/man</code>, or under another directory with
+<p><code>make</code> builds <code>bin/wil</code>.
+<code>go install</code> alone does not work, because <code>make</code>
+first has to build the two WebAssembly modules the program embeds.
+<code>make install</code> copies <code>bin/wil</code> to
+<code>$HOME/bin</code> and the man pages to <code>$HOME/man</code>, or
+under another directory with
 <code>make install PREFIX=/usr/local</code>. <code>make uninstall</code>
 (with the same <code>PREFIX</code>) removes them.</p>
 <h2 id="check-the-installation">Check the installation</h2>
-<pre class="shell"><code>rl -version
-rl help index</code></pre>
+<pre class="shell"><code>wil -version
+wil help index</code></pre>
 <p>Then follow “A program in modules” in <a
 href="index.html">README.md</a>.</p>
 </section>
 <footer>
-<p>rl. This page is also published as <a href="INSTALL.md">Markdown</a>.</p>
+<p>wil. This page is also published as <a href="INSTALL.md">Markdown</a>.</p>
 </footer>
 </body>
 </html>

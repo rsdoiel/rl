@@ -1,10 +1,10 @@
 ---
-title: "rl seed contract"
+title: "wil seed contract"
 status: current
 date: 2026-10-25
 ---
 
-# rl seed contract
+# wil seed contract
 
 The seed is one WebAssembly module assembled from `seed/units/NNN-name.wat`.
 This file is the only place layouts, tags and signatures are decided. A unit
@@ -47,7 +47,7 @@ which sets the code and the value and traps; it never returns. It does not write
 Definitions made before the error stay.
 
 Under `_start` there is no host that can ask, so the seed also writes one line to
-standard error before it traps: `rl error CODE: VALUE`, or `rl error CODE` when
+standard error before it traps: `wil error CODE: VALUE`, or `wil error CODE` when
 there is no value. If the value is too big to print, the line stops after the
 colon; the code still stands. A failure that is not the seed's (such as Wasm call
 stack exhaustion) writes nothing.
@@ -78,7 +78,7 @@ stack exhaustion) writes nothing.
 | 21 | input or output failed | the errno as a fixnum, or unspecified |
 | 22 | no such method: a generic procedure called with a receiver whose type has no method of that name; a receiver that is not a record is this error too | the list `(generic receiver)`, the generic as a symbol |
 | 23 | stale instance: a record whose type has the name of a type that has the method (or is the record accessor's own type) but another layout key, as after a reload that changed the fields | the record |
-| 24 | a host function failed: a Go function of a virtual module returned an error that is not an rl error | the text of the error, as a string |
+| 24 | a host function failed: a Go function of a virtual module returned an error that is not a wil error | the text of the error, as a string |
 | 25 | exit requested: `Os.exit`; the host holds the code and ends the program with it, so this is not a failure | the code, a fixnum |
 
 ## Heap objects
@@ -111,7 +111,7 @@ value or a procedure; it evaluates to itself.
 
 | range | use |
 |---|---|
-| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8, `#<eof>` at 0xE0, `rl error ` at 0x70; the iovec and byte count used by unit 093 are at 0x60 to 0x6B) |
+| `0x0000 - 0x00FF` | reserved; address 0 is never an object. Data segments: special form names from 0x10 (`quote` 0x10, `if` 0x18, `begin` 0x20, `lambda` 0x28, `define` 0x30, `set!` 0x38, `let` 0x40, `define-macro` 0x48), and print text at 0xB0 (`#<closure>`, `#<primitive>` at 0xBC, `#<unspecified>` at 0xC8, `#<macro>` at 0xD8, `#<eof>` at 0xE0, `wil error ` at 0x70; the iovec and byte count used by unit 093 are at 0x60 to 0x6B) |
 | `0x0100 - 0x40FF` | input buffer, 16 KiB (`INBUF` = 0x100) |
 | `0x4100 - 0x7EFF` | output buffer, 15872 bytes (`OUTBUF` = 0x4100) |
 | `0x7F00 - 0x80FF` | primitive name table (NUL-separated, ended by an empty name); present from unit 095 |
@@ -630,9 +630,9 @@ each other, and compiled code that loops through `apply`, grow the Wasm stack.
 
 The build writes two files from the same units. `seed.wasm` has `_start`
 and runs a program by itself. `runtime.wasm` is the same without that export, and
-is what a compiled module imports, under the name `rl`:
+is what a compiled module imports, under the name `wil`:
 
-    wasmtime run --preload rl=build/runtime.wasm module.wasm
+    wasmtime run --preload wil=build/runtime.wasm module.wasm
 
 `compiled_calls_test.go` checks all this with a hand-written module,
 `testdata/calls.wat`.
@@ -716,7 +716,7 @@ The compiler writes to standard output the symbol form and then the Wasm module.
 The form is `(symbols name (key k) (imports (name key) ...)
 (exports entry ...))`; the Go command splits the stream at the first
 `00 61 73 6D`. An importer's compile reads the symbol forms of its imports ahead
-of its own module, found through `rl.imports`.
+of its own module, found through `wil.imports`.
 
 An entry of `exports` is `(name)`, `(name n)` or `(name n rest)` (at least `n`). The module may be virtual:
 its form is written by the host's registry, with `(imports)` and a key hashed from its name and its
@@ -763,7 +763,7 @@ These are fixed by the compiler when it learns the forms; unit 046 gives the run
 
 ### What a module may import
 
-A compiled module imports from `rl` only the names below. Signatures
+A compiled module imports from `wil` only the names below. Signatures
 are in the tables above.
 
 | use | names |

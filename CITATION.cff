@@ -2,9 +2,9 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 type: software
-title: rl
+title: wil
 abstract: |-
-  Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.
+  WAT Implemented Lisp (wil) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in wil, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.
 authors:
   - family-names: Doiel
     given-names: R. S.
@@ -12,7 +12,7 @@ authors:
     email: rsdoiel@gmail.com
 
 
-repository-code: "https://github.com/rsdoiel/rl"
+repository-code: "https://github.com/rsdoiel/wil"
 version: 0.0.1
 date-released: 2026-12-21
 

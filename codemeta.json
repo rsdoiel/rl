@@ -1,7 +1,7 @@
 {
   "@context": "https://w3id.org/codemeta/3.0",
   "type": "SoftwareSourceCode",
-  "codeRepository": "https://github.com/rsdoiel/rl",
+  "codeRepository": "https://github.com/rsdoiel/wil",
   "author": [
     {
       "id": "https://orcid.org/0000-0003-0900-6903",
@@ -14,7 +14,7 @@
   "dateCreated": "2026-10-25",
   "dateModified": "2026-12-21",
   "datePublished": "2026-12-21",
-  "description": "Robert's Lisp (rl) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in rl, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.",
+  "description": "WAT Implemented Lisp (wil) is an experiment in a Lisp that is bootstrapped from a small hand-written WebAssembly seed with a compiler, written in wil, that compiles itself. A Go program using wazero hosts the WebAssembly and tests it; the language itself does not depend on Go. The seed is written in small, test-gated pieces that small local language models can learn from.",
   "keywords": [
     "lisp",
     "webassembly",
@@ -22,7 +22,7 @@
     "bootstrapping",
     "self-hosting"
   ],
-  "name": "rl",
+  "name": "wil",
   "license": "https://opensource.org/licenses/BSD-3-Clause",
   "programmingLanguage": [
     "Go >= 1.27.5",
@@ -40,7 +40,7 @@
   ],
   "version": "0.0.1",
   "developmentStatus": "concept",
-  "issueTracker": "https://github.com/rsdoiel/rl/issues",
+  "issueTracker": "https://github.com/rsdoiel/wil/issues",
   "releaseNotes": "First release. The seed, written by hand in WebAssembly text, and the compiler, written in rl, which compiles itself to a byte-identical module. The rl command (Go and wazero; nothing else to install) compiles and runs programs, compiles modules, builds and runs application directories, and works on source with test, vet and fmt; rl help index lists a manual page for each verb and topic. The language has modules with a loader, strings, records, methods and interfaces, a standard set of built-in modules (Os, Io, Path, Strings, Fmt), and a garbage collector, on by default. Every program has cond, and, or, let* and the usual list procedures, and can open, create and close files. A Go program can embed rl. A tutorial, a user manual and a reference for the built-in modules (rl help modules) are included. Errors end the program.",
   "copyrightYear": 2026,
   "copyrightHolder": "R. S. Doiel"

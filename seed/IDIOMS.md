@@ -1,5 +1,5 @@
 ---
-title: "WAT idiom sheet for the rl seed"
+title: "WAT idiom sheet for the wil seed"
 status: draft
 date: 2026-12-16
 license: BSD-3-Clause

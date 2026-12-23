@@ -3,7 +3,7 @@
 #
 
 #
-# Publish script for rl for GitHub pages. It expect the gh-pages
+# Publish script for wil for GitHub pages. It expect the gh-pages
 # branch to already exist.
 #
 # Every step is checked. The script used to rely on `git pull` having a default

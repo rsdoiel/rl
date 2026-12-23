@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>rl</title>
+    <title>wil</title>
     <link rel="stylesheet" href="css/site.css">
     <link rel="alternate" type="text/markdown" href="DEVELOPER_NOTES.md">
 </head>
@@ -17,7 +17,7 @@
     <li><a href="CHANGES.html">Changes</a></li>
     <li><a href="LICENSE">LICENSE</a></li>
     <li><a href="about.html">About</a></li>
-    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+    <li><a href="https://github.com/rsdoiel/wil">Code Repository</a></li>
 </ul>
 </nav>
 <section id="main-content" tabindex="-1">
@@ -31,36 +31,36 @@ environment</h2>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th scope="col">tool</th>
 <th scope="col">why</th>
 <th scope="col">tried with</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td>Go</td>
-<td>the <code>rl</code> command, the host and the tests;
+<td>the <code>wil</code> command, the host and the tests;
 <code>go.mod</code> gives the minimum</td>
 <td>1.27.5</td>
 </tr>
-<tr class="even">
+<tr>
 <td>wabt (<code>wat2wasm</code>)</td>
 <td>assembles the seed and the hand-written test modules</td>
 <td>1.0.36, 1.0.41</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>wasmtime</td>
 <td>builds <code>compiler.wasm</code>, runs <code>make fixpoint</code>
 and the second-host check</td>
 <td>48.0.11</td>
 </tr>
-<tr class="even">
+<tr>
 <td>GNU Make</td>
 <td>the build and test targets</td>
 <td>4.4.1</td>
 </tr>
-<tr class="odd">
+<tr>
 <td>Python 3</td>
 <td>the tests of the scripts in <code>tools/</code>, run by
 <code>make test</code></td>
@@ -68,8 +68,8 @@ and the second-host check</td>
 </tr>
 </tbody>
 </table>
-<p>These are needed to build and test <code>rl</code>. The built
-<code>rl</code> command needs none of them.</p>
+<p>These are needed to build and test <code>wil</code>. The built
+<code>wil</code> command needs none of them.</p>
 <h3 id="installing-wabt">Installing wabt</h3>
 <pre><code>sudo apt install wabt      # Debian, Ubuntu, Raspberry Pi OS
 sudo port install wabt     # macOS with MacPorts</code></pre>
@@ -89,19 +89,19 @@ directly</h2>
 source is and the source follows:</p>
 <table>
 <thead>
-<tr class="header">
+<tr>
 <th scope="col">first datum</th>
 <th scope="col">the source is</th>
 <th scope="col">the output is</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>build</code></td>
 <td>a program</td>
 <td>the Wasm module</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>compile</code></td>
 <td>a module</td>
 <td>its symbol form, then the Wasm module</td>
@@ -109,49 +109,49 @@ source is and the source follows:</p>
 </tbody>
 </table>
 <p>Anything else, or empty input, fails with <code>bad-mode</code>. The
-<code>rl</code> command sends <code>build</code> itself; the scripts in
+<code>wil</code> command sends <code>build</code> itself; the scripts in
 <code>tools/</code> write the datum before the source. Programs by
 hand:</p>
-<pre><code>(echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm &gt; x.wasm</code></pre>
+<pre><code>(echo build; cat x.wil) | wasmtime run --preload wil=build/runtime.wasm build/compiler.wasm &gt; x.wasm</code></pre>
 <p>A module’s symbol form comes first and the module starts at the first
 <code>00 61 73 6D</code>, so the output must be split before it is a
 <code>.wasm</code> file. A module may define a private
 <code>main</code>; the compiler then exports <code>_main</code>.
-<code>rl compile Name.rl</code> does that split and writes
+<code>wil compile Name.wil</code> does that split and writes
 <code>Name.wasm</code> and <code>Name.symb</code> (the file must be
-named for its module, same case); <code>rl build [-o DIR] Name.rl</code>
-writes an application directory: the module, the closure of its imports
-copied in flat, and an <code>rl.imports</code> with an
-<code>(app (entry Name) ...)</code> form (<code>imports.ReadApp</code>).
-The module must have a <code>main</code> (<code>host.HasMain</code>).
-<code>rl run</code> takes a directory or a name
-(<code>resolve.go</code>): a path as given; a bare name as a module in
-the working directory, a directory there, then a directory in each
-absolute <code>PATH</code> entry; the <code>rl-version</code> check is
-in <code>openApplication</code>. <code>rl compile</code> reads the
-module’s <code>(import ...)</code> clause, finds <code>rl.imports</code>
-by walking up from the source, and puts each import’s
-<code>Name.symb</code> ahead of the source on the compiler’s input, so
-compile imports first. The standard modules are built into
-<code>rl</code> (<code>internal/stdlib</code>, see Virtual modules
-below). The loader (<code>host.Session</code>) loads imports first and
-compares each module’s <code>_key</code> with the key in its
+named for its module, same case);
+<code>wil build [-o DIR] Name.wil</code> writes an application
+directory: the module, the closure of its imports copied in flat, and a
+<code>wil.imports</code> with an <code>(app (entry Name) ...)</code>
+form (<code>imports.ReadApp</code>). The module must have a
+<code>main</code> (<code>host.HasMain</code>). <code>wil run</code>
+takes a directory or a name (<code>resolve.go</code>): a path as given;
+a bare name as a module in the working directory, a directory there,
+then a directory in each absolute <code>PATH</code> entry; the
+<code>wil-version</code> check is in <code>openApplication</code>.
+<code>wil compile</code> reads the module’s <code>(import ...)</code>
+clause, finds <code>wil.imports</code> by walking up from the source,
+and puts each import’s <code>Name.symb</code> ahead of the source on the
+compiler’s input, so compile imports first. The standard modules are
+built into <code>wil</code> (<code>internal/stdlib</code>, see Virtual
+modules below). The loader (<code>host.Session</code>) loads imports
+first and compares each module’s <code>_key</code> with the key in its
 <code>.symb</code> file.</p>
 <p>The tests expand the compiler’s macros with the seed, which takes a
 few minutes on a Raspberry Pi 5, and keep the result in
-<code>build/expanded-&lt;hash&gt;.rl</code>, the hash of the seed,
+<code>build/expanded-&lt;hash&gt;.wil</code>, the hash of the seed,
 driver and source. Only the first run after a change to those is slow;
 the independent test cases run in parallel.</p>
 <h2 id="the-source-tools-test-vet-and-fmt">The source tools: test, vet
 and fmt</h2>
 <p>The three verbs read source with <code>internal/syntax</code>, not
-with the compiler’s reader, which is written in rl and drops comments.
+with the compiler’s reader, which is written in wil and drops comments.
 <code>syntax</code> keeps comments, blank lines and every node’s line,
 and builds nothing to run.</p>
 <ul>
 <li><strong>test</strong> (<code>internal/cli/test.go</code>,
 <code>internal/testmod</code>): <code>testmod.Combine</code> merges
-<code>Name.rl</code> and <code>Name_test.rl</code> into one module
+<code>Name.wil</code> and <code>Name_test.wil</code> into one module
 source. It joins the imports, adds <code>Test</code> and exports each
 <code>test-</code> procedure. The combined module is compiled in memory,
 so nothing is written beside the sources. The <code>Test</code> module
@@ -167,19 +167,19 @@ likely wrong, never about layout or taste.</li>
 <code>internal/format</code>): the layout rules are in the package
 comment of <code>format.go</code>. The output depends only on the tree.
 The tests check each rule, the 80/81 column boundary, and that every
-<code>.rl</code> in the repository formats to itself and keeps its forms
-and comments. The diff for <code>-d</code> is written in Go, so no
+<code>.wil</code> in the repository formats to itself and keeps its
+forms and comments. The diff for <code>-d</code> is written in Go, so no
 <code>diff</code> program is needed.</li>
 </ul>
 <p>The compiler sources are kept formatted with
-<code>rl fmt ./...</code>. Layout does not change what the compiler
+<code>wil fmt ./...</code>. Layout does not change what the compiler
 builds: <code>make fixpoint</code> gave the same 107,565 bytes before
 and after the reformat.</p>
 <h2 id="what-happens-when-a-tool-is-missing">What happens when a tool is
 missing</h2>
 <ul>
 <li>Without <code>wat2wasm</code> or <code>wasmtime</code>,
-<code>make</code> cannot build <code>bin/rl</code>.</li>
+<code>make</code> cannot build <code>bin/wil</code>.</li>
 <li><code>go test ./...</code> skips most tests that need
 <code>wat2wasm</code>, so a passing or nearly passing run can have
 tested little. <code>TestCompiledImports</code> fails instead of
@@ -255,13 +255,13 @@ and the Go side of a call (<code>Value</code>, <code>Call</code>,
 <li>A <code>Func</code> is
 <code>func(c *Call, args []Value) (Value, error)</code>. A
 <code>Value</code> is valid only during its call. Arguments stay on the
-rl stack while Go runs and everything Go builds is pushed there too; the
-host function cuts the stack back when the function returns, so a
+wil stack while Go runs and everything Go builds is pushed there too;
+the host function cuts the stack back when the function returns, so a
 collector will find every word Go holds.</li>
 <li>An export has <code>Argc</code> and <code>Rest</code>; the symbol
 form says <code>(name n rest)</code>. The callee checks the count (error
 7).</li>
-<li>A Go error becomes an rl error: an <code>*modules.RLError</code>
+<li>A Go error becomes a wil error: an <code>*modules.WILError</code>
 keeps its code and value, <code>modules.Errno</code> is error 21, any
 other error is error 24, whose value is the error’s text
 (<code>TrapError.Message</code>). The seed’s <code>raise</code> export
@@ -272,24 +272,24 @@ written by hand in Go, no code and no start function): it imports the
 table and one host function per export and puts them in the slots
 <code>slots_reserve</code> gave. <code>Register</code> must come before
 any module is loaded.</li>
-<li><code>rl compile</code> reads a standard module’s form from
+<li><code>wil compile</code> reads a standard module’s form from
 <code>stdlib.Registry()</code> (<code>imports.Symbols</code>); an
 embedder with modules of its own uses <code>imports.SymbolsWith</code>.
-<code>rl build</code> does not copy a standard module.</li>
+<code>wil build</code> does not copy a standard module.</li>
 <li>To add a standard module: write a <code>Module</code> in
 <code>internal/stdlib</code>, add it to <code>Modules()</code>, and test
 it through <code>Session.Register</code> as
 <code>internal/host/register_test.go</code> does.</li>
 <li><code>Os</code> works on a <code>stdlib.Env</code> that
-<code>rl run</code> fills (<code>Args</code>, <code>Dir</code>);
+<code>wil run</code> fills (<code>Args</code>, <code>Dir</code>);
 <code>Os.exit</code> sets <code>Env.Code</code> and raises error 25, and
-<code>rl run</code> returns that code. Use <code>stdlib.All(env)</code>
+<code>wil run</code> returns that code. Use <code>stdlib.All(env)</code>
 to register; <code>stdlib.Modules()</code> has an empty
 <code>Env</code>.</li>
 </ul>
 </section>
 <footer>
-<p>rl. This page is also published as <a href="DEVELOPER_NOTES.md">Markdown</a>.</p>
+<p>wil. This page is also published as <a href="DEVELOPER_NOTES.md">Markdown</a>.</p>
 </footer>
 </body>
 </html>

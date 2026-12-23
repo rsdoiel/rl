@@ -1,5 +1,5 @@
 ---
-title: "rl developer notes"
+title: "wil developer notes"
 date: 2026-12-17
 license: BSD-3-Clause
 ---
@@ -10,13 +10,13 @@ license: BSD-3-Clause
 
 | tool | why | tried with |
 |---|---|---|
-| Go | the `rl` command, the host and the tests; `go.mod` gives the minimum | 1.27.5 |
+| Go | the `wil` command, the host and the tests; `go.mod` gives the minimum | 1.27.5 |
 | wabt (`wat2wasm`) | assembles the seed and the hand-written test modules | 1.0.36, 1.0.41 |
 | wasmtime | builds `compiler.wasm`, runs `make fixpoint` and the second-host check | 48.0.11 |
 | GNU Make | the build and test targets | 4.4.1 |
 | Python 3 | the tests of the scripts in `tools/`, run by `make test` | 3.13 |
 
-These are needed to build and test `rl`. The built `rl` command needs none of
+These are needed to build and test `wil`. The built `wil` command needs none of
 them.
 
 ### Installing wabt
@@ -49,43 +49,43 @@ source follows:
 | `build` | a program | the Wasm module |
 | `compile` | a module | its symbol form, then the Wasm module |
 
-Anything else, or empty input, fails with `bad-mode`. The `rl` command sends
+Anything else, or empty input, fails with `bad-mode`. The `wil` command sends
 `build` itself; the scripts in `tools/` write the datum before the source.
 Programs by hand:
 
-    (echo build; cat x.rl) | wasmtime run --preload rl=build/runtime.wasm build/compiler.wasm > x.wasm
+    (echo build; cat x.wil) | wasmtime run --preload wil=build/runtime.wasm build/compiler.wasm > x.wasm
 
 A module's symbol form comes first and the module starts at the first
 `00 61 73 6D`, so the output must be split before it is a `.wasm` file. A
 module may define a private `main`; the compiler then exports `_main`.
-`rl compile Name.rl` does that split and writes `Name.wasm` and `Name.symb`
-(the file must be named for its module, same case); `rl build [-o DIR] Name.rl`
+`wil compile Name.wil` does that split and writes `Name.wasm` and `Name.symb`
+(the file must be named for its module, same case); `wil build [-o DIR] Name.wil`
 writes an application directory: the module, the closure of its
-imports copied in flat, and an `rl.imports` with an `(app (entry Name) ...)` form
-(`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `rl run`
+imports copied in flat, and a `wil.imports` with an `(app (entry Name) ...)` form
+(`imports.ReadApp`). The module must have a `main` (`host.HasMain`). `wil run`
 takes a directory or a name (`resolve.go`): a path as given; a bare name as a
 module in the working directory, a directory there, then a directory in each
-absolute `PATH` entry; the `rl-version` check is in `openApplication`. `rl compile` reads the module's `(import ...)`
-clause, finds `rl.imports` by walking up from the source, and puts each
+absolute `PATH` entry; the `wil-version` check is in `openApplication`. `wil compile` reads the module's `(import ...)`
+clause, finds `wil.imports` by walking up from the source, and puts each
 import's `Name.symb` ahead of the source on the compiler's input, so compile
-imports first. The standard modules are built into `rl` (`internal/stdlib`, see
+imports first. The standard modules are built into `wil` (`internal/stdlib`, see
 Virtual modules below). The loader (`host.Session`) loads imports first and
 compares each module's `_key` with the key in its `.symb` file.
 
 The tests expand the compiler's macros with the seed, which takes a few
 minutes on a Raspberry Pi 5, and keep the result in
-`build/expanded-<hash>.rl`, the hash of the seed, driver and source. Only the
+`build/expanded-<hash>.wil`, the hash of the seed, driver and source. Only the
 first run after a change to those is slow; the independent test cases run in
 parallel.
 
 ## The source tools: test, vet and fmt
 
 The three verbs read source with `internal/syntax`, not with the compiler's
-reader, which is written in rl and drops comments. `syntax` keeps comments,
+reader, which is written in wil and drops comments. `syntax` keeps comments,
 blank lines and every node's line, and builds nothing to run.
 
 - **test** (`internal/cli/test.go`, `internal/testmod`): `testmod.Combine`
-  merges `Name.rl` and `Name_test.rl` into one module source. It joins the
+  merges `Name.wil` and `Name_test.wil` into one module source. It joins the
   imports, adds `Test` and exports each `test-` procedure. The combined module
   is compiled in memory, so nothing is written beside the sources. The `Test`
   module is a virtual module: the results live in Go, and a `Test.T` record
@@ -97,17 +97,17 @@ blank lines and every node's line, and builds nothing to run.
 - **fmt** (`internal/cli/fmt.go`, `internal/format`): the layout rules are in
   the package comment of `format.go`. The output
   depends only on the tree. The tests check each rule, the 80/81 column
-  boundary, and that every `.rl` in the repository formats to itself and keeps
+  boundary, and that every `.wil` in the repository formats to itself and keeps
   its forms and comments. The diff for `-d` is written in Go, so no `diff`
   program is needed.
 
-The compiler sources are kept formatted with `rl fmt ./...`. Layout does not
+The compiler sources are kept formatted with `wil fmt ./...`. Layout does not
 change what the compiler builds: `make fixpoint` gave the same 107,565 bytes
 before and after the reformat.
 
 ## What happens when a tool is missing
 
-- Without `wat2wasm` or `wasmtime`, `make` cannot build `bin/rl`.
+- Without `wat2wasm` or `wasmtime`, `make` cannot build `bin/wil`.
 - `go test ./...` skips most tests that need `wat2wasm`, so a passing or nearly
   passing run can have tested little. `TestCompiledImports` fails instead of
   skipping.
@@ -154,18 +154,18 @@ the key and the symbol form) and the Go side of a call (`Value`, `Call`, `Func`)
 (`Path`, `Os`, `Io`, `Strings`, `Fmt`); `Session.Register` (`internal/host/register.go`) binds a module.
 
 - A `Func` is `func(c *Call, args []Value) (Value, error)`. A `Value` is valid only during its call. Arguments stay on
-  the rl stack while Go runs and everything Go builds is pushed there too; the host function cuts the stack back when
+  the wil stack while Go runs and everything Go builds is pushed there too; the host function cuts the stack back when
   the function returns, so a collector will find every word Go holds.
 - An export has `Argc` and `Rest`; the symbol form says `(name n rest)`. The callee checks the count (error 7).
-- A Go error becomes an rl error: an `*modules.RLError` keeps its code and value, `modules.Errno` is error 21, any
+- A Go error becomes a wil error: an `*modules.WILError` keeps its code and value, `modules.Errno` is error 21, any
   other error is error 24, whose value is the error's text (`TrapError.Message`). The seed's `raise` export traps; it
   does not report error 25 (`Os.exit`), which is a request, not a failure.
 - Registration makes one glue Wasm module (`glueModule`, written by hand in Go, no code and no start function): it
   imports the table and one host function per export and puts them in the slots `slots_reserve` gave. `Register`
   must come before any module is loaded.
-- `rl compile` reads a standard module's form from `stdlib.Registry()` (`imports.Symbols`); an embedder with modules
-  of its own uses `imports.SymbolsWith`. `rl build` does not copy a standard module.
+- `wil compile` reads a standard module's form from `stdlib.Registry()` (`imports.Symbols`); an embedder with modules
+  of its own uses `imports.SymbolsWith`. `wil build` does not copy a standard module.
 - To add a standard module: write a `Module` in `internal/stdlib`, add it to `Modules()`, and test it through
   `Session.Register` as `internal/host/register_test.go` does.
-- `Os` works on a `stdlib.Env` that `rl run` fills (`Args`, `Dir`); `Os.exit` sets `Env.Code` and raises error 25, and
-  `rl run` returns that code. Use `stdlib.All(env)` to register; `stdlib.Modules()` has an empty `Env`.
+- `Os` works on a `stdlib.Env` that `wil run` fills (`Args`, `Dir`); `Os.exit` sets `Env.Code` and raises error 25, and
+  `wil run` returns that code. Use `stdlib.All(env)` to register; `stdlib.Modules()` has an empty `Env`.

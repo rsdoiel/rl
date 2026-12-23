@@ -2,10 +2,18 @@
 
 ## v0.0.2 — unreleased
 
+### Changed
+
+- **Renamed from rl to wil**, WAT Implemented Lisp. The name `rl` belongs to
+  another language. The repository is now github.com/rsdoiel/wil; GitHub
+  redirects the old address. The command, the source file extension and the
+  import file change with it (`wil`, `.wil`, `wil.imports`). Entries below this
+  one, for v0.0.1 and earlier, keep the old name.
+
 ### Added
 
-- `rl version` and `rl license`, verbs that work as `-v` and `-l` do, beside
-  `rl help` and `-h`.
+- `wil version` and `wil license`, verbs that work as `-v` and `-l` do, beside
+  `wil help` and `-h`.
 
 ## v0.0.1 — 2026-12-21
 

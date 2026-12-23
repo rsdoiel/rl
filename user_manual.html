@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>rl</title>
+    <title>wil</title>
     <link rel="stylesheet" href="css/site.css">
     <link rel="alternate" type="text/markdown" href="user_manual.md">
 </head>
@@ -17,16 +17,16 @@
     <li><a href="CHANGES.html">Changes</a></li>
     <li><a href="LICENSE">LICENSE</a></li>
     <li><a href="about.html">About</a></li>
-    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+    <li><a href="https://github.com/rsdoiel/wil">Code Repository</a></li>
 </ul>
 </nav>
 <section id="main-content" tabindex="-1">
-<h1 id="rl-user-manual">rl User Manual</h1>
-<p>Robert’s Lisp (rl) is a Lisp-like language compiled ahead of time to
-WebAssembly. The <code>rl</code> command is its toolbox: it compiles
-modules, builds and runs programs, and tests, vets and formats rl
-source. It carries the seed and the compiler itself, so it needs nothing
-else installed.</p>
+<h1 id="wil-user-manual">wil User Manual</h1>
+<p>WAT Implemented Lisp (wil) is a Lisp-like language compiled ahead of
+time to WebAssembly. The <code>wil</code> command is its toolbox: it
+compiles modules, builds and runs programs, and tests, vets and formats
+wil source. It carries the seed and the compiler itself, so it needs
+nothing else installed.</p>
 <hr />
 <h2 id="quick-start">Quick Start</h2>
 <ol type="1">
@@ -37,15 +37,15 @@ modules</a></strong>: write a module, compile it, and use it from a
 program</li>
 <li><strong><a href="tutorial.html">Tutorial</a></strong>: a table of
 contents for Markdown, a useful program in two modules</li>
-<li><strong><a href="rl.1.html">Command reference</a></strong>: the
-<code>rl(1)</code> manual page, every verb and the exit status</li>
+<li><strong><a href="wil.1.html">Command reference</a></strong>: the
+<code>wil(1)</code> manual page, every verb and the exit status</li>
 </ol>
-<p>At the terminal, <code>rl help index</code> lists the topics below
-and <code>rl help TOPIC</code> (or <code>rl VERB -h</code>) shows one of
-them; each is the same text as its page here.</p>
+<p>At the terminal, <code>wil help index</code> lists the topics below
+and <code>wil help TOPIC</code> (or <code>wil VERB -h</code>) shows one
+of them; each is the same text as its page here.</p>
 <hr />
 <h2 id="command-reference">Command Reference</h2>
-<p><code>rl</code> follows the <code>TOOL VERB PARAMETERS</code> model.
+<p><code>wil</code> follows the <code>TOOL VERB PARAMETERS</code> model.
 Each verb has its own manual page in section 1.</p>
 <table>
 <colgroup>
@@ -54,45 +54,45 @@ Each verb has its own manual page in section 1.</p>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th scope="col">Verb</th>
 <th scope="col">Manual page</th>
 <th scope="col">Purpose</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>compile</code></td>
-<td><a href="rl-compile.1.html">rl-compile(1)</a></td>
+<td><a href="wil-compile.1.html">wil-compile(1)</a></td>
 <td>compile a module to <code>Name.wasm</code> and
 <code>Name.symb</code></td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>build</code></td>
-<td><a href="rl-build.1.html">rl-build(1)</a></td>
+<td><a href="wil-build.1.html">wil-build(1)</a></td>
 <td>write an application directory for a module that has a
 <code>main</code></td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>run</code></td>
-<td><a href="rl-run.1.html">rl-run(1)</a></td>
+<td><a href="wil-run.1.html">wil-run(1)</a></td>
 <td>run an application directory or a compiled module</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>test</code></td>
-<td><a href="rl-test.1.html">rl-test(1)</a></td>
-<td>run the tests in <code>Name_test.rl</code> files</td>
+<td><a href="wil-test.1.html">wil-test(1)</a></td>
+<td>run the tests in <code>Name_test.wil</code> files</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>vet</code></td>
-<td><a href="rl-vet.1.html">rl-vet(1)</a></td>
-<td>report mistakes in <code>.rl</code> files that are very likely
+<td><a href="wil-vet.1.html">wil-vet(1)</a></td>
+<td>report mistakes in <code>.wil</code> files that are very likely
 wrong</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>fmt</code></td>
-<td><a href="rl-fmt.1.html">rl-fmt(1)</a></td>
-<td>lay out <code>.rl</code> files in the one rl way</td>
+<td><a href="wil-fmt.1.html">wil-fmt(1)</a></td>
+<td>lay out <code>.wil</code> files in the one wil way</td>
 </tr>
 </tbody>
 </table>
@@ -105,47 +105,47 @@ wrong</td>
 <col style="width: 33%" />
 </colgroup>
 <thead>
-<tr class="header">
+<tr>
 <th scope="col">Topic</th>
 <th scope="col">Manual page</th>
 <th scope="col">What it covers</th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
+<tr>
 <td><code>imports</code></td>
-<td><a href="rl-imports.7.html">rl-imports(7)</a></td>
-<td><code>rl.imports</code>, application directories and how a module is
-found</td>
+<td><a href="wil-imports.7.html">wil-imports(7)</a></td>
+<td><code>wil.imports</code>, application directories and how a module
+is found</td>
 </tr>
-<tr class="even">
+<tr>
 <td><code>modules</code></td>
-<td><a href="rl-modules.7.html">rl-modules(7)</a></td>
+<td><a href="wil-modules.7.html">wil-modules(7)</a></td>
 <td>the procedures of the built-in modules Os, Io, Path, Strings, Fmt
 and Test</td>
 </tr>
-<tr class="odd">
+<tr>
 <td><code>exit-status</code></td>
-<td><a href="rl-exit-status.7.html">rl-exit-status(7)</a></td>
-<td>the exit codes of <code>rl</code> and each verb</td>
+<td><a href="wil-exit-status.7.html">wil-exit-status(7)</a></td>
+<td>the exit codes of <code>wil</code> and each verb</td>
 </tr>
 </tbody>
 </table>
 <hr />
 <h2 id="more-documentation">More documentation</h2>
 <ul>
-<li><a href="index.html">README</a>: what rl is, its status, and a
+<li><a href="index.html">README</a>: what wil is, its status, and a
 tested walkthrough of modules and programs</li>
 <li><a href="CHANGES.html">Changes</a>: what each release added</li>
 <li><a href="DEVELOPER_NOTES.html">Developer notes</a>: a development
-environment for working on rl itself</li>
-<li><a href="Roberts-Lisp-Machine-Concept.html">Robert’s Lisp Machine
-concept</a>: the long-range direction</li>
+environment for working on wil itself</li>
+<li><a href="Roberts-Lisp-Machine-Concept.html">WAT Implemented Lisp
+Machine concept</a>: the long-range direction</li>
 <li><a href="about.html">About</a>: authors, citation and license</li>
 </ul>
 </section>
 <footer>
-<p>rl. This page is also published as <a href="user_manual.md">Markdown</a>.</p>
+<p>wil. This page is also published as <a href="user_manual.md">Markdown</a>.</p>
 </footer>
 </body>
 </html>

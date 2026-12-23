@@ -1,10 +1,10 @@
 #!/bin/sh
-# generated with CMTools 0.0.1 78f9d00
+# generated with CMTools 0.0.1 b442be7
 
 #
 # Set the package name and version to install
 #
-PACKAGE="rl"
+PACKAGE="wil"
 VERSION="0.0.1"
 GIT_GROUP="rsdoiel"
 RELEASE="https://github.com/$GIT_GROUP/$PACKAGE/releases/tag/v$VERSION"
