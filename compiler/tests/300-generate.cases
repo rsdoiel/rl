@@ -1,4 +1,4 @@
-# Pass 3, generate (compiler/300-generate.rl). A few exact cases only: what the
+# Pass 3, generate (compiler/300-generate.wil). A few exact cases only: what the
 # pass does is tested by running it (programs.cases).
 
 == an empty program

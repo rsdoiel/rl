@@ -1,4 +1,4 @@
-package rl
+package wil
 
 // Probes of what wazero v1.12.0 will run, because the design leans on these.
 // A failing probe is a finding, not a bug: see the spike report.
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"

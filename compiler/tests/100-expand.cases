@@ -1,4 +1,4 @@
-# Pass 1, expand (compiler/100-expand.rl). Each case is a source program, a line
+# Pass 1, expand (compiler/100-expand.wil). Each case is a source program, a line
 # holding -- and what (write (c:expand-program (c:read-all))) puts on standard
 # error for it. A rejected program shows the offending form, then the error line.
 
@@ -75,82 +75,82 @@
 == define below top level
 (define (f) (define x 1) x)
 --
-(define x 1)rl error 1: define-below-top-level
+(define x 1)wil error 1: define-below-top-level
 
 == define inside a top-level if
 (if #t (define x 1))
 --
-(define x 1)rl error 1: define-below-top-level
+(define x 1)wil error 1: define-below-top-level
 
 == define-macro below top level
 (lambda () (define-macro (m) 1))
 --
-(define-macro (m) 1)rl error 1: define-below-top-level
+(define-macro (m) 1)wil error 1: define-below-top-level
 
 == a macro used above its definition
 (define (f) (m)) (define-macro (m) 1)
 --
-(define-macro (m) 1)rl error 1: macro-used-above-its-definition
+(define-macro (m) 1)wil error 1: macro-used-above-its-definition
 
 == a macro defined twice
 (define-macro (m) 1) (define-macro (m) 2)
 --
-(define-macro (m) 2)rl error 1: macro-defined-twice
+(define-macro (m) 2)wil error 1: macro-defined-twice
 
 == define of a macro's name
 (define-macro (m) 1) (define m 2)
 --
-(define m 2)rl error 1: macro-name-reused
+(define m 2)wil error 1: macro-name-reused
 
 == set! of a macro's name
 (define-macro (m) 1) (set! m 2)
 --
-(set! m 2)rl error 1: macro-name-reused
+(set! m 2)wil error 1: macro-name-reused
 
 == a macro named like a primitive
 (define-macro (list) 1)
 --
-(define-macro (list) 1)rl error 1: macro-named-like-a-primitive
+(define-macro (list) 1)wil error 1: macro-named-like-a-primitive
 
 == a special form with the wrong number of parts
 (if 1)
 --
-(if 1)rl error 1: bad-form
+(if 1)wil error 1: bad-form
 
 == an improper call
 (f . x)
 --
-(f . x)rl error 1: bad-form
+(f . x)wil error 1: bad-form
 
 == a parameter that is not a name
 (lambda (1) 2)
 --
-(lambda (1) 2)rl error 1: bad-form
+(lambda (1) 2)wil error 1: bad-form
 
 == a let binding that is not a pair of name and value
 (let ((a)) a)
 --
-(a)rl error 1: bad-form
+(a)wil error 1: bad-form
 
 == a record is for modules
 (record P x)
 --
-(record P x)rl error 1: record-outside-module
+(record P x)wil error 1: record-outside-module
 
 == a record below the top level
 (define (f) (record P x))
 --
-(record P x)rl error 1: record-below-top-level
+(record P x)wil error 1: record-below-top-level
 
 == an interface and a method are for modules
 (interface I (m 1))
 --
-(interface I (m 1))rl error 1: interface-outside-module
+(interface I (m 1))wil error 1: interface-outside-module
 
 == a method outside a module
 (method P (g p) p)
 --
-(method P (g p) p)rl error 1: method-outside-module
+(method P (g p) p)wil error 1: method-outside-module
 
 == and expands to if
 (and) (and a) (and a b c)
@@ -170,17 +170,17 @@
 == cond with else not last
 (cond (else 1) (a 2))
 --
-(cond (else 1) (a 2))rl error 1: bad-form
+(cond (else 1) (a 2))wil error 1: bad-form
 
 == cond with no clauses
 (cond)
 --
-(cond)rl error 1: bad-form
+(cond)wil error 1: bad-form
 
 == cond with a clause that is not a list
 (cond x)
 --
-(cond x)rl error 1: bad-form
+(cond x)wil error 1: bad-form
 
 == let* nests lets
 (let* ((a 1) (b a)) b) (let* () 1)
@@ -195,27 +195,27 @@
 == a built-in macro's name cannot be defined
 (define (cond x) x)
 --
-(define (cond x) x)rl error 1: built-in-macro-name
+(define (cond x) x)wil error 1: built-in-macro-name
 
 == a built-in macro's name cannot be a program's macro
 (define-macro (and a b) a)
 --
-(define-macro (and a b) a)rl error 1: built-in-macro-name
+(define-macro (and a b) a)wil error 1: built-in-macro-name
 
 == a built-in procedure's name cannot be defined
 (define (map f l) l)
 --
-(define (map f l) l)rl error 1: built-in-procedure-name
+(define (map f l) l)wil error 1: built-in-procedure-name
 
 == a built-in procedure's name cannot be set!
 (set! reverse 1)
 --
-(set! reverse 1)rl error 1: built-in-procedure-name
+(set! reverse 1)wil error 1: built-in-procedure-name
 
 == a generated name cannot be written in source, only a plain % name is refused
 (define %x 1)
 --
-(define %x 1)rl error 1: reserved-name
+(define %x 1)wil error 1: reserved-name
 
 == a program that refers to no built-in procedure gains nothing
 (define (f x) (car x))

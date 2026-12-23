@@ -1,4 +1,4 @@
-// Package vet finds the mistakes in rl source that are very likely wrong, as
+// Package vet finds the mistakes in wil source that are very likely wrong, as
 // go vet does, and no matter of layout or taste. It
 // reads with internal/syntax, so it does not compile the module.
 package vet
@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
 /** Problem is one thing found.
@@ -23,7 +23,7 @@ type Problem struct {
 }
 
 // Primitives are the names of the primitives the compiler knows (the names of
-// c:arity in compiler/200-analyze.rl, and apply and eval). A definition of one
+// c:arity in compiler/200-analyze.wil, and apply and eval). A definition of one
 // of these shadows it and is accepted by the compiler; a test keeps this list
 // in step with the compiler.
 var Primitives = map[string]bool{}
@@ -133,7 +133,7 @@ func defined(n *syntax.Node) (name *syntax.Node, params []*syntax.Node, proc boo
  *
  * Parameters:
  *   file — the file to vet, parsed
- *   isTest — it is a Name_test.rl file
+ *   isTest — it is a Name_test.wil file
  *   other — the file beside it that goes with it: for a module, its test file
  *     (so an import the tests alone use counts as used); nil if there is none
  *
@@ -205,7 +205,7 @@ func Check(file *syntax.File, isTest bool, other *syntax.File) ([]Problem, *Prob
 		case strings.HasPrefix(name.Text, "test-"):
 			switch {
 			case !isTest:
-				add(f.Line, "%s is a test name outside a _test.rl file", name.Text)
+				add(f.Line, "%s is a test name outside a _test.wil file", name.Text)
 			case !proc:
 				// not a test (decision 5)
 			case len(params) != 1:

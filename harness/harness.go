@@ -67,7 +67,7 @@ type Options struct {
 	True   uint32 // the value written as true
 }
 
-/** DefaultOptions returns the options for the rl contract.
+/** DefaultOptions returns the options for the wil contract.
  *
  * Returns:
  *   Options — InBuf 0x100, OutBuf 0x4100, nil 2, false 10, true 18

@@ -1,4 +1,4 @@
-module github.com/rsdoiel/rl
+module github.com/rsdoiel/wil
 
 go 1.27.5
 

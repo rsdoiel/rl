@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 const source = `(module M (import Test)
@@ -93,7 +93,7 @@ func TestProcedures(t *testing.T) {
 	}
 }
 
-// A record the program made up, with an id the runner never gave, is an rl
+// A record the program made up, with an id the runner never gave, is a wil
 // error and not a Go panic.
 func TestBadRecord(t *testing.T) {
 	s, st := session(t)

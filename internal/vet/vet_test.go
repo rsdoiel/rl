@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
 func parse(t *testing.T, src string) *syntax.File {
@@ -35,7 +35,7 @@ func TestCheck(t *testing.T) {
 		{"main with args", "(module A\n  (define (main x) x))", false, "", []string{"2 main takes 1 arguments; it takes none (the arguments are (Os.args))"}},
 		{"main exported", "(module A (export main)\n  (define (main) 1))", false, "", []string{"2 main is exported; it is private"}},
 		{"main not procedure", "(module A\n  (define main 1))", false, "", []string{"2 main is not a procedure; it is (define (main) ...)"}},
-		{"test name in module", "(module A (export test-x)\n  (define (test-x t) t))", false, "", []string{"2 test-x is a test name outside a _test.rl file"}},
+		{"test name in module", "(module A (export test-x)\n  (define (test-x t) t))", false, "", []string{"2 test-x is a test name outside a _test.wil file"}},
 		{"test arity", "(module A\n  (define (test-a) 1)\n  (define (test-b t u) 1)\n  (define (test-ok t) 1))", true, "", []string{"2 test-a takes 0 arguments, a test takes one: the test record", "3 test-b takes 2 arguments, a test takes one: the test record"}},
 		{"test helper value", "(module A\n  (define test-data 3))", true, "", nil},
 		{"shadow", "(module A\n  (define (car x) x)\n  (define list 1))", false, "", []string{"2 car shadows the primitive of that name", "3 list shadows the primitive of that name"}},
@@ -87,7 +87,7 @@ func TestNotAModule(t *testing.T) {
 
 // The primitives of the compiler: every name in c:arity, and apply and eval.
 func TestPrimitivesMatchCompiler(t *testing.T) {
-	src, err := os.ReadFile("../../compiler/200-analyze.rl")
+	src, err := os.ReadFile("../../compiler/200-analyze.wil")
 	if err != nil {
 		t.Fatal(err)
 	}

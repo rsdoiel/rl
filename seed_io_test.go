@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/harness"
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/harness"
+	"github.com/rsdoiel/wil/internal/wat"
 )
 
 // seedModule assembles every unit, as tools/build-seed does.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# build-compiler  write build/compiler-expanded.rl: the compiler's source, all
-# but 900-main.rl and then that file, with macro uses expanded by its own pass 1.
+# build-compiler  write build/compiler-expanded.wil: the compiler's source, all
+# but 900-main.wil and then that file, with macro uses expanded by its own pass 1.
 # The seed expands a macro each time it runs, so compiling with the
 # source as written is several times slower. Needs wasmtime.
 # Prints "error: ..." and exits 1 when it cannot.
@@ -11,14 +11,14 @@ wt="$(command -v wasmtime || true)"
 [ -n "$wt" ] || { echo "error: wasmtime is not installed"; exit 1; }
 tools/build-seed || exit 1
 files=()
-for f in compiler/*.rl; do
-    [ "$f" = compiler/900-main.rl ] || files+=("$f")
+for f in compiler/*.wil; do
+    [ "$f" = compiler/900-main.wil ] || files+=("$f")
 done
 input=("${files[@]}")
-[ ! -f compiler/900-main.rl ] || input+=(compiler/900-main.rl)
-out=build/compiler-expanded.rl
+[ ! -f compiler/900-main.wil ] || input+=(compiler/900-main.wil)
+out=build/compiler-expanded.wil
 # the seed's write goes to standard output, its error line to standard error
-if ! cat "${files[@]}" tools/expand-driver.rl "${input[@]}" |
+if ! cat "${files[@]}" tools/expand-driver.wil "${input[@]}" |
     "$wt" run build/seed.wasm >"$out.tmp" 2>"$out.err"; then
     printf 'error: could not expand the compiler: %s\n' "$(tail -c 200 "$out.err")"
     rm -f "$out.tmp" "$out.err"

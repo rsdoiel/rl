@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
@@ -48,7 +48,7 @@ func callsModule(t *testing.T) []byte {
 // on the stack for good.
 const quotedLists = 2
 
-// runCalls loads the runtime as "rl", runs testdata/calls.wat against it with
+// runCalls loads the runtime as "wil", runs testdata/calls.wat against it with
 // program on standard input, and returns what it wrote on both streams, the
 // evaluator stack depth afterwards and the error of the run.
 func runCalls(t *testing.T, program string) (string, uint64, error) {
@@ -63,7 +63,7 @@ func runCalls(t *testing.T, program string) (string, uint64, error) {
 	// the seed does the reading and writing, so the streams are its own
 	var stderr bytes.Buffer // standard output too
 	runtime, err := rt.InstantiateWithConfig(ctx, seed, wazero.NewModuleConfig().
-		WithName("rl").WithStartFunctions().
+		WithName("wil").WithStartFunctions().
 		WithStdin(strings.NewReader(program)).WithStdout(&stderr).WithStderr(&stderr))
 	if err != nil {
 		t.Fatal(err)
@@ -121,11 +121,11 @@ func TestCompiledCalls(t *testing.T) {
 
 func TestCompiledErrors(t *testing.T) {
 	for _, c := range []struct{ name, program, want string }{
-		{"calling a non-procedure", "(call1 5 1)", "rl error 6: 5\n"},
-		{"reading an unbound global", "(peek)", "rl error 5: later\n"},
-		{"set! of an unbound global", "(bump)", "rl error 5: counter\n"},
-		{"too few arguments", "(add1)", "rl error 7: ()\n"},
-		{"too many arguments", "(add1 1 2)", "rl error 7: (1 2)\n"},
+		{"calling a non-procedure", "(call1 5 1)", "wil error 6: 5\n"},
+		{"reading an unbound global", "(peek)", "wil error 5: later\n"},
+		{"set! of an unbound global", "(bump)", "wil error 5: counter\n"},
+		{"too few arguments", "(add1)", "wil error 7: ()\n"},
+		{"too many arguments", "(add1 1 2)", "wil error 7: (1 2)\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

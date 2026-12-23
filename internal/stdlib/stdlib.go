@@ -1,5 +1,5 @@
 // Package stdlib is the standard set of virtual modules: Os, Io, Path,
-// and Strings and Fmt. The rl command registers all of
+// and Strings and Fmt. The wil command registers all of
 // them; an embedder picks.
 package stdlib
 
@@ -8,10 +8,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-/** Env is the per-run state of the Os module: what rl run gives a
+/** Env is the per-run state of the Os module: what wil run gives a
  * program. An embedder makes its own, or leaves Os out.
  *
  * Fields:
@@ -102,7 +102,7 @@ func All(env *Env) []modules.Module {
 	return []modules.Module{fmtModule(), ioModule(env), osModule(env), pathModule(), stringsModule()}
 }
 
-/** Modules gives the standard modules with an empty Env: what rl compile and
+/** Modules gives the standard modules with an empty Env: what wil compile and
  * imports.Standard need, and enough to register in a test.
  *
  * Example:
@@ -110,7 +110,7 @@ func All(env *Env) []modules.Module {
  */
 func Modules() []modules.Module { return All(nil) }
 
-/** Registry gives a registry of the standard modules, for rl compile.
+/** Registry gives a registry of the standard modules, for wil compile.
  *
  * Example:
  *   form, ok := stdlib.Registry().Lookup("Path")
@@ -119,7 +119,7 @@ func Registry() *modules.Registry {
 	r := modules.NewRegistry()
 	for _, m := range Modules() {
 		if err := r.Add(m); err != nil {
-			panic(err) // a standard module that is not valid is a bug in rl
+			panic(err) // a standard module that is not valid is a bug in wil
 		}
 	}
 	return r

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# rlgate N  the gate for unit N: build the seed from units <= N, then run the
+# wilgate N  the gate for unit N: build the seed from units <= N, then run the
 # cases of every unit <= N (so a new unit cannot break an accepted one).
 # Exits 0 when everything passes. On failure, prints a line starting
 # "error:" (the line harvey's plan runner looks for) and exits non-zero.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 if [ $# -ne 1 ] || ! [[ "$1" =~ ^[0-9]+$ ]]; then
-    echo "error: usage: rlgate N   (N is a unit number, e.g. 30)" >&2
+    echo "error: usage: wilgate N   (N is a unit number, e.g. 30)" >&2
     exit 2
 fi
 max="$1"
 tools/build-seed "$max" || exit 1
 mkdir -p bin
-go build -o bin/rlharness ./cmd/rlharness || { echo "error: go build rlharness failed" >&2; exit 1; }
+go build -o bin/wilharness ./cmd/wilharness || { echo "error: go build wilharness failed" >&2; exit 1; }
 cases=()
 for f in seed/tests/*.cases; do
     [ -e "$f" ] || continue
@@ -23,4 +23,4 @@ if [ "${#cases[@]}" -eq 0 ]; then
     echo "error: no case files for units <= $max" >&2
     exit 1
 fi
-bin/rlharness build/seed.wasm "${cases[@]}"
+bin/wilharness build/seed.wasm "${cases[@]}"

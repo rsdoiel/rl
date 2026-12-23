@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rsdoiel/rl"
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/imports"
+	"github.com/rsdoiel/wil"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/imports"
 )
 
-// buildApplication is rl build [-o DIR] SOURCE.rl: it
+// buildApplication is wil build [-o DIR] SOURCE.wil: it
 // compiles a module that has a main and writes an application directory, the
-// module's files, the files of every import it needs, and an rl.imports that
+// module's files, the files of every import it needs, and a wil.imports that
 // maps each to the directory itself and names the entry in its (app ...) form.
 func buildApplication(appName string, args []string, fail func(int, string, ...any) int) int {
 	flags := flag.NewFlagSet(appName+" build", flag.ContinueOnError)
@@ -32,7 +32,7 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 		return fail(exitUsage, "%v", err)
 	}
 	if flags.NArg() != 1 {
-		return fail(exitUsage, "usage: %s build [-o DIR] MODULE.rl", appName)
+		return fail(exitUsage, "usage: %s build [-o DIR] MODULE.wil", appName)
 	}
 	name := flags.Arg(0)
 	source, err := os.ReadFile(name)
@@ -80,7 +80,7 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 		gather = func(f imports.Form) error {
 			for _, im := range f.Imports {
 				if _, done := files[im.Name]; done || imports.Standard[im.Name] {
-					continue // a standard module is built into rl and is not copied
+					continue // a standard module is built into wil and is not copied
 				}
 				where, ok := places[im.Name]
 				if !ok {
@@ -130,7 +130,7 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 	}
 	m.WriteString(")\n\n(app\n  (entry " + module + ")")
 	for _, f := range [][2]string{
-		{"rl-version", rl.Version},
+		{"wil-version", wil.Version},
 		{"date-built", time.Now().UTC().Format(time.RFC3339)},
 	} {
 		m.WriteString("\n  (" + f[0] + " " + strconv.Quote(f[1]) + ")")
@@ -151,7 +151,7 @@ func buildApplication(appName string, args []string, fail func(int, string, ...a
 }
 
 // checkOutputDir refuses an existing directory that build did not make: one
-// that is not empty and whose rl.imports has no (app ...) form.
+// that is not empty and whose wil.imports has no (app ...) form.
 func checkOutputDir(dir string) error {
 	info, err := os.Stat(dir)
 	if errors.Is(err, os.ErrNotExist) {
@@ -173,5 +173,5 @@ func checkOutputDir(dir string) error {
 	if app, err := imports.ReadApp(filepath.Join(dir, imports.MapFile)); err == nil && app != nil {
 		return nil
 	}
-	return fmt.Errorf("%s exists and rl build did not make it (no (app ...) in its %s); give another -o", dir, imports.MapFile)
+	return fmt.Errorf("%s exists and wil build did not make it (no (app ...) in its %s); give another -o", dir, imports.MapFile)
 }

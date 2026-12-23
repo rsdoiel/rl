@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -40,7 +40,7 @@ func siteVar(t *testing.T, file, name string) string {
 // they stand.
 func sitePageOrder(t *testing.T) []string {
 	t.Helper()
-	expr := regexp.MustCompile(`\$\(addprefix rl-,\$\(addsuffix \.([0-9])\.md,\$\(TOPICS_([0-9])\)\)\)`)
+	expr := regexp.MustCompile(`\$\(addprefix wil-,\$\(addsuffix \.([0-9])\.md,\$\(TOPICS_([0-9])\)\)\)`)
 	order := expr.ReplaceAllStringFunc(siteVar(t, "website.mak", "PAGE_ORDER"), func(s string) string {
 		m := expr.FindStringSubmatch(s)
 		if m[1] != m[2] {
@@ -48,7 +48,7 @@ func sitePageOrder(t *testing.T) []string {
 		}
 		var pages []string
 		for _, topic := range strings.Fields(siteVar(t, "website.mak", "TOPICS_"+m[2])) {
-			pages = append(pages, "rl-"+topic+"."+m[1]+".md")
+			pages = append(pages, "wil-"+topic+"."+m[1]+".md")
 		}
 		return strings.Join(pages, " ")
 	})
@@ -243,7 +243,7 @@ func TestSiteLinksToHTMLFilter(t *testing.T) {
 	if err != nil {
 		t.Skip("no pandoc")
 	}
-	src := "[a](rl.1.md#exit-status) [b](README.md) [c](https://example.org/x.md) [d](mailto:a@b.c) [e](#top) [f](other.html) [g](/abs.md)\n"
+	src := "[a](wil.1.md#exit-status) [b](README.md) [c](https://example.org/x.md) [d](mailto:a@b.c) [e](#top) [f](other.html) [g](/abs.md)\n"
 	cmd := exec.Command(pandoc, "--from", "markdown", "--to", "markdown", "--wrap=none", "--lua-filter=links-to-html.lua")
 	cmd.Stdin = strings.NewReader(src)
 	var out bytes.Buffer
@@ -251,7 +251,7 @@ func TestSiteLinksToHTMLFilter(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	want := "[a](rl.1.html#exit-status) [b](index.html) [c](https://example.org/x.md) [d](mailto:a@b.c) [e](#top) [f](other.html) [g](/abs.md)"
+	want := "[a](wil.1.html#exit-status) [b](index.html) [c](https://example.org/x.md) [d](mailto:a@b.c) [e](#top) [f](other.html) [g](/abs.md)"
 	if got := strings.TrimSpace(out.String()); got != want {
 		t.Errorf("links-to-html.lua\n got %s\nwant %s", got, want)
 	}

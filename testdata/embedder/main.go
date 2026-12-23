@@ -1,5 +1,5 @@
-// Command embedder is a small host program that embeds rl from outside the
-// module, as CMarkFind would: it registers a Go module, loads rl source, and
+// Command embedder is a small host program that embeds wil from outside the
+// module, as CMarkFind would: it registers a Go module, loads wil source, and
 // calls into it. The root package's TestEmbedFromAnotherModule runs it.
 package main
 
@@ -9,19 +9,19 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rsdoiel/rl"
+	"github.com/rsdoiel/wil"
 )
 
 func main() {
 	ctx := context.Background()
-	s, err := rl.New(ctx, rl.WithStreams(nil, os.Stdout, os.Stderr), rl.WithMemoryLimit(1024))
+	s, err := wil.New(ctx, wil.WithStreams(nil, os.Stdout, os.Stderr), wil.WithMemoryLimit(1024))
 	if err != nil {
 		fail(err)
 	}
 	defer s.Close()
 	// the host's own module: the page's title
-	err = s.Register(rl.Module{Name: "Host", Exports: []rl.Export{{Name: "title", Argc: 0,
-		Fn: func(c *rl.Call, _ []rl.Value) (rl.Value, error) { return c.String("My Page") }}}})
+	err = s.Register(wil.Module{Name: "Host", Exports: []wil.Export{{Name: "title", Argc: 0,
+		Fn: func(c *wil.Call, _ []wil.Value) (wil.Value, error) { return c.String("My Page") }}}})
 	if err != nil {
 		fail(err)
 	}

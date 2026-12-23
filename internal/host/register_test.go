@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 func newRegistered(t *testing.T, stderr *bytes.Buffer, mods ...modules.Module) *Session {
@@ -31,7 +31,7 @@ func newRegistered(t *testing.T, stderr *bytes.Buffer, mods ...modules.Module) *
 	return s
 }
 
-// wantTrap evaluates source and expects a trap with the rl error code.
+// wantTrap evaluates source and expects a trap with the wil error code.
 func wantTrap(t *testing.T, s *Session, source string, code int) {
 	t.Helper()
 	_, err := s.Eval(source)
@@ -39,7 +39,7 @@ func wantTrap(t *testing.T, s *Session, source string, code int) {
 	if !errors.As(err, &trap) {
 		t.Errorf("%s gave %v, want a trap", source, err)
 	} else if trap.Code != code {
-		t.Errorf("%s trapped with rl error %d, want %d", source, trap.Code, code)
+		t.Errorf("%s trapped with wil error %d, want %d", source, trap.Code, code)
 	}
 }
 
@@ -115,11 +115,11 @@ func TestRegisterErrors(t *testing.T) {
 	evalIs(t, s, "after errors", `(Path.base "a/b")`, `"b"`)
 }
 
-// What a Go function returns becomes the rl error it names.
+// What a Go function returns becomes the wil error it names.
 func TestRegisterGoErrors(t *testing.T) {
 	boom := modules.Module{Name: "Boom", Exports: []modules.Export{
 		{Name: "range", Argc: 0, Fn: func(*modules.Call, []modules.Value) (modules.Value, error) {
-			return modules.Value{}, &modules.RLError{Code: 12}
+			return modules.Value{}, &modules.WILError{Code: 12}
 		}},
 		{Name: "plain", Argc: 0, Fn: func(*modules.Call, []modules.Value) (modules.Value, error) {
 			return modules.Value{}, errors.New("no")
@@ -154,7 +154,7 @@ func TestRegisterErrorMessage(t *testing.T) {
 	_, err := s.Eval(`(Boom.plain)`)
 	var trap *TrapError
 	if !errors.As(err, &trap) || trap.Code != 24 || trap.Message != "the disk is full" {
-		t.Errorf("got %v, want rl error 24 with the message", err)
+		t.Errorf("got %v, want wil error 24 with the message", err)
 	}
 }
 

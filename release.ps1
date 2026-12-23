@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Release script for rl on GitHub using gh CLI.
+Release script for wil on GitHub using gh CLI.
 
 .DESCRIPTION
 The release is made from the commit HEAD. The script commits

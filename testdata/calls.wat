@@ -1,37 +1,37 @@
 ;; A hand-written stand-in for a compiled module,
 ;; used to test the runtime before there is a compiler. It follows "Compiled
 ;; modules" in contract/CONTRACT.md, so it shows what the compiler has to emit.
-;; It imports the runtime as "rl", defines some compiled procedures and then
+;; It imports the runtime as "wil", defines some compiled procedures and then
 ;; evaluates standard input.
 ;; A fixnum n is written as the constant 2n+1, and () is 2.
 ;; It uses return_call_indirect: assemble with wat2wasm --enable-tail-call.
 (module
   (type $proc (func (param i64 i32) (result i64)))
-  (import "rl" "memory" (memory 2))
-  (import "rl" "table" (table 8192 funcref))
-  (import "rl" "code_base" (global $base i32))
-  (import "rl" "rt_init" (func $rt_init))
-  (import "rl" "eval" (func $eval (param i64) (result i64)))
-  (import "rl" "code_of" (func $code_of (param i64) (result i32)))
-  (import "rl" "make_compiled" (func $make_compiled (param i32 i32) (result i64)))
-  (import "rl" "compiled_code" (func $compiled_code (param i64) (result i32)))
-  (import "rl" "compiled_ref" (func $compiled_ref (param i64 i32) (result i64)))
-  (import "rl" "compiled_set" (func $compiled_set (param i64 i32 i64)))
-  (import "rl" "arity_error" (func $arity_error (param i32)))
-  (import "rl" "push" (func $push (param i64)))
-  (import "rl" "pop" (func $pop (result i64)))
-  (import "rl" "global_cell" (func $global_cell (param i64) (result i64)))
-  (import "rl" "global_ref" (func $global_ref (param i64) (result i64)))
-  (import "rl" "global_set" (func $global_set (param i64 i64) (result i64)))
-  (import "rl" "intern" (func $intern (param i32 i32) (result i64)))
-  (import "rl" "cons" (func $cons (param i64 i64) (result i64)))
-  (import "rl" "cdr" (func $cdr (param i64) (result i64)))
-  (import "rl" "set_cdr" (func $set_cdr (param i64 i64) (result i64)))
-  (import "rl" "num_add" (func $num_add (param i64 i64) (result i64)))
-  (import "rl" "num_sub" (func $num_sub (param i64 i64) (result i64)))
-  (import "rl" "num_eq" (func $num_eq (param i64 i64) (result i64)))
-  (import "rl" "read_datum" (func $read_datum (result i64)))
-  (import "rl" "is_eof" (func $is_eof (param i64) (result i32)))
+  (import "wil" "memory" (memory 2))
+  (import "wil" "table" (table 8192 funcref))
+  (import "wil" "code_base" (global $base i32))
+  (import "wil" "rt_init" (func $rt_init))
+  (import "wil" "eval" (func $eval (param i64) (result i64)))
+  (import "wil" "code_of" (func $code_of (param i64) (result i32)))
+  (import "wil" "make_compiled" (func $make_compiled (param i32 i32) (result i64)))
+  (import "wil" "compiled_code" (func $compiled_code (param i64) (result i32)))
+  (import "wil" "compiled_ref" (func $compiled_ref (param i64 i32) (result i64)))
+  (import "wil" "compiled_set" (func $compiled_set (param i64 i32 i64)))
+  (import "wil" "arity_error" (func $arity_error (param i32)))
+  (import "wil" "push" (func $push (param i64)))
+  (import "wil" "pop" (func $pop (result i64)))
+  (import "wil" "global_cell" (func $global_cell (param i64) (result i64)))
+  (import "wil" "global_ref" (func $global_ref (param i64) (result i64)))
+  (import "wil" "global_set" (func $global_set (param i64 i64) (result i64)))
+  (import "wil" "intern" (func $intern (param i32 i32) (result i64)))
+  (import "wil" "cons" (func $cons (param i64 i64) (result i64)))
+  (import "wil" "cdr" (func $cdr (param i64) (result i64)))
+  (import "wil" "set_cdr" (func $set_cdr (param i64 i64) (result i64)))
+  (import "wil" "num_add" (func $num_add (param i64 i64) (result i64)))
+  (import "wil" "num_sub" (func $num_sub (param i64 i64) (result i64)))
+  (import "wil" "num_eq" (func $num_eq (param i64 i64) (result i64)))
+  (import "wil" "read_datum" (func $read_datum (result i64)))
+  (import "wil" "is_eof" (func $is_eof (param i64) (result i32)))
 
   (elem (offset (global.get $base))
         $add1 $addk $call1 $count $gather $tail1

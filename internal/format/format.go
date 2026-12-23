@@ -1,4 +1,4 @@
-// Package format lays out rl source in the one way rl fmt writes it. It reads with internal/syntax, which keeps the comments,
+// Package format lays out wil source in the one way wil fmt writes it. It reads with internal/syntax, which keeps the comments,
 // and it writes text; it changes no form, no atom and no string.
 //
 // The layout, as the author settled it on 2026-12-21:
@@ -26,7 +26,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
 // Width is the number of columns a line may fill.
@@ -44,7 +44,7 @@ var special = map[string]int{
 	"module":       1,
 }
 
-/** Format gives the source of a parsed file in the layout of rl fmt. It ends in
+/** Format gives the source of a parsed file in the layout of wil fmt. It ends in
  * one newline unless the file holds nothing.
  *
  * Example:

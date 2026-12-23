@@ -45,7 +45,7 @@ func Assemble(src string, flags ...string) ([]byte, error) {
 	if err != nil {
 		return nil, ErrNoAssembler
 	}
-	in, err := os.CreateTemp("", "rl-*.wat")
+	in, err := os.CreateTemp("", "wil-*.wat")
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,7 @@ package stdlib
 import (
 	"path"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // pathModule is Path, after Go's path package: slash-separated names, whatever

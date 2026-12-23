@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // maxShowDepth stops a record that holds itself.
@@ -43,7 +43,7 @@ func quote(b *strings.Builder, s string) {
 // none that is not a number, boolean, symbol or string comes from the runtime.
 func show(b *strings.Builder, v modules.Value, depth int) error {
 	if depth > maxShowDepth {
-		return &modules.RLError{Code: 12, Value: v}
+		return &modules.WILError{Code: 12, Value: v}
 	}
 	switch v.Kind() {
 	case modules.Int:
@@ -290,7 +290,7 @@ func sprintf(c *modules.Call, format modules.Value, args []modules.Value) (strin
 					return "", err
 				}
 				if !utf8.Valid(bs) {
-					return "", &modules.RLError{Code: 13, Value: arg}
+					return "", &modules.WILError{Code: 13, Value: arg}
 				}
 				text = string(bs)
 			} else if text, err = arg.String(); err != nil {

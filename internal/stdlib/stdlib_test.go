@@ -3,8 +3,8 @@ package stdlib_test
 import (
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/imports"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/imports"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // Every standard module's symbol form is one the loader's parser reads, with

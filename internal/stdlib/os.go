@@ -3,10 +3,10 @@ package stdlib
 import (
 	"os"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-// exitCode is the rl error Os.exit raises. The host reads Env.Code, so the
+// exitCode is the wil error Os.exit raises. The host reads Env.Code, so the
 // error unwinds the program without a seed feature (CONTRACT.md, errors).
 const exitCode = 25
 
@@ -102,10 +102,10 @@ func osModule(env *Env) modules.Module {
 				return modules.Value{}, err
 			}
 			if n < 0 || n > 255 {
-				return modules.Value{}, &modules.RLError{Code: 12, Value: args[0]}
+				return modules.Value{}, &modules.WILError{Code: 12, Value: args[0]}
 			}
 			env.Code, env.Exited = int(n), true
-			return modules.Value{}, &modules.RLError{Code: exitCode, Value: args[0]}
+			return modules.Value{}, &modules.WILError{Code: exitCode, Value: args[0]}
 		}},
 	}}
 }

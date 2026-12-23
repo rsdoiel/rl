@@ -1,11 +1,11 @@
-; The tests of Greet: rl test runs them; they are never part of Greet.wasm.
+; The tests of Greet: wil test runs them; they are never part of Greet.wasm.
 (module Greet
   (import Test)
   (define (test-greeting t)
-    (if (Strings.equal (greeting "rl") "Hello, rl!")
+    (if (Strings.equal (greeting "wil") "Hello, wil!")
         #t
         (Test.error t "greeting is wrong")))
   (define (test-shout t)
-    (if (Strings.equal (shout "rl") "HELLO, RL!")
+    (if (Strings.equal (shout "wil") "HELLO, WIL!")
         #t
         (Test.error t "shout is wrong"))))

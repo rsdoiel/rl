@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/rsdoiel/rl"
+	"github.com/rsdoiel/wil"
 )
 
-/** Topic is one subject of `rl help`: a manual page of its own, rl-NAME(1)
- * for a verb and rl-NAME(7) for anything else.
+/** Topic is one subject of `wil help`: a manual page of its own, wil-NAME(1)
+ * for a verb and wil-NAME(7) for anything else.
  *
  * Fields:
  *   Name (string)    — the topic, and the last part of the page's name
  *   Section (int)    — 1 for a verb, 7 for a concept
- *   Summary (string) — one line, shown by `rl help index` and as the page's NAME
+ *   Summary (string) — one line, shown by `wil help index` and as the page's NAME
  *   Body (string)    — the page after NAME, in Markdown, with # headings
  *
  * Example:
@@ -26,14 +26,14 @@ type Topic struct {
 	Body    string
 }
 
-// exitGeneral lists the exit codes of running a program, shared by rl(1) and
-// rl-exit-status(7) so the two cannot differ.
+// exitGeneral lists the exit codes of running a program, shared by wil(1) and
+// wil-exit-status(7) so the two cannot differ.
 const exitGeneral = `0
 : the program ran, or a module's main called (Os.exit 0) under **run**
 
 any code from 0 to 255
 : a module's main called (Os.exit CODE) under **run**; a bare program
-  (FILE.rl with no module form) cannot import Os, so it cannot choose its code
+  (FILE.wil with no module form) cannot import Os, so it cannot choose its code
 
 1
 : the program trapped
@@ -46,13 +46,13 @@ any code from 0 to 255
   missing, its files are out of step, or the module has no main
 
 66
-: FILE.rl, or a compiled file for **run**, is missing or unreadable
+: FILE.wil, or a compiled file for **run**, is missing or unreadable
 
 70
 : the compiled program could not be loaded
 `
 
-/** Topics lists the help topics in the order `rl help index` shows them: the
+/** Topics lists the help topics in the order `wil help index` shows them: the
  * verbs, then the concepts. The Makefile's TOPICS_1 and TOPICS_7 lines name the
  * same sets (a test checks it).
  *
@@ -62,7 +62,7 @@ any code from 0 to 255
 var Topics = []Topic{
 	{"compile", 1, "compile a module to Name.wasm and Name.symb", `# SYNOPSIS
 
-{app_name} compile Name.rl
+{app_name} compile Name.wil
 
 # DESCRIPTION
 
@@ -70,7 +70,7 @@ var Topics = []Topic{
 Name.wasm and Name.symb beside it. The file must be named for its module, in
 the same case. The symbol file lists the module's imports and exports.
 
-Each imported module must be compiled first. rl.imports, found in the source's
+Each imported module must be compiled first. wil.imports, found in the source's
 directory or the nearest one above it, says where its files are (see
 {app_name}-imports(7)). The standard modules (Os, Io, Path, Strings, Fmt) are
 built into {app_name} and need no entry.
@@ -88,7 +88,7 @@ built into {app_name} and need no entry.
   file is not named for its module
 
 66
-: Name.rl is missing or unreadable
+: Name.wil is missing or unreadable
 
 70
 : Name.wasm or Name.symb could not be written
@@ -99,18 +99,18 @@ built into {app_name} and need no entry.
 `},
 	{"build", 1, "write an application directory for a module that has a main", `# SYNOPSIS
 
-{app_name} build [-o DIR] Name.rl
+{app_name} build [-o DIR] Name.wil
 
 # DESCRIPTION
 
 **build** takes a module that has a main and writes an application directory:
 the module's Name.wasm and Name.symb, the files of every module it imports, and
-an rl.imports that maps each module to the directory itself and names the entry
-module in an (app ...) form, with the rl version and the time built.
+a wil.imports that maps each module to the directory itself and names the entry
+module in an (app ...) form, with the wil version and the time built.
 
 Without -o the directory is named for the source, in the current directory. A
 directory that **build** did not make, and that is not empty, is refused. A
-bare program (no module form) is run with {app_name} FILE.rl and cannot be
+bare program (no module form) is run with {app_name} FILE.wil and cannot be
 built.
 
 # OPTIONS
@@ -134,7 +134,7 @@ built.
   module has no main, or the directory is refused
 
 66
-: Name.rl is missing or unreadable
+: Name.wil is missing or unreadable
 
 70
 : the directory could not be written
@@ -151,8 +151,8 @@ built.
 
 **run** takes the name of an application directory or of a compiled module and
 runs its main without compiling anything. A module may be given with or without
-.rl, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
-found through rl.imports as for **compile**, and calls main, which takes no
+.wil, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
+found through wil.imports as for **compile**, and calls main, which takes no
 arguments. A module without main is an error. A changed module must be compiled
 again first; a file that is out of step with its symbol file is refused.
 
@@ -189,14 +189,14 @@ any code from 0 to 255
 
 {app_name}(1), {app_name}-build(1), {app_name}-imports(7)
 `},
-	{"test", 1, "run the tests in Name_test.rl files", `# SYNOPSIS
+	{"test", 1, "run the tests in Name_test.wil files", `# SYNOPSIS
 
 {app_name} test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
 
 # DESCRIPTION
 
-**test** runs the tests of each module that has a Name_test.rl beside its
-Name.rl. PATH is a file, a directory (its own .rl files) or DIR/... (the
+**test** runs the tests of each module that has a Name_test.wil beside its
+Name.wil. PATH is a file, a directory (its own .wil files) or DIR/... (the
 directory and those below it); with none it is the current directory.
 
 The test file is one (module Name (import Test) ...) form with no export
@@ -245,21 +245,21 @@ With several modules, the highest code.
 
 {app_name}(1), {app_name}-vet(1), {app_name}-fmt(1)
 `},
-	{"vet", 1, "report mistakes in .rl files that are very likely wrong", `# SYNOPSIS
+	{"vet", 1, "report mistakes in .wil files that are very likely wrong", `# SYNOPSIS
 
 {app_name} vet [PATH ...]
 
 # DESCRIPTION
 
-**vet** reports the mistakes in .rl files that are very likely wrong, with no
+**vet** reports the mistakes in .wil files that are very likely wrong, with no
 word on layout: an import nothing uses, a module imported twice, a main that
 takes arguments or is exported, a test- procedure that does not take one
-argument, a test- name defined outside a _test.rl file, and a definition with
+argument, a test- name defined outside a _test.wil file, and a definition with
 the name of a primitive. Each is a line "FILE:LINE: message" on standard error.
 
-PATH is as for **test**, but every .rl file is vetted, a _test.rl file as
+PATH is as for **test**, but every .wil file is vetted, a _test.wil file as
 itself. A file that is not a (module ...) form is skipped. A module is read
-together with its _test.rl file, so an import only the tests use counts as
+together with its _test.wil file, so an import only the tests use counts as
 used.
 
 # OPTIONS
@@ -279,7 +279,7 @@ used.
 : the command line is wrong
 
 65
-: a file cannot be read as rl (unbalanced parentheses)
+: a file cannot be read as wil (unbalanced parentheses)
 
 With several files, the highest code.
 
@@ -287,13 +287,13 @@ With several files, the highest code.
 
 {app_name}(1), {app_name}-test(1), {app_name}-fmt(1)
 `},
-	{"fmt", 1, "lay out .rl files in the one rl way", `# SYNOPSIS
+	{"fmt", 1, "lay out .wil files in the one wil way", `# SYNOPSIS
 
 {app_name} fmt [-list] [-d] [PATH ...]
 
 # DESCRIPTION
 
-**fmt** lays out .rl files in the one way there is, with no options for style:
+**fmt** lays out .wil files in the one way there is, with no options for style:
 two columns of indent, 80 wide. The output depends only on the forms, not on
 how they were broken before.
 
@@ -332,7 +332,7 @@ A file that differs is rewritten in place and its name printed. PATH is as for
 : the command line is wrong
 
 65
-: a file cannot be read as rl (the file is left alone)
+: a file cannot be read as wil (the file is left alone)
 
 With several files, the highest code.
 
@@ -340,9 +340,9 @@ With several files, the highest code.
 
 {app_name}(1), {app_name}-vet(1)
 `},
-	{"imports", 7, "rl.imports, application directories and how a module is found", `# DESCRIPTION
+	{"imports", 7, "wil.imports, application directories and how a module is found", `# DESCRIPTION
 
-A module's imports are named in its (import ...) clause. rl.imports maps each
+A module's imports are named in its (import ...) clause. wil.imports maps each
 imported module to the **directory** that holds its compiled files, Name.wasm
 and Name.symb, not to the files themselves:
 
@@ -352,15 +352,15 @@ Here Greet is read from ../lib/Greet.symb and ../lib/Greet.wasm, and Calc from
 vendor/calc/Calc.symb and vendor/calc/Calc.wasm. The directory need not be
 named for the module, and one directory can hold several modules.
 
-**compile** finds rl.imports in the source's directory or the nearest one
-above it. A relative path is relative to the directory holding rl.imports. The
+**compile** finds wil.imports in the source's directory or the nearest one
+above it. A relative path is relative to the directory holding wil.imports. The
 standard modules (Os, Io, Path, Strings, Fmt) are built into {app_name} and
 need no entry; {app_name}-modules(7) lists what they offer. examples/ in the source repository has a worked example.
 
 # APPLICATION DIRECTORIES
 
 An application directory is one **build** wrote, or a hand-written one holding
-Name.wasm and Name.symb for its own name. Its rl.imports (in the directory
+Name.wasm and Name.symb for its own name. Its wil.imports (in the directory
 itself, never searched for above it) maps each module to the directory and
 names the entry module in an (app ...) form. A directory built by a newer
 {app_name} than this one is refused.
@@ -379,9 +379,9 @@ none found exits 66 and names where it looked.
 `},
 	{"modules", 7, "the built-in modules: Os, Io, Path, Strings, Fmt and Test", `# DESCRIPTION
 
-Six modules are built into {app_name} and need no entry in rl.imports. A module
+Six modules are built into {app_name} and need no entry in wil.imports. A module
 names one with (import Strings) and calls a procedure as in (Strings.index S T).
-Test is registered only by **test**, for the tests in Name_test.rl files.
+Test is registered only by **test**, for the tests in Name_test.wil files.
 
 A procedure with no answer gives #f, not a magic number. A wrong type is error
 11, a bad index or range error 12, and an input or output failure error 21
@@ -590,7 +590,7 @@ one with Fmt.sprintf.
 
 {app_name}(1), {app_name}-imports(7), {app_name}-test(1), {app_name}-exit-status(7)
 `},
-	{"exit-status", 7, "the exit codes of rl and each verb", `# DESCRIPTION
+	{"exit-status", 7, "the exit codes of wil and each verb", `# DESCRIPTION
 
 {app_name} follows the workspace's exit codes: 0 for success, 1 for a failure
 the verb reports (a trap, a failed test, a vet problem), 2 for a wrong command
@@ -598,7 +598,7 @@ line, and the sysexits codes 65, 66 and 70.
 
 # RUNNING A PROGRAM
 
-For {app_name} FILE.rl and **run**:
+For {app_name} FILE.wil and **run**:
 
 ` + exitGeneral + `
 # VERBS
@@ -610,11 +610,11 @@ directory could not be written).
 **test**: 1 when a test failed, 2 when the run timed out and 65 when a module
 or its tests do not compile; with several modules, the highest code.
 
-**vet**: 1 when it reported a problem and 65 when a file cannot be read as rl
+**vet**: 1 when it reported a problem and 65 when a file cannot be read as wil
 (unbalanced parentheses); with several files, the highest code.
 
 **fmt**: 0 whether or not a file changed, and 65 when a file cannot be read as
-rl (the file is left alone); with several files, the highest code.
+wil (the file is left alone); with several files, the highest code.
 
 # SEE ALSO
 
@@ -631,19 +631,19 @@ func topicPage(t Topic) string {
 		t.Name, t.Section, t.Name, t.Summary, t.Body)
 }
 
-/** showHelp writes the rl(1) page, the index of topics, or one topic's page.
+/** showHelp writes the wil(1) page, the index of topics, or one topic's page.
  *
  * Parameters:
  *   w (io.Writer) — where the page goes
  *   appName (string) — the program's name, for the pages
- *   name (string) — "" for rl(1), "index" for the list, else a topic
+ *   name (string) — "" for wil(1), "index" for the list, else a topic
  *   fail (func) — reports a usage error and gives its exit code
  *
  * Returns:
  *   int — exitOK, or exitUsage for a topic that does not exist
  *
  * Example:
- *   code := showHelp(os.Stdout, "rl", "test", fail)
+ *   code := showHelp(os.Stdout, "wil", "test", fail)
  */
 func showHelp(w io.Writer, appName, name string, fail func(int, string, ...any) int) int {
 	page := ""
@@ -669,7 +669,7 @@ func showHelp(w io.Writer, appName, name string, fail func(int, string, ...any) 
 			return fail(exitUsage, "no help for %q (%s help index lists the topics)", name, appName)
 		}
 	}
-	fmt.Fprint(w, rl.FmtHelp(page, appName, rl.Version, rl.ReleaseDate, rl.ReleaseHash))
+	fmt.Fprint(w, wil.FmtHelp(page, appName, wil.Version, wil.ReleaseDate, wil.ReleaseHash))
 	return exitOK
 }
 

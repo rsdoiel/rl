@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
-	"github.com/rsdoiel/rl/internal/testmod"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/testmod"
 )
 
 // modulesTopic gives the body of the modules page.

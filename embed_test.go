@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rsdoiel/rl"
-	"github.com/rsdoiel/rl/internal/host"
+	"github.com/rsdoiel/wil"
+	"github.com/rsdoiel/wil/internal/host"
 )
 
-func embedSession(t *testing.T, opts ...rl.Option) *rl.Session {
+func embedSession(t *testing.T, opts ...wil.Option) *wil.Session {
 	t.Helper()
-	s, err := rl.New(context.Background(), opts...)
+	s, err := wil.New(context.Background(), opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func embedSession(t *testing.T, opts ...rl.Option) *rl.Session {
 
 func TestEmbedLoadSourceRun(t *testing.T) {
 	var out bytes.Buffer
-	s := embedSession(t, rl.WithStreams(nil, &out, nil))
+	s := embedSession(t, wil.WithStreams(nil, &out, nil))
 	if err := s.LoadSource("Hello", `(module Hello (import Strings) (define (main) (write-string (Strings.to-upper "hi\n"))))`); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestEmbedImportsLoadedModule(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = s.LoadSource("Again", `(module Again (import Base) (define x 1))`)
-	var ce *rl.CompileError
+	var ce *wil.CompileError
 	if !errors.As(err, &ce) || ce.Name != "Again" {
 		t.Errorf("got %v, want a CompileError for Again", err)
 	}
@@ -65,7 +65,7 @@ func TestEmbedImportsLoadedModule(t *testing.T) {
 
 func TestEmbedCompileErrors(t *testing.T) {
 	s := embedSession(t)
-	var ce *rl.CompileError
+	var ce *wil.CompileError
 	if err := s.LoadSource("A", `(module A (export f) (define (f) (`); !errors.As(err, &ce) {
 		t.Errorf("bad source gave %v", err)
 	}
@@ -80,7 +80,7 @@ func TestEmbedCompileErrors(t *testing.T) {
 
 func TestEmbedDefaultDeny(t *testing.T) {
 	s := embedSession(t)
-	var ce *rl.CompileError
+	var ce *wil.CompileError
 	err := s.LoadSource("Quit", `(module Quit (import Os) (define (main) (Os.exit 3)))`)
 	if !errors.As(err, &ce) {
 		t.Fatalf("Os without WithOs gave %v", err)
@@ -97,12 +97,12 @@ func TestEmbedDefaultDeny(t *testing.T) {
 
 func TestEmbedOsExitAndArgs(t *testing.T) {
 	var out bytes.Buffer
-	s := embedSession(t, rl.WithStreams(nil, &out, nil), rl.WithOs("a"))
+	s := embedSession(t, wil.WithStreams(nil, &out, nil), wil.WithOs("a"))
 	if err := s.LoadSource("Quit", `(module Quit (import Os) (define (main) (write (Os.args)) (Os.exit 7) (write 2)))`); err != nil {
 		t.Fatal(err)
 	}
 	err := s.Run("Quit", "x", "y")
-	var ex *rl.ExitError
+	var ex *wil.ExitError
 	if !errors.As(err, &ex) || ex.Code != 7 {
 		t.Fatalf("got %v, want exit 7", err)
 	}
@@ -115,55 +115,55 @@ func TestEmbedOsExitAndArgs(t *testing.T) {
 	}
 }
 
-func pageModule(log *[]string) rl.Module {
-	return rl.Module{
+func pageModule(log *[]string) wil.Module {
+	return wil.Module{
 		Name: "Page",
-		Exports: []rl.Export{
-			{Name: "twice", Argc: 1, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
+		Exports: []wil.Export{
+			{Name: "twice", Argc: 1, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
 				n, err := a[0].Int()
 				if err != nil {
-					return rl.Value{}, err
+					return wil.Value{}, err
 				}
 				return c.Int(n * 2)
 			}},
-			{Name: "join", Argc: 0, Rest: true, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
+			{Name: "join", Argc: 0, Rest: true, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
 				var parts []string
 				for _, v := range a {
 					s, err := v.String()
 					if err != nil {
-						return rl.Value{}, err
+						return wil.Value{}, err
 					}
 					parts = append(parts, s)
 				}
 				return c.String(strings.Join(parts, "+"))
 			}},
-			{Name: "fail", Argc: 1, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
-				return rl.Value{}, rl.Errorf(12, "no page %d", 3)
+			{Name: "fail", Argc: 1, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
+				return wil.Value{}, wil.Errorf(12, "no page %d", 3)
 			}},
-			{Name: "plain", Argc: 0, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
-				return rl.Value{}, errors.New("plain failure")
+			{Name: "plain", Argc: 0, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
+				return wil.Value{}, errors.New("plain failure")
 			}},
-			{Name: "make", Argc: 1, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
+			{Name: "make", Argc: 1, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
 				return c.MakeRecord("Page.Doc", a[0])
 			}},
-			{Name: "describe", Argc: 1, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
+			{Name: "describe", Argc: 1, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
 				name, err := a[0].TypeName()
 				if err != nil {
-					return rl.Value{}, err
+					return wil.Value{}, err
 				}
 				f, err := a[0].Field(0)
 				if err != nil {
-					return rl.Value{}, err
+					return wil.Value{}, err
 				}
 				text, err := f.Print()
 				if err != nil {
-					return rl.Value{}, err
+					return wil.Value{}, err
 				}
 				*log = append(*log, name+" "+text+" "+a[0].Kind().String())
 				return c.List(a[0], c.Nil())
 			}},
 		},
-		Types: []rl.Type{{Name: "Doc", Fields: []string{"title"}}},
+		Types: []wil.Type{{Name: "Doc", Fields: []string{"title"}}},
 	}
 }
 
@@ -182,7 +182,7 @@ func TestEmbedRegisterGoModule(t *testing.T) {
 			t.Errorf("%s: got %q, %v want %q", c.src, got, err, c.want)
 		}
 	}
-	// an rl program imports it and builds a record
+	// a wil program imports it and builds a record
 	if err := s.LoadSource("Use", `(module Use (import Page) (export run) (define (run) (Page.describe (Page.make "hello"))))`); err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestEmbedErrors(t *testing.T) {
 	if err := s.Register(pageModule(&log)); err != nil {
 		t.Fatal(err)
 	}
-	var trap *rl.TrapError
+	var trap *wil.TrapError
 	for _, c := range []struct {
 		src  string
 		code int
@@ -229,7 +229,7 @@ func TestEmbedErrors(t *testing.T) {
 func TestEmbedRegisterRefusals(t *testing.T) {
 	var log []string
 	s := embedSession(t)
-	if err := s.Register(rl.Module{Name: "Strings"}); err == nil {
+	if err := s.Register(wil.Module{Name: "Strings"}); err == nil {
 		t.Error("a standard name was registered")
 	}
 	if err := s.LoadSource("A", `(module A (export f) (define (f) 1))`); err != nil {
@@ -242,17 +242,17 @@ func TestEmbedRegisterRefusals(t *testing.T) {
 
 func TestEmbedCallGenericFromGo(t *testing.T) {
 	var out bytes.Buffer
-	s := embedSession(t, rl.WithStreams(nil, &out, nil))
-	m := rl.Module{
+	s := embedSession(t, wil.WithStreams(nil, &out, nil))
+	m := wil.Module{
 		Name: "Shout",
-		Exports: []rl.Export{{Name: "to", Argc: 2, Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) {
+		Exports: []wil.Export{{Name: "to", Argc: 2, Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) {
 			text, err := a[1].String()
 			if err != nil {
-				return rl.Value{}, err
+				return wil.Value{}, err
 			}
 			s, err := c.String(strings.ToUpper(text))
 			if err != nil {
-				return rl.Value{}, err
+				return wil.Value{}, err
 			}
 			return c.CallGeneric("Io.write", a[0], s)
 		}}},
@@ -272,23 +272,23 @@ func TestEmbedCallGenericFromGo(t *testing.T) {
 }
 
 func TestEmbedStandardPreset(t *testing.T) {
-	s := embedSession(t, rl.WithStandard())
+	s := embedSession(t, wil.WithStandard())
 	if err := s.LoadSource("Cwd", `(module Cwd (import Os) (define x (Os.getwd)))`); err != nil {
 		t.Errorf("WithStandard does not give Os: %v", err)
 	}
 }
 
 func TestEmbedMemoryLimit(t *testing.T) {
-	s := embedSession(t, rl.WithMemoryLimit(64))
+	s := embedSession(t, wil.WithMemoryLimit(64))
 	_, err := s.Eval(`(Strings.repeat "0123456789abcdef" 1000000)`)
-	var trap *rl.TrapError
+	var trap *wil.TrapError
 	if !errors.As(err, &trap) || trap.Code != 16 {
-		t.Fatalf("a 16 MB string under a 4 MiB limit gave %v, want rl error 16", err)
+		t.Fatalf("a 16 MB string under a 4 MiB limit gave %v, want wil error 16", err)
 	}
 	if got, err := s.Eval(`(+ 1 2)`); err != nil || got != "3" {
 		t.Errorf("after the trap: %q, %v", got, err)
 	}
-	if _, err := rl.New(context.Background(), rl.WithMemoryLimit(1)); err == nil {
+	if _, err := wil.New(context.Background(), wil.WithMemoryLimit(1)); err == nil {
 		t.Error("a one-page limit started a session")
 	}
 }
@@ -296,7 +296,7 @@ func TestEmbedMemoryLimit(t *testing.T) {
 func TestEmbedContextCancel(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	s, err := rl.New(ctx)
+	s, err := wil.New(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,12 +334,12 @@ func TestEmbedSessionCall(t *testing.T) {
 		{"Top.echo", []any{"héllo"}, "héllo"},
 		{"Top.echo", []any{true}, true},
 		{"Top.echo", []any{[]byte{1, 2}}, []byte{1, 2}},
-		{"Top.echo", []any{rl.Symbol("render")}, rl.Symbol("render")},
-		{"Top.same", []any{rl.Symbol("render")}, true},
+		{"Top.echo", []any{wil.Symbol("render")}, wil.Symbol("render")},
+		{"Top.same", []any{wil.Symbol("render")}, true},
 		{"Top.echo", []any{[]any{}}, []any{}},
 		{"Top.echo", []any{nil}, nil},
 		{"Top.pair", []any{"a", int64(2)}, []any{"a", int64(2), []any{int64(1), int64(2)}}},
-		{"Top.echo", []any{rl.Record{Type: "Page.Doc", Fields: []any{"t"}}}, rl.Record{Type: "Page.Doc", Fields: []any{"t"}}},
+		{"Top.echo", []any{wil.Record{Type: "Page.Doc", Fields: []any{"t"}}}, wil.Record{Type: "Page.Doc", Fields: []any{"t"}}},
 	} {
 		got, err := s.Call(c.name, c.args...)
 		if err != nil {
@@ -352,15 +352,15 @@ func TestEmbedSessionCall(t *testing.T) {
 	}
 	// a generic dispatcher: Io.write on a Go-built receiver is not possible, but
 	// an error in the called code comes back as a trap with its code
-	var trap *rl.TrapError
+	var trap *wil.TrapError
 	if _, err := s.Call("Page.twice", "x"); !errors.As(err, &trap) || trap.Code != 11 {
 		t.Errorf("a wrong argument gave %v", err)
 	}
 	if _, err := s.Call("Page.nothing"); !errors.As(err, &trap) || trap.Code != 5 {
 		t.Errorf("an unbound name gave %v", err)
 	}
-	var rle *rl.RLError
-	if _, err := s.Call("Top.echo", rl.Symbol("")); !errors.As(err, &rle) || rle.Code != 12 {
+	var rle *wil.WILError
+	if _, err := s.Call("Top.echo", wil.Symbol("")); !errors.As(err, &rle) || rle.Code != 12 {
 		t.Errorf("an empty Symbol gave %v", err)
 	}
 	if _, err := s.Call("Top.echo", struct{}{}); !errors.As(err, &rle) || rle.Code != 11 {
@@ -387,7 +387,7 @@ func TestEmbedSessionCallGeneric(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, ok := box.(rl.Record)
+	rec, ok := box.(wil.Record)
 	if !ok || rec.Type != "Sink.Box" {
 		t.Fatalf("got %#v", box)
 	}
@@ -395,7 +395,7 @@ func TestEmbedSessionCallGeneric(t *testing.T) {
 	if err != nil || got != int64(105) {
 		t.Errorf("Io.write on the copy: %v, %v", got, err)
 	}
-	var trap *rl.TrapError
+	var trap *wil.TrapError
 	if _, err := s.Call("Io.write", int64(3), "x"); !errors.As(err, &trap) || trap.Code != 22 {
 		t.Errorf("a receiver with no method gave %v", err)
 	}
@@ -403,7 +403,7 @@ func TestEmbedSessionCallGeneric(t *testing.T) {
 
 // The collector keeps at most 640 permanent blocks (seed/units/020-alloc.wat).
 // Loading, unloading and evaluating must not take one each time, or a long
-// session would trap with rl error 34.
+// session would trap with wil error 34.
 func TestEmbedReloadKeepsPermanentBlocks(t *testing.T) {
 	s := embedSession(t)
 	const rounds = 1500 // more than twice the 640 blocks
@@ -475,7 +475,7 @@ func TestEmbedCollectRetired(t *testing.T) {
 // Reload and Collect together must hold memory steady: more rounds than the
 // 64 KiB pages a small limit allows, if retired modules were never freed.
 func TestEmbedReloadCollectChurn(t *testing.T) {
-	s := embedSession(t, rl.WithMemoryLimit(64))
+	s := embedSession(t, wil.WithMemoryLimit(64))
 	ctx := context.Background()
 	const rounds = 1500
 	for i := 0; i < rounds; i++ {
@@ -507,7 +507,7 @@ func TestEmbedReloadCollectChurn(t *testing.T) {
 	}
 }
 
-// A TrapError carries the value of the rl error (the 5 of "not a pair: 5").
+// A TrapError carries the value of the wil error (the 5 of "not a pair: 5").
 func TestEmbedTrapErrorValue(t *testing.T) {
 	s := embedSession(t)
 	src := `(module Trap (export pair num lst proc)
@@ -524,12 +524,12 @@ func TestEmbedTrapErrorValue(t *testing.T) {
 		want any
 	}{
 		{"Trap.pair", 1, int64(5)},
-		{"Trap.num", 2, rl.Symbol("a")},
+		{"Trap.num", 2, wil.Symbol("a")},
 		{"Trap.lst", 1, []any{}},
-		{"Trap.proc", 1, nil}, // a closure cannot leave rl
+		{"Trap.proc", 1, nil}, // a closure cannot leave wil
 	} {
 		_, err := s.Call(c.proc)
-		var trap *rl.TrapError
+		var trap *wil.TrapError
 		if !errors.As(err, &trap) {
 			t.Errorf("%s: %v", c.proc, err)
 			continue
@@ -540,12 +540,12 @@ func TestEmbedTrapErrorValue(t *testing.T) {
 	}
 	// a Go function's failure is error 24: the text is in Message and Value is nil
 	s2 := embedSession(t)
-	if err := s2.Register(rl.Module{Name: "Boom", Exports: []rl.Export{{Name: "go", Argc: 0,
-		Fn: func(c *rl.Call, a []rl.Value) (rl.Value, error) { return rl.Value{}, errors.New("it broke") }}}}); err != nil {
+	if err := s2.Register(wil.Module{Name: "Boom", Exports: []wil.Export{{Name: "go", Argc: 0,
+		Fn: func(c *wil.Call, a []wil.Value) (wil.Value, error) { return wil.Value{}, errors.New("it broke") }}}}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := s2.Eval("(Boom.go)")
-	var trap *rl.TrapError
+	var trap *wil.TrapError
 	if !errors.As(err, &trap) || trap.Code != 24 || trap.Message != "it broke" || trap.Value != nil {
 		t.Errorf("a Go failure: %#v", err)
 	}

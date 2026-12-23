@@ -122,19 +122,19 @@
 (func $write_error (export "write_error") (param $v i64) (result i64)
   (call $write_to (i32.const 2) (local.get $v)))
 
-(data (i32.const 0x70) "rl error ")
+(data (i32.const 0x70) "wil error ")
 
 ;; flush_error(): send the output buffer to standard error and empty it
 (func $flush_error
   (call $write_all (i32.const 2) (i32.const 0x4100) (call $out_len))
   (call $out_reset))
 
-;; report_error(): "rl error CODE: VALUE" and a newline on standard error, or
+;; report_error(): "wil error CODE: VALUE" and a newline on standard error, or
 ;; the code alone when there is no value. The code goes out first, so it is seen
 ;; even if printing the value fails.
 (func $report_error
   (call $out_reset)
-  (call $out_data (i32.const 0x70) (i32.const 9))
+  (call $out_data (i32.const 0x70) (i32.const 10))
   (call $print_uint (i64.extend_i32_u (global.get $err_code)))
   (if (i64.ne (global.get $err_value) (i64.const 34))
     (then

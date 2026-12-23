@@ -1,6 +1,6 @@
 ; MdToc writes the table of contents of a Markdown document.
 ;
-;   rl run MdToc [-depth N] [-o FILE] [FILE.md]
+;   wil run MdToc [-depth N] [-o FILE] [FILE.md]
 ;
 ; It reads FILE.md, or standard input when no file is named, and writes to the
 ; file -o names, or to standard output. -depth N leaves out headings deeper

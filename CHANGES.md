@@ -6,9 +6,18 @@
 
 - **Renamed from rl to wil**, WAT Implemented Lisp. The name `rl` belongs to
   another language. The repository is now github.com/rsdoiel/wil; GitHub
-  redirects the old address. The command, the source file extension and the
-  import file change with it (`wil`, `.wil`, `wil.imports`). Entries below this
-  one, for v0.0.1 and earlier, keep the old name.
+  redirects the old address. Entries below this one, for v0.0.1 and earlier,
+  keep the old name. What changes for you:
+  - The command is `wil`, and its manual pages are `wil(1)`, `wil-build(1)`
+    and so on, with `wil help TOPIC` for each.
+  - Source files end in `.wil`, test files are `Name_test.wil`, and an
+    application directory names its entry module in `wil.imports`.
+  - The Go module is `github.com/rsdoiel/wil` and the package is `wil`. The
+    error type `RLError` is `WILError`.
+  - A run-time error is reported on standard error as `wil error CODE: VALUE`,
+    where it said `rl error`.
+  - The environment variables `RL_SELF` and `RL_MEASURE` are `WIL_SELF` and
+    `WIL_MEASURE`.
 
 ### Added
 

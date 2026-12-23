@@ -7,12 +7,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/syntax"
-	"github.com/rsdoiel/rl/internal/vet"
+	"github.com/rsdoiel/wil/internal/syntax"
+	"github.com/rsdoiel/wil/internal/vet"
 )
 
-// runVet is the rl vet verb: one line, FILE:LINE:
-// message, for each thing very likely wrong in the .rl files found.
+// runVet is the wil vet verb: one line, FILE:LINE:
+// message, for each thing very likely wrong in the .wil files found.
 func runVet(appName string, args []string, stdout, stderr io.Writer, fail func(int, string, ...any) int) int {
 	flags := flag.NewFlagSet(appName+" vet", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -48,11 +48,11 @@ func runVet(appName string, args []string, stdout, stderr io.Writer, fail func(i
 			raise(exitData)
 			continue
 		}
-		isTest := strings.HasSuffix(path, "_test.rl")
+		isTest := strings.HasSuffix(path, "_test.wil")
 		var other *syntax.File
 		if !isTest {
 			// its tests, so an import only they use is used
-			if tsrc, err := os.ReadFile(strings.TrimSuffix(path, ".rl") + "_test.rl"); err == nil {
+			if tsrc, err := os.ReadFile(strings.TrimSuffix(path, ".wil") + "_test.wil"); err == nil {
 				if f, err := syntax.Parse(tsrc); err == nil {
 					other = f
 				}

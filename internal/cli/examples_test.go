@@ -45,8 +45,8 @@ func copyExamples(t *testing.T) string {
 // build it, and run the application directory.
 func TestExamples(t *testing.T) {
 	dir := copyExamples(t)
-	lib := filepath.Join(dir, "lib", "Greet.rl")
-	hello := filepath.Join(dir, "hello", "Hello.rl")
+	lib := filepath.Join(dir, "lib", "Greet.wil")
+	hello := filepath.Join(dir, "hello", "Hello.wil")
 	app := filepath.Join(dir, "hello-app")
 	steps := []struct {
 		name   string
@@ -58,32 +58,32 @@ func TestExamples(t *testing.T) {
 		{"fmt", []string{"fmt", "-list", dir + "/..."}, ""},
 		{"compile the library", []string{"compile", lib}, ""},
 		{"compile the program", []string{"compile", hello}, ""},
-		{"run the program", []string{"run", strings.TrimSuffix(hello, ".rl")}, "Hello, world!\n"},
-		{"run with arguments", []string{"run", strings.TrimSuffix(hello, ".rl"), "Ada", "Grace"}, "Hello, Ada!\nHello, Grace!\n"},
+		{"run the program", []string{"run", strings.TrimSuffix(hello, ".wil")}, "Hello, world!\n"},
+		{"run with arguments", []string{"run", strings.TrimSuffix(hello, ".wil"), "Ada", "Grace"}, "Hello, Ada!\nHello, Grace!\n"},
 		{"build", []string{"build", "-o", app, hello}, ""},
-		{"run the build", []string{"run", app, "rl"}, "Hello, rl!\n"},
+		{"run the build", []string{"run", app, "wil"}, "Hello, wil!\n"},
 	}
 	for _, step := range steps {
 		var stdout, stderr bytes.Buffer
-		code := Run("rl", step.args, strings.NewReader(""), &stdout, &stderr)
+		code := Run("wil", step.args, strings.NewReader(""), &stdout, &stderr)
 		if code != 0 || !strings.Contains(stdout.String(), step.stdout) || stderr.Len() != 0 {
 			t.Fatalf("%s: exit %d, stdout %q, stderr %q", step.name, code, stdout.String(), stderr.String())
 		}
 		if step.name == "fmt" && stdout.Len() != 0 {
-			t.Fatalf("fmt: these examples are not laid out as rl fmt writes them: %s", stdout.String())
+			t.Fatalf("fmt: these examples are not laid out as wil fmt writes them: %s", stdout.String())
 		}
 	}
-	for _, f := range []string{"Greet.wasm", "Greet.symb", "Hello.wasm", "Hello.symb", "rl.imports"} {
+	for _, f := range []string{"Greet.wasm", "Greet.symb", "Hello.wasm", "Hello.symb", "wil.imports"} {
 		if _, err := os.Stat(filepath.Join(app, f)); err != nil {
 			t.Errorf("the application directory lacks %s", f)
 		}
 	}
 }
 
-// runRL runs the rl command in-process with stdin as standard input.
-func runRL(stdin string, args ...string) (code int, stdout, stderr string) {
+// runWIL runs the wil command in-process with stdin as standard input.
+func runWIL(stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errs bytes.Buffer
-	code = Run("rl", args, strings.NewReader(stdin), &out, &errs)
+	code = Run("wil", args, strings.NewReader(stdin), &out, &errs)
 	return code, out.String(), errs.String()
 }
 
@@ -99,9 +99,9 @@ func TestTutorial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	toc := filepath.Join(dir, "toc", "Toc.rl")
-	mdtoc := filepath.Join(dir, "mdtoc", "MdToc.rl")
-	prog := strings.TrimSuffix(mdtoc, ".rl")
+	toc := filepath.Join(dir, "toc", "Toc.wil")
+	mdtoc := filepath.Join(dir, "mdtoc", "MdToc.wil")
+	prog := strings.TrimSuffix(mdtoc, ".wil")
 	app := filepath.Join(dir, "mdtoc-app")
 	out := filepath.Join(dir, "toc.md")
 	missing := filepath.Join(dir, "missing.md")
@@ -119,8 +119,8 @@ func TestTutorial(t *testing.T) {
 		{"compile the library", "", []string{"compile", toc}, 0, "", ""},
 		{"compile the program", "", []string{"compile", mdtoc}, 0, "", ""},
 		{"run on the README", "", []string{"run", prog, readmeFile}, 0,
-			"- [Robert's Lisp](#roberts-lisp)\n  - [Status: the bootstrap is complete, I have a compilable Lisp](#status-the-bootstrap-is-complete-i-have-a-compilable-lisp)\n  - [Layout](#layout)\n  - [Try it](#try-it)\n  - [A program in modules](#a-program-in-modules)\n", ""},
-		{"depth 1", "", []string{"run", prog, "-depth", "1", readmeFile}, 0, "- [Robert's Lisp](#roberts-lisp)\n", ""},
+			"- [WAT Implemented Lisp](#wat-implemented-lisp)\n  - [Status: the bootstrap is complete, I have a compilable Lisp](#status-the-bootstrap-is-complete-i-have-a-compilable-lisp)\n  - [Layout](#layout)\n  - [Try it](#try-it)\n  - [A program in modules](#a-program-in-modules)\n", ""},
+		{"depth 1", "", []string{"run", prog, "-depth", "1", readmeFile}, 0, "- [WAT Implemented Lisp](#wat-implemented-lisp)\n", ""},
 		{"write a file", "", []string{"run", prog, "-depth", "2", "-o", out, manualFile}, 0, "", ""},
 		{"a missing file", "", []string{"run", prog, missing}, 66, "", "MdToc: open " + missing + ": no such file or directory\n"},
 		{"a file that cannot be created", "", []string{"run", prog, "-o", filepath.Join(dir, "no", "such", "toc.md"), readmeFile}, 73, "", "no such file or directory\n"},
@@ -131,16 +131,16 @@ func TestTutorial(t *testing.T) {
 		{"run the build", "", []string{"run", app, "-depth", "2", manualFile}, 0, "  - [Quick Start](#quick-start)\n", ""},
 	}
 	for _, step := range steps {
-		code, stdout, stderr := runRL(step.stdin, step.args...)
+		code, stdout, stderr := runWIL(step.stdin, step.args...)
 		if code != step.code || !strings.Contains(stdout, step.stdout) ||
 			(step.stderr == "" && stderr != "") || !strings.Contains(stderr, step.stderr) {
 			t.Fatalf("%s: exit %d, stdout %q, stderr %q", step.name, code, stdout, stderr)
 		}
 	}
-	if code, stdout, _ := runRL("", "run", prog, "-depth", "1", readmeFile); code != 0 || stdout != "- [Robert's Lisp](#roberts-lisp)\n" {
+	if code, stdout, _ := runWIL("", "run", prog, "-depth", "1", readmeFile); code != 0 || stdout != "- [WAT Implemented Lisp](#wat-implemented-lisp)\n" {
 		t.Errorf("depth 1 gives %q, want the title alone", stdout)
 	}
-	if data, err := os.ReadFile(out); err != nil || !strings.HasPrefix(string(data), "- [rl User Manual](#rl-user-manual)\n  - [Quick Start](#quick-start)\n") {
+	if data, err := os.ReadFile(out); err != nil || !strings.HasPrefix(string(data), "- [wil User Manual](#wil-user-manual)\n  - [Quick Start](#quick-start)\n") {
 		t.Errorf("-o wrote %q (%v)", data, err)
 	}
 	// The page's first example is the whole output for the user manual.
@@ -152,12 +152,12 @@ func TestTutorial(t *testing.T) {
 	if m == nil {
 		t.Fatal("tutorial.md has no ~~~markdown example")
 	}
-	if code, stdout, _ := runRL("", "run", prog, manualFile); code != 0 || stdout != string(m[1]) {
+	if code, stdout, _ := runWIL("", "run", prog, manualFile); code != 0 || stdout != string(m[1]) {
 		t.Errorf("the page shows\n%s\nbut MdToc writes\n%s", m[1], stdout)
 	}
 }
 
-// TestTutorialCodeIsInTheExamples checks that every piece of rl code
+// TestTutorialCodeIsInTheExamples checks that every piece of wil code
 // tutorial.md shows is in one of the example files, as written there.
 func TestTutorialCodeIsInTheExamples(t *testing.T) {
 	page, err := os.ReadFile(filepath.Join("..", "..", "tutorial.md"))
@@ -165,7 +165,7 @@ func TestTutorialCodeIsInTheExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	var sources strings.Builder
-	for _, f := range []string{"toc/Toc.rl", "toc/Toc_test.rl", "mdtoc/MdToc.rl", "mdtoc/rl.imports"} {
+	for _, f := range []string{"toc/Toc.wil", "toc/Toc_test.wil", "mdtoc/MdToc.wil", "mdtoc/wil.imports"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "examples", f))
 		if err != nil {
 			t.Fatal(err)

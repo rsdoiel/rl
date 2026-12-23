@@ -5,10 +5,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-// maxString is the longest string rl holds (CONTRACT.md, the 24-bit length).
+// maxString is the longest string wil holds (CONTRACT.md, the 24-bit length).
 const maxString = 0xFFFFFF
 
 // The largest and smallest fixnum.
@@ -18,7 +18,7 @@ const (
 )
 
 // badRange is error 12, a bad index or range, carrying the value at fault.
-func badRange(v modules.Value) error { return &modules.RLError{Code: 12, Value: v} }
+func badRange(v modules.Value) error { return &modules.WILError{Code: 12, Value: v} }
 
 // onBoundary says whether i is a place a string may be cut: its end, or the
 // first byte of a rune.
@@ -76,7 +76,7 @@ func strList(c *modules.Call, parts []string) (modules.Value, error) {
 	return c.List(vals...)
 }
 
-// rune checks that a value is a code point rl may hold in a string.
+// rune checks that a value is a code point wil may hold in a string.
 func runeOf(v modules.Value) (rune, error) {
 	n, err := v.Int()
 	if err != nil {

@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rsdoiel/rl"
+	"github.com/rsdoiel/wil"
 )
 
 // A tail call loop has no wasm loop; the compiler emits an empty one before
@@ -20,7 +20,7 @@ func TestEmbedCancelDuringTailCallLoop(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			s, err := rl.New(ctx)
+			s, err := wil.New(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}

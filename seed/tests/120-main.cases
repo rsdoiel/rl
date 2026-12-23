@@ -666,30 +666,30 @@ stderr => ""
 stdin "(write 1) (car 5) (write 2)"
 call _start => trap
 stdout => "1"
-stderr => "rl error 1: 5\n"
+stderr => "wil error 1: 5\n"
 call err_code => 1
 call err_value => fix(5)
 
 == under _start an error is one line on standard error: the code and the value
 stdin "nope"
 call _start => trap
-stderr => "rl error 5: nope\n"
+stderr => "wil error 5: nope\n"
 stdout => ""
 
 == the line shows the value as print does
 stdin "(length (cons 1 2))"
 call _start => trap
-stderr => "rl error 10: (1 . 2)\n"
+stderr => "wil error 10: (1 . 2)\n"
 
 == an error with no value gives the code alone
 stdin ")"
 call _start => trap
-stderr => "rl error 13\n"
+stderr => "wil error 13\n"
 
 == a value too big to print does not change the error
 stdin "(car (make-bytevector 8100))"
 call _start => trap
-stderr => "rl error 1: "
+stderr => "wil error 1: "
 call err_code => 1
 
 == eval_print leaves standard error alone, also after _start

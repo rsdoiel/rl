@@ -1,4 +1,4 @@
-// rlharness runs data-driven test cases (see package harness) against a
+// wilharness runs data-driven test cases (see package harness) against a
 // WebAssembly module with wazero.
 package main
 
@@ -11,11 +11,11 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/rsdoiel/rl"
-	"github.com/rsdoiel/rl/harness"
+	"github.com/rsdoiel/wil"
+	"github.com/rsdoiel/wil/harness"
 )
 
-// Exit codes: the workspace convention. rlharness uses the subset
+// Exit codes: the workspace convention. wilharness uses the subset
 // it needs.
 const (
 	exitOK      = 0  // every assertion held
@@ -81,7 +81,7 @@ func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
  *   code := run([]string{"seed.wasm", "t.cases"}, os.Stdout, os.Stderr)
  */
 func run(args []string, stdout, stderr io.Writer) int {
-	fs_ := flag.NewFlagSet("rlharness", flag.ContinueOnError)
+	fs_ := flag.NewFlagSet("wilharness", flag.ContinueOnError)
 	fs_.SetOutput(io.Discard)
 	var help, version, license bool
 	fs_.BoolVar(&help, "h", false, "")
@@ -96,17 +96,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	switch {
 	case help:
-		fmt.Fprint(stdout, rl.FmtHelp(helpText, "rlharness", rl.Version, rl.ReleaseDate, rl.ReleaseHash))
+		fmt.Fprint(stdout, wil.FmtHelp(helpText, "wilharness", wil.Version, wil.ReleaseDate, wil.ReleaseHash))
 		return exitOK
 	case version:
-		fmt.Fprintf(stdout, "rlharness %s %s\n", rl.Version, rl.ReleaseHash)
+		fmt.Fprintf(stdout, "wilharness %s %s\n", wil.Version, wil.ReleaseHash)
 		return exitOK
 	case license:
 		fmt.Fprintln(stdout, "BSD-3-Clause, copyright R. S. Doiel. See the LICENSE file.")
 		return exitOK
 	}
 	if fs_.NArg() < 2 {
-		fmt.Fprintln(stderr, "error: usage: rlharness MODULE.wasm CASES [CASES...]")
+		fmt.Fprintln(stderr, "error: usage: wilharness MODULE.wasm CASES [CASES...]")
 		return exitUsage
 	}
 	wasm, err := os.ReadFile(fs_.Arg(0))

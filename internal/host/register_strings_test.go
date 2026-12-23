@@ -3,7 +3,7 @@ package host
 import (
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // Strings: byte offsets, and rune functions that say so.

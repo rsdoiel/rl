@@ -159,7 +159,7 @@ func squash(b []byte) string {
 	return strings.Join(strings.Fields(string(b)), "")
 }
 
-// Every .rl file of the repository reads, and the tree holds all of the text.
+// Every .wil file of the repository reads, and the tree holds all of the text.
 func TestRepositoryFiles(t *testing.T) {
 	var files []string
 	root := filepath.Join("..", "..")
@@ -170,7 +170,7 @@ func TestRepositoryFiles(t *testing.T) {
 		if d.IsDir() && (d.Name() == ".git" || d.Name() == "testout") {
 			return filepath.SkipDir
 		}
-		if !d.IsDir() && strings.HasSuffix(path, ".rl") {
+		if !d.IsDir() && strings.HasSuffix(path, ".wil") {
 			files = append(files, path)
 		}
 		return nil
@@ -179,7 +179,7 @@ func TestRepositoryFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(files) == 0 {
-		t.Skip("no .rl files found")
+		t.Skip("no .wil files found")
 	}
 	for _, path := range files {
 		src, err := os.ReadFile(path)

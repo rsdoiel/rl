@@ -45,77 +45,77 @@
 == an expression is not allowed
 (module M (f))
 --
-(f)rl error 1: not-a-definition
+(f)wil error 1: not-a-definition
 
 == nor an atom
 (module M 5)
 --
-5rl error 1: not-a-definition
+5wil error 1: not-a-definition
 
 == nor a macro that expands to an expression
 (module M (define-macro (m) (list (quote f))) (m))
 --
-(f)rl error 1: not-a-definition
+(f)wil error 1: not-a-definition
 
 == the begin body must be last
 (module M (begin 1) (define x 1))
 --
-(begin 1)rl error 1: begin-not-last
+(begin 1)wil error 1: begin-not-last
 
 == no definition in the begin body
 (module M (begin (define x 1)))
 --
-(define x 1)rl error 1: define-below-top-level
+(define x 1)wil error 1: define-below-top-level
 
 == a name defined twice
 (module M (define x 1) (define (x) 2))
 --
-xrl error 1: defined-twice
+xwil error 1: defined-twice
 
 == an export with no definition
 (module M (export y) (define x 1))
 --
-yrl error 1: export-undefined
+ywil error 1: export-undefined
 
 == a macro cannot be exported
 (module M (export m) (define-macro (m) 1))
 --
-mrl error 1: export-undefined
+mwil error 1: export-undefined
 
 == a name exported twice
 (module M (export x x) (define x 1))
 --
-(x x)rl error 1: named-twice
+(x x)wil error 1: named-twice
 
 == a module imported twice
 (module M (import A A))
 --
-(A A)rl error 1: named-twice
+(A A)wil error 1: named-twice
 
 == the clauses come in order
 (module M (export) (import A))
 --
-(import A)rl error 1: not-a-definition
+(import A)wil error 1: not-a-definition
 
 == an import that is not a name
 (module M (import 1))
 --
-(import 1)rl error 1: bad-form
+(import 1)wil error 1: bad-form
 
 == a module without a name
 (module)
 --
-(module)rl error 1: bad-form
+(module)wil error 1: bad-form
 
 == a name that is not a symbol
 (module 1)
 --
-(module 1)rl error 1: bad-form
+(module 1)wil error 1: bad-form
 
 == nothing may follow the module
 (module M) (write 1)
 --
-(write 1)rl error 1: after-module
+(write 1)wil error 1: after-module
 
 == a record becomes definitions and is listed
 (module Geo (export make-Point Point? Point-x set-Point-x!) (record Point x y))
@@ -140,42 +140,42 @@ mrl error 1: export-undefined
 == a record without a name
 (module M (record))
 --
-(record)rl error 1: bad-form
+(record)wil error 1: bad-form
 
 == a record name or field that is not a symbol
 (module M (record 1))
 --
-(record 1)rl error 1: bad-form
+(record 1)wil error 1: bad-form
 
 == a field named twice
 (module M (record P x y x))
 --
-(P x y x)rl error 1: named-twice
+(P x y x)wil error 1: named-twice
 
 == a dot or a % in a record or field name
 (module M (record A.B x))
 --
-(record A.B x)rl error 1: bad-record-name
+(record A.B x)wil error 1: bad-record-name
 
 == a % in a field name
 (module M (record P a%b))
 --
-(record P a%b)rl error 1: bad-record-name
+(record P a%b)wil error 1: bad-record-name
 
 == a name that starts with % is reserved
 (module M (define %x 1))
 --
-(define %x 1)rl error 1: reserved-name
+(define %x 1)wil error 1: reserved-name
 
 == the record's procedures are defined twice
 (module M (define make-P 1) (record P))
 --
-make-Prl error 1: defined-twice
+make-Pwil error 1: defined-twice
 
 == a record below the top level
 (module M (define x 0) (begin (record P)))
 --
-(record P)rl error 1: record-below-top-level
+(record P)wil error 1: record-below-top-level
 
 
 == an interface defines its generic procedures and Name?
@@ -196,44 +196,44 @@ make-Prl error 1: defined-twice
 == an interface with no methods
 (module M (interface Empty))
 --
-(interface Empty)rl error 1: bad-form
+(interface Empty)wil error 1: bad-form
 
 == an interface method needs a count of at least 1
 (module M (interface I (m 0)))
 --
-(interface I (m 0))rl error 1: bad-form
+(interface I (m 0))wil error 1: bad-form
 
 == an interface method named twice
 (module M (interface I (m 1) (m 2)))
 --
-(I (m 1) (m 2))rl error 1: named-twice
+(I (m 1) (m 2))wil error 1: named-twice
 
 == a method of a type that is not a record of the module
 (module Geo (import Io) (method Buf (Io.write b s) s))
 --
-Bufrl error 1: method-receiver
+Bufwil error 1: method-receiver
 
 == a method twice for one type
 (module Geo (import Io) (record Buf) (method Buf (Io.write b s) s) (method Buf (Io.write b s) b))
 --
-(method Buf (Io.write b s) b)rl error 1: duplicate-method
+(method Buf (Io.write b s) b)wil error 1: duplicate-method
 
 == a method needs a receiver and a body
 (module Geo (import Io) (record Buf) (method Buf (Io.write)))
 --
-(method Buf (Io.write))rl error 1: bad-form
+(method Buf (Io.write))wil error 1: bad-form
 
 == a method with a rest parameter
 (module Geo (import Io) (record Buf) (method Buf (Io.write b . s) s))
 --
-(Io.write b . s)rl error 1: bad-form
+(Io.write b . s)wil error 1: bad-form
 
 == an interface or a method below the top level
 (module M (begin (interface I (m 1))))
 --
-(interface I (m 1))rl error 1: interface-below-top-level
+(interface I (m 1))wil error 1: interface-below-top-level
 
 == a method below the top level
 (module M (record P) (begin (method P (g p) p)))
 --
-(method P (g p) p)rl error 1: method-below-top-level
+(method P (g p) p)wil error 1: method-below-top-level

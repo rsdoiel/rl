@@ -1,25 +1,25 @@
 # Hand-maintained (scaffolded-once file). See README.md.
 
-PROJECT = rl
+PROJECT = wil
 
-PROGRAMS = rl
+PROGRAMS = wil
 
 VERSION = $(shell grep '"version":' codemeta.json | cut -d\"  -f 4)
 
 BRANCH = $(shell git branch --show-current)
 
-# Where install puts bin/rl and the man pages, and uninstall removes them:
+# Where install puts bin/wil and the man pages, and uninstall removes them:
 # make install PREFIX=/usr/local
 PREFIX ?= $(HOME)
 
-# The help topics, as `rl help index` lists them (a test checks this): the
-# verbs are section 1 pages (rl-TOPIC.1.md), the concepts section 7
-# (rl-TOPIC.7.md). make man-pages writes them from `rl help TOPIC`.
+# The help topics, as `wil help index` lists them (a test checks this): the
+# verbs are section 1 pages (wil-TOPIC.1.md), the concepts section 7
+# (wil-TOPIC.7.md). make man-pages writes them from `wil help TOPIC`.
 TOPICS_1 = compile build run test vet fmt
 TOPICS_7 = imports modules exit-status
 
-MAN_PAGES_1 = rl.1 $(addprefix rl-,$(addsuffix .1,$(TOPICS_1)))
-MAN_PAGES_7 = $(addprefix rl-,$(addsuffix .7,$(TOPICS_7)))
+MAN_PAGES_1 = wil.1 $(addprefix wil-,$(addsuffix .1,$(TOPICS_1)))
+MAN_PAGES_7 = $(addprefix wil-,$(addsuffix .7,$(TOPICS_7)))
 
 # The man pages as Markdown, copied into each release archive.
 DOCS = $(wildcard *.?.md)
@@ -27,19 +27,19 @@ DOCS = $(wildcard *.?.md)
 # tools/build-wasm writes runtime.wasm beside this one
 WASM = internal/host/wasm/compiler.wasm
 
-.PHONY: all seed rl compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall website publish status refresh save \
+.PHONY: all seed wil compiler test check-wasmtime corpus gate measure self fixpoint clean generate man man-pages install uninstall website publish status refresh save \
 	setup_dist distribute_docs check-go-version check-committed check-release check-dist release
 
-all: seed rl
+all: seed wil
 
-# The two modules the rl command embeds; not committed (needs wat2wasm and
+# The two modules the wil command embeds; not committed (needs wat2wasm and
 # wasmtime, takes over a minute).
-$(WASM): seed/units/*.wat compiler/*.rl tools/build-wasm tools/build-compiler tools/build-seed tools/expand-driver.rl
+$(WASM): seed/units/*.wat compiler/*.wil tools/build-wasm tools/build-compiler tools/build-seed tools/expand-driver.wil
 	tools/build-wasm
 
-# The standalone command: bin/rl
-rl: $(WASM)
-	go build -o bin/rl ./cmd/rl
+# The standalone command: bin/wil
+wil: $(WASM)
+	go build -o bin/wil ./cmd/wil
 
 # Files generated from codemeta.json by cmt (CMTools); never edit them by hand.
 generate:
@@ -49,13 +49,13 @@ generate:
 	cmt codemeta.json installer.sh
 	cmt codemeta.json installer.ps1
 
-# man-pages writes the man pages' Markdown from the program's own help: rl.1.md
-# from `rl -help` and one page per topic from `rl help TOPIC`. They are
+# man-pages writes the man pages' Markdown from the program's own help: wil.1.md
+# from `wil -help` and one page per topic from `wil help TOPIC`. They are
 # committed; a test fails when one is out of date.
-man-pages: rl
-	./bin/rl -help >rl.1.md
-	@for T in $(TOPICS_1); do ./bin/rl help $$T >rl-$$T.1.md; done
-	@for T in $(TOPICS_7); do ./bin/rl help $$T >rl-$$T.7.md; done
+man-pages: wil
+	./bin/wil -help >wil.1.md
+	@for T in $(TOPICS_1); do ./bin/wil help $$T >wil-$$T.1.md; done
+	@for T in $(TOPICS_7); do ./bin/wil help $$T >wil-$$T.7.md; done
 
 # man renders the pages with pandoc into man/man1 and man/man7.
 man: man-pages
@@ -63,9 +63,9 @@ man: man-pages
 	@for P in $(MAN_PAGES_1); do pandoc $$P.md --from markdown --to man -s >man/man1/$$P; done
 	@for P in $(MAN_PAGES_7); do pandoc $$P.md --from markdown --to man -s >man/man7/$$P; done
 
-# install copies bin/rl to $(PREFIX)/bin and the man pages to $(PREFIX)/man;
+# install copies bin/wil to $(PREFIX)/bin and the man pages to $(PREFIX)/man;
 # uninstall removes the same files and nothing else.
-install: rl man
+install: wil man
 	@echo "Installing programs in $(PREFIX)/bin"
 	@mkdir -p "$(PREFIX)/bin" "$(PREFIX)/man/man1" "$(PREFIX)/man/man7"
 	@for FNAME in $(PROGRAMS); do cp -v "./bin/$${FNAME}" "$(PREFIX)/bin/$${FNAME}"; done
@@ -86,7 +86,7 @@ uninstall: .FORCE
 seed:
 	tools/build-seed
 
-# The compiler's source with its macros expanded: build/compiler-expanded.rl
+# The compiler's source with its macros expanded: build/compiler-expanded.wil
 compiler:
 	tools/build-compiler
 
@@ -94,7 +94,7 @@ compiler:
 test: $(WASM)
 	go test ./...
 	python3 -m unittest discover -s tools
-	tools/rlgate 999
+	tools/wilgate 999
 	tools/check-wasmtime
 
 # The seed under a second WASI host, if wasmtime is installed.
@@ -107,15 +107,15 @@ corpus:
 
 # One unit's gate: make gate N=30
 gate:
-	tools/rlgate $(N)
+	tools/wilgate $(N)
 
 # Heap bytes and time of each compiler pass over the compiler's own source.
 measure:
-	RL_MEASURE=1 go test -count=1 -run TestCompilerCost -v .
+	WIL_MEASURE=1 go test -count=1 -run TestCompilerCost -v .
 
 # The compiler, encoded and compiled by itself, gives what it gives on the seed (slow).
 self:
-	RL_SELF=1 go test -count=1 -timeout 60m -run TestCompilerSelf -v .
+	WIL_SELF=1 go test -count=1 -timeout 60m -run TestCompilerSelf -v .
 
 # compiler.wasm and the module it builds from the same source are identical
 # (slow, needs wasmtime).
@@ -157,7 +157,7 @@ setup_dist: .FORCE
 	@mkdir -p dist
 	@rm -fR dist/
 
-# Each archive holds the rl command for one platform. The command embeds the
+# Each archive holds the wil command for one platform. The command embeds the
 # seed and the compiler ($(WASM)), so the cross builds need them built first.
 dist/Linux-x86_64: $(WASM)
 	@mkdir -p dist/bin

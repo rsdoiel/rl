@@ -64,7 +64,7 @@ def nearest(task, pool, limit=1200):
 
 def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "build/corpus.jsonl"
-    if subprocess.run(["tools/rlgate", "999"], cwd=REPO).returncode != 0:
+    if subprocess.run(["tools/wilgate", "999"], cwd=REPO).returncode != 0:
         sys.exit("error: the gate fails, so no corpus was written")
     found = seed_entries()
     out.parent.mkdir(parents=True, exist_ok=True)

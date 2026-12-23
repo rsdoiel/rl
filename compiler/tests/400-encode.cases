@@ -1,4 +1,4 @@
-# Pass 4, encode (compiler/400-encode.rl). The first form is a function of the
+# Pass 4, encode (compiler/400-encode.wil). The first form is a function of the
 # pass and each form after it is an argument for one call. Whole modules are
 # compared with wat2wasm's (programs.cases).
 

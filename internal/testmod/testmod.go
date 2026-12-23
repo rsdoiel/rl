@@ -1,19 +1,19 @@
-// Package testmod is the Test module of rl test: the record a test
+// Package testmod is the Test module of wil test: the record a test
 // takes and the procedures that write to it, after Go's testing.T. The
 // results live in Go; a Test.T record holds only an id into the table the
 // runner reads after each test.
 //
-// Test is not in the default session. rl test registers it.
+// Test is not in the default session. wil test registers it.
 package testmod
 
 import (
 	"errors"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // ErrStopped is what a procedure that ends a test returns. The host turns a
-// plain Go error into rl error 24 and traps the test; the runner tells that
+// plain Go error into wil error 24 and traps the test; the runner tells that
 // stop from a real trap by Result.Stopped, not by the error.
 var ErrStopped = errors.New("test stopped")
 
@@ -53,7 +53,7 @@ func New() *State { return &State{} }
  *
  * Example:
  *   id, r := st.Begin()
- *   _, err := s.Call("Name.test-x", rl.Record{Type: "Test.T", Fields: []any{id}})
+ *   _, err := s.Call("Name.test-x", wil.Record{Type: "Test.T", Fields: []any{id}})
  */
 func (s *State) Begin() (int64, *Result) {
 	r := &Result{}
@@ -71,7 +71,7 @@ func (s *State) of(v modules.Value) (*Result, error) {
 		return nil, err
 	}
 	if id < 0 || id >= int64(len(s.results)) {
-		return nil, &modules.RLError{Code: 12, Value: f} // a record the program made up
+		return nil, &modules.WILError{Code: 12, Value: f} // a record the program made up
 	}
 	return s.results[id], nil
 }

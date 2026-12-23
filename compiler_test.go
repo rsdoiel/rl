@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -18,12 +18,12 @@ import (
 
 // mainFile holds nothing but the call that starts the compiler, so
 // the tests load every file but this one.
-const mainFile = "900-main.rl"
+const mainFile = "900-main.wil"
 
 // compilerSource is the compiler's files joined in the order of their names.
 func compilerSource(t *testing.T) string {
 	t.Helper()
-	files, err := filepath.Glob("compiler/*.rl")
+	files, err := filepath.Glob("compiler/*.wil")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no compiler source: %v", err)
 	}
@@ -59,7 +59,7 @@ var expandedCompiler string
 func buildExpanded(t *testing.T, seed []byte) string {
 	t.Helper()
 	src := compilerSource(t)
-	driver, err := os.ReadFile("tools/expand-driver.rl")
+	driver, err := os.ReadFile("tools/expand-driver.wil")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func buildExpanded(t *testing.T, seed []byte) string {
 		fmt.Fprintf(sum, "%d:", len(part))
 		sum.Write(part)
 	}
-	cache := filepath.Join("build", fmt.Sprintf("expanded-%x.rl", sum.Sum(nil)[:8]))
+	cache := filepath.Join("build", fmt.Sprintf("expanded-%x.wil", sum.Sum(nil)[:8]))
 	if b, err := os.ReadFile(cache); err == nil {
 		return string(b)
 	}
@@ -98,7 +98,7 @@ func saveExpandedCache(cache, text string) {
 		os.Remove(tmp.Name())
 		return
 	}
-	old, _ := filepath.Glob(filepath.Join(filepath.Dir(cache), "expanded-*.rl"))
+	old, _ := filepath.Glob(filepath.Join(filepath.Dir(cache), "expanded-*.wil"))
 	for _, f := range old {
 		if f != cache {
 			os.Remove(f)
@@ -111,7 +111,7 @@ func saveExpandedCache(cache, text string) {
 func TestCompilerExpandedAgrees(t *testing.T) {
 	seed := seedModule(t)
 	expanded := expandCompiler(t, seed)
-	driver, err := os.ReadFile("tools/expand-driver.rl")
+	driver, err := os.ReadFile("tools/expand-driver.wil")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -276,7 +276,7 @@ func runPassCases(t *testing.T, path, driver string) {
 			t.Parallel()
 			got, _, err := runSeed(t, seed,
 				src+driver+"\n"+c.source+"\n")
-			rejected := strings.Contains(c.want, "rl error ")
+			rejected := strings.Contains(c.want, "wil error ")
 			if (err != nil) != rejected {
 				t.Fatalf("err %v, stderr %q, want %q", err, got, c.want)
 			}
@@ -290,8 +290,8 @@ func runPassCases(t *testing.T, path, driver string) {
 // TestCompilerCost reports what each pass costs on the seed over the compiler's
 // own source. It is a measurement, not a check: see "make measure".
 func TestCompilerCost(t *testing.T) {
-	if os.Getenv("RL_MEASURE") == "" {
-		t.Skip("set RL_MEASURE=1 to measure")
+	if os.Getenv("WIL_MEASURE") == "" {
+		t.Skip("set WIL_MEASURE=1 to measure")
 	}
 	seed := seedModule(t)
 	src := compilerSource(t)

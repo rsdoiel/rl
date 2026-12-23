@@ -7,11 +7,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/format"
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/format"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
-// runFmt is the rl fmt verb: a file that differs
+// runFmt is the wil fmt verb: a file that differs
 // from its formatted text is rewritten and its name printed; -list only lists,
 // -d shows the difference, and both write nothing.
 func runFmt(appName string, args []string, stdout, stderr io.Writer, fail func(int, string, ...any) int) int {

@@ -13,8 +13,8 @@ import (
 	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
-	"github.com/rsdoiel/rl/internal/imports"
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/imports"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // inbuf is where the runtime reads source for eval_print; outbuf is where it
@@ -82,7 +82,7 @@ type Converter func(c *modules.Call, v modules.Value) (any, error)
  */
 func (s *Session) SetConverter(f Converter) { s.convert = f }
 
-/** NewSession starts a runtime and the rl runtime module on it.
+/** NewSession starts a runtime and the wil runtime module on it.
  *
  * Parameters:
  *   ctx (context.Context) — used for every later call
@@ -105,7 +105,7 @@ func NewSession(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer) 
  * Fields:
  *   Stdin, Stdout, Stderr — the program's streams; nil is empty or discards
  *   MemoryPages — at most this many 64 KiB pages of memory; 0 is no limit
- *     beyond Wasm's own. Growth past it is rl error 16.
+ *     beyond Wasm's own. Growth past it is wil error 16.
  */
 type Config struct {
 	Stdin       io.Reader
@@ -142,7 +142,7 @@ func NewSessionWith(ctx context.Context, c Config) (*Session, error) {
 		rt.Close(ctx)
 		return nil, fmt.Errorf("loading WASI: %w", err)
 	}
-	cfg := wazero.NewModuleConfig().WithName("rl").WithStartFunctions()
+	cfg := wazero.NewModuleConfig().WithName("wil").WithStartFunctions()
 	if stdin != nil {
 		cfg = cfg.WithStdin(stdin)
 	}
@@ -195,10 +195,10 @@ func (s *Session) call(name string, args ...uint64) (uint64, error) {
 	return r[0], nil
 }
 
-// invoke applies the rl procedure f to args and returns its value: the
+// invoke applies the wil procedure f to args and returns its value: the
 // arguments are pushed, then the table slot of f is called with (f, argc), as
 // a compiled call site does. It may be called from inside a Go function that
-// is itself running under an rl call (a re-entrant call).
+// is itself running under a wil call (a re-entrant call).
 func (s *Session) invoke(f uint64, args ...uint64) (uint64, error) {
 	for _, a := range args {
 		if _, err := s.call("push", a); err != nil {
@@ -219,7 +219,7 @@ func (s *Session) invoke(f uint64, args ...uint64) (uint64, error) {
 
 // collect runs a collection if the allocator has asked for one and the
 // collector is on. It is a safe point only when no Go function is running (the
-// hold) and the caller holds no rl value it has not rooted.
+// hold) and the caller holds no wil value it has not rooted.
 func (s *Session) collect() {
 	if s.ctx.Err() != nil {
 		return
@@ -832,7 +832,7 @@ func (s *Session) Loaded() []string {
  * *TrapError.
  *
  * Parameters:
- *   source (string) — rl source, at most 15872 bytes
+ *   source (string) — wil source, at most 15872 bytes
  *
  * Returns:
  *   string — the printed value, empty for an unspecified one
@@ -880,7 +880,7 @@ func (s *Session) RunMain(name string) error {
 	return s.guarded(func() error { _, err := f.Call(s.ctx); return err })
 }
 
-/** Apply calls the procedure bound to a global, from outside any rl code: a
+/** Apply calls the procedure bound to a global, from outside any wil code: a
  * host delivering an event. args builds the arguments on the call and result
  * reads the value; both are valid only inside those functions. The stack is
  * cut back afterwards, and after a trap, as for Eval.

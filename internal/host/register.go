@@ -10,11 +10,11 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-// hostErrorCode is the rl error a plain Go error becomes; its value is the
-// text of the error as an rl string.
+// hostErrorCode is the wil error a plain Go error becomes; its value is the
+// text of the error as a wil string.
 const hostErrorCode = 24
 
 // runtimeOf lets modules.Call reach the session's runtime.
@@ -23,7 +23,7 @@ type runtimeOf struct{ s *Session }
 func (r runtimeOf) Call(name string, args ...uint64) (uint64, error) {
 	w, err := r.s.call(name, args...)
 	if err != nil {
-		// a trap inside the runtime (out of memory, say) keeps its rl code
+		// a trap inside the runtime (out of memory, say) keeps its wil code
 		// when a Go function returns it
 		if code, _ := r.s.call("err_code"); code != 0 {
 			return 0, r.s.trapped(err)
@@ -185,7 +185,7 @@ func (s *Session) Register(m modules.Module) error {
 		if err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
-		b := s.rt.NewHostModuleBuilder("rlhost." + m.Name)
+		b := s.rt.NewHostModuleBuilder("wilhost." + m.Name)
 		for i, e := range entries {
 			b.NewFunctionBuilder().
 				WithGoModuleFunction(s.hostFunction(m.Name, e),
@@ -195,7 +195,7 @@ func (s *Session) Register(m modules.Module) error {
 		if _, err := b.Instantiate(s.ctx); err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
-		glue := glueModule("rlhost."+m.Name, n, uint32(first))
+		glue := glueModule("wilhost."+m.Name, n, uint32(first))
 		if _, err := s.rt.InstantiateWithConfig(s.ctx, glue, wazero.NewModuleConfig().WithName("glue."+m.Name).WithStartFunctions()); err != nil {
 			return fmt.Errorf("registering %s: %w", m.Name, err)
 		}
@@ -273,11 +273,11 @@ func (s *Session) genericOf(m modules.Module, generic string) (string, int, erro
 }
 
 // callGeneric finds the method of the qualified generic for the type of
-// words[0] and calls it with all the words. A trap in rl code, or no method
-// (error 22), comes back as an *modules.RLError that carries the trap.
+// words[0] and calls it with all the words. A trap in wil code, or no method
+// (error 22), comes back as an *modules.WILError that carries the trap.
 func (s *Session) callGeneric(generic string, words ...uint64) (uint64, error) {
 	if len(words) == 0 {
-		return 0, &modules.RLError{Code: 7}
+		return 0, &modules.WILError{Code: 7}
 	}
 	g, err := s.internName(generic)
 	if err != nil {
@@ -307,12 +307,12 @@ func (s *Session) dispatcher(generic string) modules.Func {
 	}
 }
 
-// trapped makes the *modules.RLError of a trap in rl code: the code and value
+// trapped makes the *modules.WILError of a trap in wil code: the code and value
 // the runtime holds, and the trap itself, which the host raises again.
 func (s *Session) trapped(err error) error {
 	code, _ := s.call("err_code")
 	val, _ := s.call("err_value")
-	return &modules.RLError{Code: int(code), Value: modules.NewCall(runtimeOf{s}).Arg(val), Cause: err}
+	return &modules.WILError{Code: int(code), Value: modules.NewCall(runtimeOf{s}).Arg(val), Cause: err}
 }
 
 /** Provides says whether a virtual module of that name is registered.
@@ -326,7 +326,7 @@ func (s *Session) Provides(name string) bool {
 }
 
 // hostFunction is what a table slot of a virtual export runs: (self argc) ->
-// value. The arguments are on the rl stack, first one deepest. They stay there,
+// value. The arguments are on the wil stack, first one deepest. They stay there,
 // rooted, while the Go function runs, and every value it builds is pushed too;
 // the stack is cut back to what it was below the arguments when it returns.
 func (s *Session) hostFunction(module string, e modules.Export) api.GoModuleFunc {
@@ -372,25 +372,25 @@ func (s *Session) hostFunction(module string, e modules.Export) api.GoModuleFunc
 	}
 }
 
-// raise turns the error of a Go function into an rl error and traps. It does
+// raise turns the error of a Go function into a wil error and traps. It does
 // not return.
 func (s *Session) raise(err error) {
 	code, value := uint64(hostErrorCode), uint64(34)
-	var rl *modules.RLError
-	if errors.As(err, &rl) && rl.Cause != nil {
-		panic(rl.Cause) // a trap from rl code called by Go: already raised and reported
+	var wil *modules.WILError
+	if errors.As(err, &wil) && wil.Cause != nil {
+		panic(wil.Cause) // a trap from wil code called by Go: already raised and reported
 	}
-	if errors.As(err, &rl) {
-		code, value = uint64(rl.Code), rl.Value.Word()
+	if errors.As(err, &wil) {
+		code, value = uint64(wil.Code), wil.Value.Word()
 	} else if msg, merr := modules.NewCall(runtimeOf{s}).String(err.Error()); merr == nil {
-		value = msg.Word() // the text of a plain error, as an rl string
+		value = msg.Word() // the text of a plain error, as a wil string
 	}
 	_, trap := s.call("raise", code, value)
 	panic(trap)
 }
 
 // glueModule encodes the Wasm module of a registration: it imports the table
-// of the runtime ("rl", "table") and n host functions (host, f0 .. fn-1) of
+// of the runtime ("wil", "table") and n host functions (host, f0 .. fn-1) of
 // type (i64 i32) -> i64, and its element segment puts the functions in slots
 // first, first+1, and so on. It has no code and no start function.
 func glueModule(host string, n int, first uint32) []byte {
@@ -408,7 +408,7 @@ func glueModule(host string, n int, first uint32) []byte {
 	section(1, []byte{1, 0x60, 2, 0x7E, 0x7F, 1, 0x7E})
 	// imports: the table, then the functions
 	imp := uleb(uint32(n + 1))
-	imp = name(imp, "rl")
+	imp = name(imp, "wil")
 	imp = name(imp, "table")
 	imp = append(imp, 0x01, 0x70, 0x00)
 	imp = append(imp, uleb(8192)...)
@@ -430,12 +430,12 @@ func glueModule(host string, n int, first uint32) []byte {
 	return out
 }
 
-// invokeModule encodes the small Wasm module that lets Go call an rl
+// invokeModule encodes the small Wasm module that lets Go call a wil
 // procedure: it imports the table and code_of from the runtime and exports
 // invoke(f, argc) -> value, which is what a compiled call site does, a
 // call_indirect through slot code_of(f) with (f, argc). The caller has pushed
 // the arguments, and the callee removes them (CONTRACT.md, "Calling
-// procedures"). It is how Call.CallGeneric re-enters rl from a Go function.
+// procedures"). It is how Call.CallGeneric re-enters wil from a Go function.
 func invokeModule() []byte {
 	out := []byte{0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00}
 	section := func(id byte, body []byte) {
@@ -450,11 +450,11 @@ func invokeModule() []byte {
 	// types: 0 is (i64 i32) -> i64, 1 is (i64) -> i32
 	section(1, []byte{2, 0x60, 2, 0x7E, 0x7F, 1, 0x7E, 0x60, 1, 0x7E, 1, 0x7F})
 	imp := uleb(2)
-	imp = name(imp, "rl")
+	imp = name(imp, "wil")
 	imp = name(imp, "table")
 	imp = append(imp, 0x01, 0x70, 0x00)
 	imp = append(imp, uleb(8192)...)
-	imp = name(imp, "rl")
+	imp = name(imp, "wil")
 	imp = name(imp, "code_of")
 	imp = append(imp, 0x00, 0x01)
 	section(2, imp)

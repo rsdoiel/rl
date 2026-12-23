@@ -1,6 +1,6 @@
 ; Helpers for the compiler. Every global of the compiler begins with
 ; "c:", because a program's macros are installed in the same environment.
-; rl has no quote shorthand, and a macro body may use only primitives and
+; wil has no quote shorthand, and a macro body may use only primitives and
 ; macros.
 
 (define-macro (c:cond .
@@ -19,7 +19,7 @@
 (define-macro (c:or a b) (list (quote if) a #t b))
 
 ; Reject the program: write the form to standard error, then trap with the
-; reason, so that standard error ends "FORMrl error 1: REASON".
+; reason, so that standard error ends "FORMwil error 1: REASON".
 (define (c:fail form reason)
   (write-error form)
   (car reason))

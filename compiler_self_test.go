@@ -1,19 +1,19 @@
-package rl_test
+package wil_test
 
 import (
 	"os"
 	"testing"
 	"time"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 )
 
 // TestCompilerSelf compiles the compiler (passes 1 to 3, by way of WAT), runs
 // the module on the compiler's source and compares what it gives with what the
 // seed gives. It is slow: see "make self".
 func TestCompilerSelf(t *testing.T) {
-	if os.Getenv("RL_SELF") == "" {
-		t.Skip("set RL_SELF=1 to compile the compiler with itself")
+	if os.Getenv("WIL_SELF") == "" {
+		t.Skip("set WIL_SELF=1 to compile the compiler with itself")
 	}
 	seed := seedModule(t)
 	runtime := runtimeModule(t)

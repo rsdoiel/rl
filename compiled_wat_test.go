@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 // A printer from what pass 3 gives to WAT, so that generated code can be run
 // before there is an encoder, and the encoder checked against it later.
@@ -16,7 +16,7 @@ type sexp struct {
 	list []sexp
 }
 
-// readSexps reads every list in what rl's write printed. A string is read into
+// readSexps reads every list in what wil's write printed. A string is read into
 // an atom holding its bytes, with the escapes write prints undone.
 func readSexps(t *testing.T, text string) []sexp {
 	t.Helper()
@@ -165,13 +165,13 @@ func moduleWat(t *testing.T, parts []sexp) string {
 	var w strings.Builder
 	w.WriteString(`(module
 (type $proc (func (param i64 i32) (result i64)))
-(import "rl" "memory" (memory 2))
-(import "rl" "table" (table 8192 funcref))
-(import "rl" "code_base" (global i32))
+(import "wil" "memory" (memory 2))
+(import "wil" "table" (table 8192 funcref))
+(import "wil" "code_base" (global i32))
 `)
 	for _, f := range strings.Split(imports, ",") {
 		field := strings.Fields(f)
-		fmt.Fprintf(&w, `(import "rl" "%s" (func $%s (param%s)`, field[0], field[0],
+		fmt.Fprintf(&w, `(import "wil" "%s" (func $%s (param%s)`, field[0], field[0],
 			watTypes(field[1]))
 		if field[2] != "-" {
 			fmt.Fprintf(&w, " (result%s)", watTypes(field[2]))

@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"os/exec"
@@ -6,7 +6,7 @@ import (
 )
 
 // TestEmbedFromAnotherModule builds and runs testdata/embedder, a separate Go
-// module that imports rl through a replace, so the public API is what an
+// module that imports wil through a replace, so the public API is what an
 // embedder sees and nothing internal is reachable.
 func TestEmbedFromAnotherModule(t *testing.T) {
 	cmd := exec.Command("go", "run", ".")

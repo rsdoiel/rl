@@ -1,4 +1,4 @@
-// Package rl embeds Robert's Lisp in a Go program, as one embeds Lua.
+// Package wil embeds WAT Implemented Lisp in a Go program, as one embeds Lua.
 //
 // A Session is one runtime with modules loaded into it. A new Session is
 // default-deny: it has the modules that reach nothing outside it (Strings,
@@ -6,12 +6,12 @@
 // nothing else. The embedder opts in to the rest (WithOs, WithStandard) and
 // registers modules of its own.
 //
-//	s, err := rl.New(ctx, rl.WithStreams(nil, os.Stdout, os.Stderr))
+//	s, err := wil.New(ctx, wil.WithStreams(nil, os.Stdout, os.Stderr))
 //	if err != nil { ... }
 //	defer s.Close()
 //	err = s.LoadSource("Hello", `(module Hello (export main) (define (main) (write-string "hi\n")))`)
 //	err = s.Run("Hello")
-package rl
+package wil
 
 import (
 	"context"
@@ -21,10 +21,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/imports"
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/imports"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // config is what the options set.
@@ -47,7 +47,7 @@ type Option func(*config)
  * in order on one stream. Without it, input is empty and output is discarded.
  *
  * Example:
- *   s, err := rl.New(ctx, rl.WithStreams(os.Stdin, os.Stdout, os.Stderr))
+ *   s, err := wil.New(ctx, wil.WithStreams(os.Stdin, os.Stdout, os.Stderr))
  */
 func WithStreams(stdin io.Reader, stdout, stderr io.Writer) Option {
 	return func(c *config) { c.stdin, c.stdout, c.stderr, c.streams = stdin, stdout, stderr, true }
@@ -57,29 +57,29 @@ func WithStreams(stdin io.Reader, stdout, stderr io.Writer) Option {
  * arguments and exit. args is what Os.args gives until Run gives others.
  *
  * Example:
- *   s, err := rl.New(ctx, rl.WithOs("-v", "file.txt"))
+ *   s, err := wil.New(ctx, wil.WithOs("-v", "file.txt"))
  */
 func WithOs(args ...string) Option {
 	return func(c *config) { c.os, c.args = true, args }
 }
 
 /** WithStandard is the full-power preset for an embedder whose program is
- * written in rl: Os with the process's own arguments, and the process's
+ * written in wil: Os with the process's own arguments, and the process's
  * standard streams unless WithStreams says others.
  *
  * Example:
- *   s, err := rl.New(ctx, rl.WithStandard())
+ *   s, err := wil.New(ctx, wil.WithStandard())
  */
 func WithStandard() Option {
 	return func(c *config) { c.standard = true }
 }
 
 /** WithMemoryLimit caps the session's memory at pages of 64 KiB. A program that
- * needs more gets rl error 16 (out of memory). The runtime needs a few pages
+ * needs more gets wil error 16 (out of memory). The runtime needs a few pages
  * of its own, so a limit below about 16 pages (1 MiB) may refuse to start.
  *
  * Example:
- *   s, err := rl.New(ctx, rl.WithMemoryLimit(1024)) // 64 MiB
+ *   s, err := wil.New(ctx, wil.WithMemoryLimit(1024)) // 64 MiB
  */
 func WithMemoryLimit(pages int) Option {
 	return func(c *config) { c.pages = uint32(max(pages, 0)) }
@@ -121,7 +121,7 @@ type Session struct {
  * program when it is done.
  *
  * Example:
- *   s, err := rl.New(ctx, rl.WithStreams(nil, os.Stdout, os.Stderr))
+ *   s, err := wil.New(ctx, wil.WithStreams(nil, os.Stdout, os.Stderr))
  *   defer s.Close()
  */
 func New(ctx context.Context, opts ...Option) (*Session, error) {
@@ -168,7 +168,7 @@ func (s *Session) register(m modules.Module) error {
  * loaded, and a name that is registered or loaded cannot be used again.
  *
  * Example:
- *   err := s.Register(rl.Module{Name: "Page", Exports: ...})
+ *   err := s.Register(wil.Module{Name: "Page", Exports: ...})
  */
 func (s *Session) Register(m Module) error { return s.register(m.internal()) }
 
@@ -242,7 +242,7 @@ func (s *Session) symbolsFor(src []byte) ([]byte, error) {
 	return out, nil
 }
 
-/** Load loads a compiled module, the pair rl build writes: its imports must be
+/** Load loads a compiled module, the pair wil build writes: its imports must be
  * provided or loaded already.
  *
  * Example:

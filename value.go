@@ -1,7 +1,7 @@
-package rl
+package wil
 
 import (
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // Kind says what a Value is.
@@ -26,7 +26,7 @@ var kindNames = [...]string{"other", "int", "bool", "nil", "unspecified", "strin
 
 func (k Kind) String() string { return kindNames[k] }
 
-/** Value is an rl value as a Go function sees it. It is valid only until the
+/** Value is a wil value as a Go function sees it. It is valid only until the
  * function that received it returns. The zero Value is unspecified.
  */
 type Value struct{ v modules.Value }
@@ -34,7 +34,7 @@ type Value struct{ v modules.Value }
 // Kind says what the value is.
 func (v Value) Kind() Kind { return Kind(v.v.Kind()) }
 
-/** Int gives a fixnum; any other kind is rl error 11. */
+/** Int gives a fixnum; any other kind is wil error 11. */
 func (v Value) Int() (int64, error) { n, err := v.v.Int(); return n, wrapErr(err) }
 
 // Bool gives a boolean.
@@ -97,7 +97,7 @@ func unwrapValues(vals []Value) []modules.Value {
  */
 type Call struct{ c *modules.Call }
 
-// Int makes a fixnum; a number outside 63 bits is rl error 3.
+// Int makes a fixnum; a number outside 63 bits is wil error 3.
 func (c *Call) Int(n int64) (Value, error) { v, err := c.c.Int(n); return Value{v}, wrapErr(err) }
 
 // Bool makes a boolean.
@@ -109,7 +109,7 @@ func (c *Call) Nil() Value { return Value{c.c.Nil()} }
 // Unspecified makes the unspecified value, which is what the zero Value is.
 func (c *Call) Unspecified() Value { return Value{c.c.Unspecified()} }
 
-// Symbol makes the interned symbol of a name; an empty name is rl error 12.
+// Symbol makes the interned symbol of a name; an empty name is wil error 12.
 func (c *Call) Symbol(name string) (Value, error) {
 	v, err := c.c.Symbol(name)
 	return Value{v}, wrapErr(err)
@@ -136,9 +136,9 @@ func (c *Call) MakeRecord(typeName string, fields ...Value) (Value, error) {
 	return Value{v}, wrapErr(err)
 }
 
-/** CallGeneric calls the receiver's method of a generic, as a call site in rl
+/** CallGeneric calls the receiver's method of a generic, as a call site in wil
  * would: name is qualified (Io.write) and the receiver is the first argument.
- * A failure of the called code is an *RLError.
+ * A failure of the called code is an *WILError.
  */
 func (c *Call) CallGeneric(name string, receiver Value, args ...Value) (Value, error) {
 	v, err := c.c.CallGeneric(name, receiver.v, unwrapValues(args)...)

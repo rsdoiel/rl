@@ -4,7 +4,7 @@
 ; of funcs, and start, is (nlocals instruction ...). Instructions are named as
 ; in WAT; (if type then else) and (loop body) hold lists. A value is i64 and a raw
 ; number, such as a count or an offset, is i32. (i64.fix n) is the
-; constant for the fixnum n, which rl cannot compute for every n.
+; constant for the fixnum n, which wil cannot compute for every n.
 ;
 ; The rules ("Compiled modules" in the contract): a value that could
 ; be lost is pushed on the explicit stack; the arguments of a call are pushed
@@ -14,7 +14,7 @@
 
 (define c:depth 0)
 (define c:next 0) ; the next free Wasm local
-(define c:base 0) ; the Wasm local that holds rl local 0
+(define c:base 0) ; the Wasm local that holds wil local 0
 (define c:names (quote ()))
 (define c:cells (quote ())) ; the globals, in order
 (define c:code-global 0) ; the global that holds the first table slot
@@ -421,7 +421,7 @@
                                                (c:op1 (quote br) 1))
                                        (quote ()))))))))
 
-; the parameters, rl locals i up to total
+; the parameters, wil locals i up to total
 (define (c:pop-params n)
   (c:append-map (lambda (i) (append (c:call (quote pop)) (c:set (+ 1 (- n i)))))
                 (c:range 0 n)))

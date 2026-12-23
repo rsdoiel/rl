@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 )
 
 // importNames returns the names CONTRACT.md lets a compiled module import from
-// "rl": those in the second column of the table under "What a module
+// "wil": those in the second column of the table under "What a module
 // may import".
 func importNames(t *testing.T) map[string]bool {
 	t.Helper()
@@ -106,7 +106,7 @@ func checkImports(t *testing.T, bin []byte) {
 	}
 	for _, imp := range imports {
 		module, name, _ := strings.Cut(imp, ".")
-		if module != "rl" || !allowed[name] {
+		if module != "wil" || !allowed[name] {
 			t.Errorf("%s is not on the import list in CONTRACT.md", imp)
 		}
 	}

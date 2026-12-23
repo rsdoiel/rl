@@ -3,11 +3,11 @@ package host
 import (
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-// A Go function that is running under an rl call can call an rl procedure:
-// rl, then Go, then rl, and again to any depth. This is the
+// A Go function that is running under a wil call can call a wil procedure:
+// wil, then Go, then wil, and again to any depth. This is the
 // proof that the re-entrant call works before CallGeneric depends on it.
 func TestInvokeReentrant(t *testing.T) {
 	var s *Session
@@ -32,7 +32,7 @@ func TestInvokeReentrant(t *testing.T) {
 	if after, _ := s.call("stack_depth"); after != before {
 		t.Errorf("the stack is %d words deep after the calls, was %d", after, before)
 	}
-	// an error in the called code is an rl error, and the session goes on
+	// an error in the called code is a wil error, and the session goes on
 	wantTrap(t, s, `(Re.apply1 (lambda (x) (car x)) 1)`, 1) // car of a fixnum is error 1, as without Re
 	evalIs(t, s, "after error", `(Re.apply1 (lambda (x) (+ x 1)) 1)`, `2`)
 }

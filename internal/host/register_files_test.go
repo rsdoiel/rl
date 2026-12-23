@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
-// fileSession starts a session with the standard modules on env, as rl run
-// does, and gives a function that quotes a path in dir as an rl string.
+// fileSession starts a session with the standard modules on env, as wil run
+// does, and gives a function that quotes a path in dir as a wil string.
 func fileSession(t *testing.T, env *stdlib.Env) (*Session, func(name string) string, string) {
 	t.Helper()
 	s, err := NewSession(context.Background(), env.Stdin, env.Stdout, env.Stderr)

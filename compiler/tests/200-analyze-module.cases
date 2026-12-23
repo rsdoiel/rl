@@ -4,7 +4,7 @@
 # puts on standard error:
 #   (module name (key k) (imports (name key) ...) (exports entry ...)
 #     (own name ...) program types)
-# The keys were computed outside rl: h = (h * 257 + byte) mod 2147483647 over
+# The keys were computed outside wil: h = (h * 257 + byte) mod 2147483647 over
 # the written form (name entry ...).
 
 == an import, an export, definitions and the begin body
@@ -50,56 +50,56 @@
 == a name that is nowhere
 (module M (define x y))
 --
-yrl error 1: unknown-name
+ywil error 1: unknown-name
 
 == set! of a name that is nowhere
 (module M (begin (set! y 1)))
 --
-yrl error 1: unknown-name
+ywil error 1: unknown-name
 
 == an import not listed
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (define x Files.read))
 --
-Files.readrl error 1: unknown-name
+Files.readwil error 1: unknown-name
 
 == a name the import does not export
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define x Files.write))
 --
-Files.writerl error 1: unknown-name
+Files.writewil error 1: unknown-name
 
 == an export named without its module
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define x read2) (define y Filesxread))
 --
-read2rl error 1: unknown-name
+read2wil error 1: unknown-name
 
 == its own name with the module's
 (module M (define x 1) (define y M.x))
 --
-M.xrl error 1: unknown-name
+M.xwil error 1: unknown-name
 
 == set! of an imported name
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define (f) (set! Files.read 1)))
 --
-Files.readrl error 1: set-of-import
+Files.readwil error 1: set-of-import
 
 == set! of a primitive
 (module M (begin (set! car cdr)))
 --
-carrl error 1: set-of-primitive
+carwil error 1: set-of-primitive
 
 == a definition with a dot
 (module M (define Files.read 1))
 --
-Files.readrl error 1: dot-in-definition
+Files.readwil error 1: dot-in-definition
 
 == an import with no symbol file
 (module M (import Files))
 --
-Filesrl error 1: no-symbol-file
+Fileswil error 1: no-symbol-file
 
 == a private main of no arguments is one of the module's own definitions
 (module App (export run)
@@ -111,43 +111,43 @@ Filesrl error 1: no-symbol-file
 == main may not be exported
 (module M (export main) (define (main) 1))
 --
-mainrl error 1: main-exported
+mainwil error 1: main-exported
 
 == main takes no arguments
 (module M (define (main x) x))
 --
-mainrl error 1: bad-main
+mainwil error 1: bad-main
 
 == main is a procedure
 (module M (define main 5))
 --
-mainrl error 1: bad-main
+mainwil error 1: bad-main
 
 == an import the code never references
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define x 1))
 --
-Filesrl error 1: unused-import
+Fileswil error 1: unused-import
 
 == an import named only in a quoted form is not used
 (symbols Files (key 90211734) (imports) (exports (read 1)))
 (module M (import Files) (define x (quote Files.read)))
 --
-Filesrl error 1: unused-import
+Fileswil error 1: unused-import
 
 == the first of two unused imports is named
 (symbols A (key 1) (imports) (exports (f 0)))
 (symbols B (key 2) (imports) (exports (g 0)))
 (module M (import A B) (define x 1))
 --
-Arl error 1: unused-import
+Awil error 1: unused-import
 
 == one import used and one not
 (symbols A (key 1) (imports) (exports (f 0)))
 (symbols B (key 2) (imports) (exports (g 0)))
 (module M (import A B) (define x A.f))
 --
-Brl error 1: unused-import
+Bwil error 1: unused-import
 
 == a record: the descriptor is made from the qualified name and the layout key
 (module Geo (export make-Point) (record Point x y))
@@ -169,20 +169,20 @@ Brl error 1: unused-import
 (symbols Io (key 1) (imports) (exports (write 2) (other 1)) (interfaces (Writer (write 2))))
 (module Geo (import Io) (record Buf) (method Buf (Io.other b) b))
 --
-Io.otherrl error 1: unknown-method
+Io.otherwil error 1: unknown-method
 
 == a method of a module that is not imported
 (module Geo (record Buf) (method Buf (Io.write b s) s))
 --
-Io.writerl error 1: unknown-method
+Io.writewil error 1: unknown-method
 
 == a bare method that no interface of the module has
 (module Geo (record Buf) (method Buf (write b s) s))
 --
-writerl error 1: unknown-method
+writewil error 1: unknown-method
 
 == a method with the wrong number of arguments
 (symbols Io (key 1) (imports) (exports (write 2)) (interfaces (Writer (write 2))))
 (module Geo (import Io) (record Buf) (method Buf (Io.write b) b))
 --
-Io.writerl error 1: method-arity
+Io.writewil error 1: method-arity

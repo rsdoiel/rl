@@ -1,6 +1,6 @@
-// Package modules describes virtual modules: modules built into rl
+// Package modules describes virtual modules: modules built into wil
 // or into a program that embeds it, written in Go, with no .wasm file. A Module
-// is data (a name and exports) so that rl compile can read its symbol form
+// is data (a name and exports) so that wil compile can read its symbol form
 // without starting a runtime; the Go function of each export is bound when a
 // session registers the module (internal/host).
 package modules
@@ -26,7 +26,7 @@ type Export struct {
 	Argc int
 	Rest bool
 	// Fn may be nil in a registry that is only read for symbol forms, such as
-	// the one rl compile uses; a session refuses it.
+	// the one wil compile uses; a session refuses it.
 	Fn Func
 }
 
@@ -118,7 +118,7 @@ func validName(name string) bool {
  *
  * Returns:
  *   error — the name is not a module name (a capital letter, then name
- *     characters), an export name is not an rl name without a . or a leading
+ *     characters), an export name is not a wil name without a . or a leading
  *     %, an export is named twice, or an Argc is negative
  *
  * Example:

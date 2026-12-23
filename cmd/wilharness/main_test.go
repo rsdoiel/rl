@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 )
 
 func fixture(t *testing.T, cases string) (wasm, casesFile string) {

@@ -17,7 +17,7 @@ n=0
 wat2wasm --enable-tail-call testdata/calls.wat -o build/calls.wasm ||
     { echo "error: wat2wasm rejected testdata/calls.wat"; exit 1; }
 seed=(build/seed.wasm)
-calls=(--preload rl=build/runtime.wasm build/calls.wasm)
+calls=(--preload wil=build/runtime.wasm build/calls.wasm)
 module=("${seed[@]}")
 
 # check NAME PROGRAM STDOUT FIRST_STDERR_LINE ok|trap
@@ -35,12 +35,12 @@ check() {
 }
 
 check "read and write" '(write-bytevector (symbol->bytevector (read))) hello (write 42)' hello42 '' ok
-check "an error line" 'nope' '' 'rl error 5: nope' trap
+check "an error line" 'nope' '' 'wil error 5: nope' trap
 check "a long tail loop" '(define (loop n) (if (= n 0) (write 99) (loop (- n 1)))) (loop 1000000)' 99 '' ok
 # compiled code, with the runtime (the seed without _start) preloaded
 module=("${calls[@]}")
 check "compiled calls compiled" '(write (call1 add1 1))' 2 '' ok
 check "compiled, evaluated, compiled" '(write (call1 (lambda (f) (f 1)) add1))' 2 '' ok
 check "a long compiled tail loop" '(write (count 1000000))' 99 '' ok
-check "a compiled error line" '(call1 5 1)' '' 'rl error 6: 5' trap
+check "a compiled error line" '(call1 5 1)' '' 'wil error 6: 5' trap
 echo "check-wasmtime: $n passed"

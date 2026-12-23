@@ -1,8 +1,8 @@
-// Package syntax reads rl source the way a tool needs it: the forms
+// Package syntax reads wil source the way a tool needs it: the forms
 // as a tree, with the comments and the blank lines kept and every node's place
-// in the file. rl fmt, rl vet and rl test share it.
+// in the file. wil fmt, wil vet and wil test share it.
 //
-// It is not the compiler's reader. The compiler's reader (written in rl)
+// It is not the compiler's reader. The compiler's reader (written in wil)
 // throws comments away and builds values; this one builds nothing to run. It
 // reads the same text: lists in parentheses, strings in double quotes with a
 // backslash escape, atoms that end at a space, a parenthesis, a semicolon or a

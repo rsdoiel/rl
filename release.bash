@@ -2,7 +2,7 @@
 # Hand-maintained; ported from knowledge.
 
 #
-# Release script for rl on GitHub using gh cli.
+# Release script for wil on GitHub using gh cli.
 #
 # Usage: release.bash [--dry-run]
 #   --dry-run  do everything up to the prompt (notes, checksums), say what

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 const moduleSrc = `; the module

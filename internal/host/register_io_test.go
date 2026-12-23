@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // ioSession starts a session whose standard streams are in memory and that
-// the Io module uses too, as rl run does.
+// the Io module uses too, as wil run does.
 func ioSession(t *testing.T, input string, extra ...modules.Module) (*Session, *bytes.Buffer, *bytes.Buffer, []modules.Module) {
 	t.Helper()
 	var out, errs bytes.Buffer

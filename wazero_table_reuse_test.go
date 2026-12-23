@@ -1,4 +1,4 @@
-package rl
+package wil
 
 // A spike for unloading modules: can a module whose functions sit in the
 // runtime's shared function table be closed, can its slots be given to another
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 )
@@ -28,7 +28,7 @@ const spikeRuntime = `(module
 // instantiated; the function returns v
 func spikeModule(v string) string {
 	return `(module
-  (import "rl" "table" (table 16 funcref))
+  (import "wil" "table" (table 16 funcref))
   (func $f (result i32) i32.const ` + v + `)
   (elem (i32.const 3) $f))`
 }
@@ -47,7 +47,7 @@ func TestWazeroClosedModuleSlotsCanBeReused(t *testing.T) {
 	ctx := context.Background()
 	rt := wazero.NewRuntime(ctx)
 	defer rt.Close(ctx)
-	rtm, err := rt.InstantiateWithConfig(ctx, asm(spikeRuntime), wazero.NewModuleConfig().WithName("rl"))
+	rtm, err := rt.InstantiateWithConfig(ctx, asm(spikeRuntime), wazero.NewModuleConfig().WithName("wil"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,12 +119,12 @@ func TestWazeroClosedModuleGlobalAfterClose(t *testing.T) {
 	ctx := context.Background()
 	rt := wazero.NewRuntime(ctx)
 	defer rt.Close(ctx)
-	rtm, err := rt.InstantiateWithConfig(ctx, mustAsm(t, spikeRuntime), wazero.NewModuleConfig().WithName("rl"))
+	rtm, err := rt.InstantiateWithConfig(ctx, mustAsm(t, spikeRuntime), wazero.NewModuleConfig().WithName("wil"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, err := rt.InstantiateWithConfig(ctx, mustAsm(t, `(module
-  (import "rl" "table" (table 16 funcref))
+  (import "wil" "table" (table 16 funcref))
   (global $g (mut i32) (i32.const 7))
   (func $f (result i32) global.get $g)
   (elem (i32.const 3) $f))`), wazero.NewModuleConfig().WithName("g"))

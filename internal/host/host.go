@@ -1,4 +1,4 @@
-// Package host compiles and runs rl programs with wazero. It embeds
+// Package host compiles and runs wil programs with wazero. It embeds
 // the runtime and the compiler, which "make" builds into wasm/ first.
 package host
 
@@ -43,7 +43,7 @@ type CompileError struct{ Message string }
  *   string — the message
  *
  * Example:
- *   s := (&CompileError{Message: "rl error 1: 5"}).Error()
+ *   s := (&CompileError{Message: "wil error 1: 5"}).Error()
  */
 func (e *CompileError) Error() string {
 	return strings.ReplaceAll(strings.TrimSpace(e.Message), "\n", " ")
@@ -52,9 +52,9 @@ func (e *CompileError) Error() string {
 /** TrapError says a running program trapped.
  *
  * Parameters:
- *   Reported (bool) — the runtime already wrote an "rl error" line
+ *   Reported (bool) — the runtime already wrote an "wil error" line
  *   Err (error) — what wazero gave
- *   Code (int) — the rl error code the runtime recorded, 0 if none (CONTRACT.md, errors)
+ *   Code (int) — the wil error code the runtime recorded, 0 if none (CONTRACT.md, errors)
  *   Message (string) — the text a virtual module's Go function failed with (error 24)
  *   Value (any) — the value of the error, converted by the session's Converter, or nil
  *
@@ -96,7 +96,7 @@ func (e *TrapError) Error() string {
  */
 func (e *TrapError) Unwrap() error { return e.Err }
 
-/** Compile compiles rl source to a WebAssembly module.
+/** Compile compiles wil source to a WebAssembly module.
  *
  * Parameters:
  *   ctx (context.Context) — cancels the run
@@ -113,7 +113,7 @@ func Compile(ctx context.Context, source []byte) ([]byte, error) {
 	return compileIn(ctx, "build", source)
 }
 
-/** CompileModule compiles rl source holding one module. The
+/** CompileModule compiles wil source holding one module. The
  * compiler writes the symbol form and then the Wasm module.
  *
  * Parameters:
@@ -169,7 +169,7 @@ func compileIn(ctx context.Context, mode string, source []byte) ([]byte, error) 
 	return stdout.Bytes(), nil
 }
 
-/** Run loads the runtime as "rl" and runs a compiled module's _start on it.
+/** Run loads the runtime as "wil" and runs a compiled module's _start on it.
  * The program's first read takes all of stdin.
  *
  * Parameters:
@@ -195,7 +195,7 @@ func Run(ctx context.Context, module []byte, stdin io.Reader, stdout, stderr io.
 	}
 	// the runtime does the reading and writing, so the streams are its own
 	runtime, err := rt.InstantiateWithConfig(ctx, runtimeWasm, wazero.NewModuleConfig().
-		WithName("rl").WithStartFunctions().
+		WithName("wil").WithStartFunctions().
 		WithStdin(stdin).WithStdout(stdout).WithStderr(stderr))
 	if err != nil {
 		return fmt.Errorf("loading the runtime: %w", err)

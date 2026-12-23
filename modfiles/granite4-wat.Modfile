@@ -1,4 +1,4 @@
-# granite4-wat: granite4:latest plus the rl WAT system prompt. Build: ollama create granite4-wat -f granite4-wat.Modfile
+# granite4-wat: granite4:latest plus the wil WAT system prompt. Build: ollama create granite4-wat -f granite4-wat.Modfile
 # tools/calibrate.py overrides temperature, seed, num_ctx and num_predict per request, so only SYSTEM differs from the base model.
 FROM granite4:latest
 

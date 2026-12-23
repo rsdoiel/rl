@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// HasMain reads modules whose code makes tail calls: rl build refused every
+// HasMain reads modules whose code makes tail calls: wil build refused every
 // program with a tail call ("tail-call is disabled") until HasMain used the
 // same features as the other runtimes.
 func TestHasMainReadsTailCalls(t *testing.T) {

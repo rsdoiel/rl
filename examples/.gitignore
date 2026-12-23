@@ -1,4 +1,4 @@
-# Written by rl compile and rl build.
+# Written by wil compile and wil build.
 *.symb
 *.wasm
 /hello-app/

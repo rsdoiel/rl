@@ -10,7 +10,7 @@ import (
 	"github.com/tetratelabs/wazero/api"
 )
 
-// Runtime is what a Call needs of the rl runtime: its exports and its memory.
+// Runtime is what a Call needs of the wil runtime: its exports and its memory.
 // internal/host's Session provides it.
 type Runtime interface {
 	// Call runs an export of the runtime module.
@@ -22,7 +22,7 @@ type Runtime interface {
 	Type(name string) (descriptor uint64, fields int, ok bool)
 	// CallGeneric finds the receiver's method of the qualified generic and
 	// calls it with the receiver and the rest, giving its value. An error is
-	// an *RLError; one from rl code carries the trap (RLError.Cause).
+	// an *WILError; one from wil code carries the trap (WILError.Cause).
 	CallGeneric(generic string, words ...uint64) (uint64, error)
 	// HasMethod says whether the receiver has a method of the generic.
 	HasMethod(generic string, receiver uint64) (bool, error)
@@ -70,20 +70,20 @@ const (
 	wUnspecified = 34
 )
 
-// RLError is an error of the rl runtime: a code and the value it carries
+// WILError is an error of the wil runtime: a code and the value it carries
 // (CONTRACT.md, errors). A Go function that returns one, or an error wrapping
-// one, raises that rl error in the program.
-type RLError struct {
+// one, raises that wil error in the program.
+type WILError struct {
 	Code  int
 	Value Value // the zero Value stands for unspecified
 	// Cause is the trap that raised the error when it came out of a call into
-	// rl made by a Go function (Call.CallGeneric). The host raises that trap
+	// wil made by a Go function (Call.CallGeneric). The host raises that trap
 	// again instead of making a new one, so the error is reported once and
 	// keeps its code and value. Go code leaves it alone.
 	Cause error
 }
 
-func (e *RLError) Error() string { return "rl error " + strconv.Itoa(e.Code) }
+func (e *WILError) Error() string { return "wil error " + strconv.Itoa(e.Code) }
 
 // word is the value as a runtime word; the zero Value is unspecified.
 func (v Value) word() uint64 {
@@ -96,21 +96,21 @@ func (v Value) word() uint64 {
 // Word gives a Value's runtime word, which internal/host puts on the stack.
 func (v Value) Word() uint64 { return v.word() }
 
-/** Errno makes the rl error 21, input or output failed, from a Go error. The
+/** Errno makes the wil error 21, input or output failed, from a Go error. The
  * value is the errno when err holds one, unspecified otherwise.
  *
  * Example:
  *   return Value{}, modules.Errno(err)
  */
-func Errno(err error) *RLError {
+func Errno(err error) *WILError {
 	var en syscall.Errno
 	if errors.As(err, &en) {
-		return &RLError{Code: 21, Value: Value{w: uint64(en)<<1 | 1}}
+		return &WILError{Code: 21, Value: Value{w: uint64(en)<<1 | 1}}
 	}
-	return &RLError{Code: 21}
+	return &WILError{Code: 21}
 }
 
-// Value is an rl value as a Go function sees it. It is valid only until the
+// Value is a wil value as a Go function sees it. It is valid only until the
 // function returns: it is rooted by the call that made it, and the call lets
 // go of it afterwards. The zero Value is unspecified.
 type Value struct {
@@ -194,13 +194,13 @@ func (v Value) Kind() Kind {
 	return Other
 }
 
-func (v Value) wrong() error { return &RLError{Code: 11, Value: v} }
+func (v Value) wrong() error { return &WILError{Code: 11, Value: v} }
 
 /** Int gives a fixnum.
  *
  * Returns:
  *   int64 — the number
- *   error — an *RLError, code 11, when the value is not a fixnum
+ *   error — an *WILError, code 11, when the value is not a fixnum
  *
  * Example:
  *   n, err := args[0].Int()
@@ -252,7 +252,7 @@ func (v Value) SymbolName() (string, error) {
  *
  * Returns:
  *   []Value — the elements
- *   error — an *RLError, code 10, unless a proper list
+ *   error — an *WILError, code 10, unless a proper list
  *
  * Example:
  *   items, err := args[0].List()
@@ -262,7 +262,7 @@ func (v Value) List() ([]Value, error) {
 	p := v.word()
 	for n := 0; p != wNil; n++ {
 		if p&7 != 4 || n > maxLen {
-			return nil, &RLError{Code: 10, Value: v}
+			return nil, &WILError{Code: 10, Value: v}
 		}
 		addr := uint32(p) - 4
 		car, ok1 := v.c.mem.ReadUint64Le(addr)
@@ -279,13 +279,13 @@ func (v Value) List() ([]Value, error) {
 // Int makes a fixnum; a number outside 63 bits is code 3.
 func (c *Call) Int(n int64) (Value, error) {
 	if n < -1<<62 || n >= 1<<62 {
-		return Value{}, &RLError{Code: 3}
+		return Value{}, &WILError{Code: 3}
 	}
 	return Value{w: uint64(n)<<1 | 1, c: c}, nil
 }
 
 // Root keeps a word a Go function got from the runtime, such as the result of
-// a call into rl, on the stack until the call returns, and gives it as a Value.
+// a call into wil, on the stack until the call returns, and gives it as a Value.
 func (c *Call) Root(w uint64) (Value, error) { return c.root(w) }
 
 // Bool makes #t or #f.
@@ -311,10 +311,10 @@ func (c *Call) Unspecified() Value { return Value{w: wUnspecified, c: c} }
  */
 func (c *Call) String(s string) (Value, error) {
 	if !utf8.ValidString(s) {
-		return Value{}, &RLError{Code: 13}
+		return Value{}, &WILError{Code: 13}
 	}
 	if len(s) > maxLen {
-		return Value{}, &RLError{Code: 12}
+		return Value{}, &WILError{Code: 12}
 	}
 	if len(s) <= outsize {
 		return c.makeString(s)
@@ -357,7 +357,7 @@ func (c *Call) makeString(s string) (Value, error) {
 // Bytes makes a bytevector holding a copy of b.
 func (c *Call) Bytes(b []byte) (Value, error) {
 	if len(b) > maxLen {
-		return Value{}, &RLError{Code: 12}
+		return Value{}, &WILError{Code: 12}
 	}
 	w, err := c.rt.Call("make_bytevector", uint64(len(b))<<1|1, 1)
 	if err != nil {
@@ -392,7 +392,7 @@ const recordFieldsAt = 16
  *
  * Returns:
  *   string — the name
- *   error — an *RLError, code 11, unless the value is a record
+ *   error — an *WILError, code 11, unless the value is a record
  *
  * Example:
  *   name, err := args[0].TypeName()
@@ -418,7 +418,7 @@ func (v Value) TypeName() (string, error) {
  *
  * Returns:
  *   Value — the field
- *   error — an *RLError: code 11 unless the value is a record, code 12 for an
+ *   error — an *WILError: code 11 unless the value is a record, code 12 for an
  *     index outside the record
  *
  * Example:
@@ -430,7 +430,7 @@ func (v Value) Field(i int) (Value, error) {
 	}
 	_, n, addr, _ := v.header()
 	if i < 0 || i >= int(n) {
-		return Value{}, &RLError{Code: 12, Value: v}
+		return Value{}, &WILError{Code: 12, Value: v}
 	}
 	w, ok := v.c.mem.ReadUint64Le(addr + recordFieldsAt + 8*uint32(i))
 	if !ok {
@@ -444,7 +444,7 @@ func (v Value) Field(i int) (Value, error) {
  *
  * Returns:
  *   Value — the record, rooted until the call returns
- *   error — an *RLError, code 12, when the count is wrong; a plain error for
+ *   error — an *WILError, code 12, when the count is wrong; a plain error for
  *     a type that is not registered
  *
  * Example:
@@ -456,7 +456,7 @@ func (c *Call) MakeRecord(typeName string, fields ...Value) (Value, error) {
 		return Value{}, fmt.Errorf("the record type %s is not registered", typeName)
 	}
 	if len(fields) != n {
-		return Value{}, &RLError{Code: 12}
+		return Value{}, &WILError{Code: 12}
 	}
 	w, err := c.rt.Call("make_record", desc, uint64(n)<<1|1)
 	if err != nil {
@@ -477,12 +477,12 @@ func (c *Call) MakeRecord(typeName string, fields ...Value) (Value, error) {
 /** CallGeneric calls a generic procedure by its qualified name, such as
  * Io.write, on a receiver: the receiver's type is looked up, its method found
  * and called with the receiver and args. This is how a Go function calls back
- * into rl; it can call a program's own record's method as well as a virtual
+ * into wil; it can call a program's own record's method as well as a virtual
  * one's. The result is rooted until the call returns.
  *
  * Returns:
  *   Value — what the method gave
- *   error — an *RLError: 22 when the receiver has no method (23 for a stale
+ *   error — an *WILError: 22 when the receiver has no method (23 for a stale
  *     record), or whatever the method raised. Return it unchanged.
  *
  * Example:
@@ -520,7 +520,7 @@ func (c *Call) HasMethod(name string, receiver Value) (bool, error) {
  */
 func (c *Call) Symbol(name string) (Value, error) {
 	if name == "" || len(name) > outsize {
-		return Value{}, &RLError{Code: 12}
+		return Value{}, &WILError{Code: 12}
 	}
 	w, err := c.rt.Intern(name)
 	if err != nil {

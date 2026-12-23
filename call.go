@@ -1,15 +1,15 @@
-package rl
+package wil
 
 import (
 	"fmt"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-/** Symbol is an rl symbol as Session.Call takes and gives it. */
+/** Symbol is a wil symbol as Session.Call takes and gives it. */
 type Symbol string
 
-/** Record is an rl record as Session.Call takes and gives it: a copy of its
+/** Record is a wil record as Session.Call takes and gives it: a copy of its
  * type name and fields. A Record that goes in makes a new record of that type,
  * so what the called code changes in it does not reach the Record the host
  * holds.
@@ -24,10 +24,10 @@ type Record struct {
 }
 
 func unsupported(x any) error {
-	return &RLError{Code: 11, Message: fmt.Sprintf("the Go value %T cannot go into rl", x)}
+	return &WILError{Code: 11, Message: fmt.Sprintf("the Go value %T cannot go into wil", x)}
 }
 
-// toValue builds the rl value of a Go one.
+// toValue builds the wil value of a Go one.
 func toValue(c *Call, x any) (Value, error) {
 	switch x := x.(type) {
 	case nil:
@@ -72,7 +72,7 @@ func toValues(c *Call, xs []any) ([]Value, error) {
 	return vals, nil
 }
 
-// fromValue reads the Go value of an rl one: a procedure, or a pair that does
+// fromValue reads the Go value of a wil one: a procedure, or a pair that does
 // not end a list, is error 11.
 func fromValue(v Value) (any, error) {
 	switch v.Kind() {
@@ -124,21 +124,21 @@ func fromValue(v Value) (any, error) {
 		}
 		return rec, nil
 	}
-	return nil, &RLError{Code: 11, Message: "a " + v.Kind().String() + " cannot leave rl"}
+	return nil, &WILError{Code: 11, Message: "a " + v.Kind().String() + " cannot leave wil"}
 }
 
-/** Call calls an exported procedure from outside any rl code, as a host
+/** Call calls an exported procedure from outside any wil code, as a host
  * delivers an event: Call("Page.render", doc) or Call("Top.run"). A generic of
  * an interface is an exported dispatcher, so Call("Io.write", w, "text") finds
- * the receiver's method as a call site in rl does.
+ * the receiver's method as a call site in wil does.
  *
  * Arguments and the result are Go values: nil (unspecified), bool, int, int64,
  * string, []byte, []any (a list; the empty list is []any{}), Symbol and
- * Record. A procedure cannot leave rl. A Record is a copy (see Record).
+ * Record. A procedure cannot leave wil. A Record is a copy (see Record).
  *
  * Returns:
  *   any — the value, as above
- *   error — an *RLError for an argument or result that does not convert, a
+ *   error — an *WILError for an argument or result that does not convert, a
  *     *TrapError if the called code trapped
  *
  * Example:

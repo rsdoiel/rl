@@ -64,7 +64,7 @@ type probe struct {
 // isAt says whether a function is a collection point (mod is nil when the
 // listener is being made, before the module has a name).
 func (p *probe) isAt(def api.FunctionDefinition, mod api.Module) bool {
-	name := strings.TrimPrefix(def.DebugName(), "rl.")
+	name := strings.TrimPrefix(def.DebugName(), "wil.")
 	name = strings.TrimPrefix(name, ".")
 	for _, a := range p.at {
 		if name == a {
@@ -95,7 +95,7 @@ func chainOf(it experimental.StackIterator, depth int) string {
 	var names []string
 	for i := 0; i < depth && it.Next(); i++ {
 		n := it.Function().Definition().DebugName()
-		n = strings.TrimPrefix(n, "rl.")
+		n = strings.TrimPrefix(n, "wil.")
 		names = append(names, n)
 	}
 	return strings.Join(names, " < ")
@@ -303,7 +303,7 @@ func runProbeWith(t *testing.T, every int, at []string, compare bool, cases []pr
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&out).WithStderr(&out))
+	m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("wil").WithStartFunctions().WithStdout(&out).WithStderr(&out))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +319,7 @@ func runProbeWith(t *testing.T, every int, at []string, compare bool, cases []pr
 		if err != nil {
 			first, _, _ := strings.Cut(err.Error(), "\n")
 			errcode, _ := m.ExportedFunction("err_code").Call(ctx)
-			failures = append(failures, fmt.Sprintf("%s: trapped (rl error %d): %s %s", c.src, errcode[0], first, strings.Join(trace(err), " | ")))
+			failures = append(failures, fmt.Sprintf("%s: trapped (wil error %d): %s %s", c.src, errcode[0], first, strings.Join(trace(err), " | ")))
 			m.ExportedFunction("stack_reset").Call(ctx, 0)
 			continue
 		}
@@ -441,7 +441,7 @@ func runCompiled(t *testing.T, every int, at []string, sweep bool, cases []probe
 			WithCoreFeatures(api.CoreFeaturesV2|experimental.CoreFeaturesTailCall))
 		wasi_snapshot_preview1.Instantiate(ctx, rt)
 		var out bytes.Buffer
-		m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&out).WithStderr(&out))
+		m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("wil").WithStartFunctions().WithStdout(&out).WithStderr(&out))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -456,7 +456,7 @@ func runCompiled(t *testing.T, every int, at []string, sweep bool, cases []probe
 			failed = true
 			first, _, _ := strings.Cut(err.Error(), "\n")
 			code, _ := m.ExportedFunction("err_code").Call(ctx)
-			failures = append(failures, fmt.Sprintf("%s: trapped (rl error %d): %s %s", c.src, code[0], first, strings.Join(trace(err), " | ")))
+			failures = append(failures, fmt.Sprintf("%s: trapped (wil error %d): %s %s", c.src, code[0], first, strings.Join(trace(err), " | ")))
 		} else if out.String() != c.want {
 			failed = true
 			failures = append(failures, fmt.Sprintf("%s: got %q, want %q", c.src, out.String(), c.want))
@@ -535,7 +535,7 @@ func TestSweepEvaluatorSteps(t *testing.T) {
 	defer rt.Close(ctx)
 	wasi_snapshot_preview1.Instantiate(ctx, rt)
 	var out bytes.Buffer
-	m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&out).WithStderr(&out))
+	m, err := rt.InstantiateWithConfig(ctx, wasm, wazero.NewModuleConfig().WithName("wil").WithStartFunctions().WithStdout(&out).WithStderr(&out))
 	if err != nil {
 		t.Fatal(err)
 	}

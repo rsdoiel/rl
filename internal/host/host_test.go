@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 )
 
 // compileAndRun compiles source and runs the module with input on standard
@@ -44,8 +44,8 @@ func TestCompileAndRun(t *testing.T) {
 func TestCompileError(t *testing.T) {
 	_, err := Compile(context.Background(), []byte("(if)"))
 	var e *CompileError
-	if !errors.As(err, &e) || !strings.Contains(e.Error(), "rl error") {
-		t.Fatalf("got %v, want a CompileError naming the rl error", err)
+	if !errors.As(err, &e) || !strings.Contains(e.Error(), "wil error") {
+		t.Fatalf("got %v, want a CompileError naming the wil error", err)
 	}
 }
 
@@ -53,12 +53,12 @@ func TestCompileError(t *testing.T) {
 func TestProgramTrap(t *testing.T) {
 	_, stderr, err := compileAndRun(t, `(car 5)`, "")
 	var e *TrapError
-	if !errors.As(err, &e) || !e.Reported || !strings.HasPrefix(stderr, "rl error 1: 5") {
+	if !errors.As(err, &e) || !e.Reported || !strings.HasPrefix(stderr, "wil error 1: 5") {
 		t.Fatalf("err %#v, stderr %q", err, stderr)
 	}
 }
 
-// A trap that is not rl's writes nothing, so the caller has to say something.
+// A trap that is not wil's writes nothing, so the caller has to say something.
 func TestUnreportedTrap(t *testing.T) {
 	if _, err := exec.LookPath("wat2wasm"); err != nil {
 		t.Skip("wat2wasm not on PATH")
@@ -104,7 +104,7 @@ func TestLongSources(t *testing.T) {
 
 // The embedded compiler, run here, compiles its own source to itself.
 func TestCompilerFixpoint(t *testing.T) {
-	files, err := filepath.Glob("../../compiler/*.rl")
+	files, err := filepath.Glob("../../compiler/*.wil")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no compiler source: %v", err)
 	}

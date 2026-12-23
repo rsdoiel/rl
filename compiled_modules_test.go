@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 // Modules compiled by all four passes and loaded into one session, as the
 // loader will do. The bytes are checked against what wat2wasm makes
@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
@@ -64,7 +64,7 @@ func newSession(t *testing.T) *session {
 	wasi_snapshot_preview1.MustInstantiate(s.ctx, s.rt)
 	var err error
 	s.runtime, err = s.rt.InstantiateWithConfig(s.ctx, runtimeModule(t),
-		wazero.NewModuleConfig().WithName("rl").WithStartFunctions().WithStdout(&s.stdout))
+		wazero.NewModuleConfig().WithName("wil").WithStartFunctions().WithStdout(&s.stdout))
 	if err != nil {
 		t.Fatal(err)
 	}

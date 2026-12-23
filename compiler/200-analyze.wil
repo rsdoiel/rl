@@ -578,7 +578,7 @@
           ((= (bytevector-u8-ref bytes i) 46) #t)
           (else (c:dot? bytes (+ i 1)))))
 
-; is name "Module.export" for one of the symbol files? rl cannot make a symbol
+; is name "Module.export" for one of the symbol files? wil cannot make a symbol
 ; from bytes, so it is the bytes that are compared.
 (define (c:imported? name files)
   (c:cond ((null? files) #f)
@@ -639,7 +639,7 @@
           (else (c:uses? file (cdr names)))))
 
 ; The interface key: a hash of the bytes of (name entry ...) as write
-; shows it. rl cannot write into a bytevector, so the bytes are taken one piece
+; shows it. wil cannot write into a bytevector, so the bytes are taken one piece
 ; at a time.
 
 (define (c:hash-byte h b) (remainder (+ (* h 257) b) 2147483647))

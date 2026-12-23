@@ -20,7 +20,7 @@
 
 (define (c:sleb n) (c:leb (bitwise-and n 127) (arithmetic-shift n -7)))
 
-; the signed LEB128 of 2n+1, which rl cannot compute for every n
+; the signed LEB128 of 2n+1, which wil cannot compute for every n
 (define (c:fix n)
   (c:leb (+ (arithmetic-shift (bitwise-and n 63) 1) 1) (arithmetic-shift n -6)))
 
@@ -118,7 +118,7 @@
 
 (define (c:import-entries imports)
   (c:append-map (lambda (import)
-                  (append (c:name (quote rl))
+                  (append (c:name (quote wil))
                           (c:name (car import))
                           (list 0)
                           (c:uleb (c:type-index (cdr import) c:types 0))))
@@ -127,14 +127,14 @@
 ; memory of 2 pages, table of 8192 funcref, and the global code_base
 (define (c:import-section)
   (c:vector (+ 3 (length c:imports))
-            (append (c:name (quote rl))
+            (append (c:name (quote wil))
                     (c:name (quote memory))
                     (list 2 0 2)
-                    (c:name (quote rl))
+                    (c:name (quote wil))
                     (c:name (quote table))
                     (list 1 112 0)
                     (c:uleb 8192)
-                    (c:name (quote rl))
+                    (c:name (quote wil))
                     (c:name (quote code_base))
                     (list 3 127 0)
                     (c:import-entries c:imports))))

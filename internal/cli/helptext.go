@@ -1,8 +1,8 @@
 package cli
 
-// helpText is the rl(1) page. Each verb and concept has a page of its own in
+// helpText is the wil(1) page. Each verb and concept has a page of its own in
 // topics.go; this one is the overview, and its EXIT STATUS shares exitGeneral
-// with rl-exit-status(7).
+// with wil-exit-status(7).
 const helpText = `---
 title: {app_name}
 section: 1
@@ -14,15 +14,15 @@ author: R. S. Doiel
 
 # NAME
 
-{app_name} - compile and run a Robert's Lisp program
+{app_name} - compile and run a WAT Implemented Lisp program
 
 # SYNOPSIS
 
-{app_name} FILE.rl
+{app_name} FILE.wil
 
-{app_name} compile Name.rl
+{app_name} compile Name.wil
 
-{app_name} build [-o DIR] Name.rl
+{app_name} build [-o DIR] Name.wil
 
 {app_name} run Name [ARG ...]
 
@@ -42,7 +42,7 @@ author: R. S. Doiel
 
 # DESCRIPTION
 
-Compiles FILE.rl to WebAssembly and runs it with wazero. Nothing else needs to
+Compiles FILE.wil to WebAssembly and runs it with wazero. Nothing else needs to
 be installed.
 
 The program's standard input, output and error are those of {app_name}. Its
@@ -73,13 +73,13 @@ run
 : run an application directory or a compiled module
 
 test
-: run the tests in Name_test.rl files
+: run the tests in Name_test.wil files
 
 vet
-: report mistakes in .rl files that are very likely wrong
+: report mistakes in .wil files that are very likely wrong
 
 fmt
-: lay out .rl files in the one rl way
+: lay out .wil files in the one wil way
 
 help
 : show this page, the list of topics (help index) or one topic's page
@@ -103,7 +103,7 @@ license
 
 # EXIT STATUS
 
-For {app_name} FILE.rl and **run**:
+For {app_name} FILE.wil and **run**:
 
 ` + exitGeneral + `
 Each verb's page gives its own codes; {app_name}-exit-status(7) has them all.

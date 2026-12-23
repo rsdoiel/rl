@@ -22,7 +22,7 @@ var errorWords = map[int]string{
 }
 
 // rejections are the reasons the compiler gives when it refuses a form. It has
-// no error primitive, so each arrives as "FORMrl error 1: REASON".
+// no error primitive, so each arrives as "FORMwil error 1: REASON".
 var rejections = map[string]bool{
 	"bad-form": true, "bad-constant": true, "define-below-top-level": true,
 	"macro-name-reused": true, "macro-defined-twice": true,
@@ -49,19 +49,19 @@ var rejections = map[string]bool{
  *   message (string) — the compiler's standard error
  *
  * Returns:
- *   string — one line; message itself, on one line, if it is not an rl error
+ *   string — one line; message itself, on one line, if it is not a wil error
  *
  * Example:
- *   compileMessage([]byte("(if)"), "(if)rl error 1: bad-form\n") // "bad form: (if)"
+ *   compileMessage([]byte("(if)"), "(if)wil error 1: bad-form\n") // "bad form: (if)"
  */
 func compileMessage(source []byte, message string) string {
 	message = strings.ReplaceAll(strings.TrimSpace(message), "\n", " ")
-	at := strings.LastIndex(message, "rl error ")
+	at := strings.LastIndex(message, "wil error ")
 	if at < 0 {
 		return message
 	}
 	form := message[:at]
-	number, value, _ := strings.Cut(message[at+len("rl error "):], ":")
+	number, value, _ := strings.Cut(message[at+len("wil error "):], ":")
 	value = strings.TrimSpace(value)
 	code, err := strconv.Atoi(number)
 	words, known := errorWords[code]
@@ -86,7 +86,7 @@ func compileMessage(source []byte, message string) string {
 }
 
 /** unbalanced finds the parenthesis that has no partner, reading comments as
- * the reader does. rl has no strings or character literals.
+ * the reader does. wil has no strings or character literals.
  *
  * Parameters:
  *   source ([]byte) — a program

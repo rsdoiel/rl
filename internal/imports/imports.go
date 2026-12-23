@@ -1,6 +1,6 @@
 // Package imports finds the files of a module's imports. A file named
-// rl.imports maps a module name to the directory holding Name.wasm and
-// Name.symb. rl finds it by walking up from the source, as go.mod is found.
+// wil.imports maps a module name to the directory holding Name.wasm and
+// Name.symb. wil finds it by walking up from the source, as go.mod is found.
 package imports
 
 import (
@@ -9,14 +9,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // MapFile is the name of the import map.
-const MapFile = "rl.imports"
+const MapFile = "wil.imports"
 
-// Standard is the set of modules built into rl. They need no entry in
+// Standard is the set of modules built into wil. They need no entry in
 // a map and a map may not shadow them.
 var Standard = standardNames()
 
@@ -34,7 +34,7 @@ func standardNames() map[string]bool {
  *   dir (string) — where to start, usually the source file's directory
  *
  * Returns:
- *   string — the path of rl.imports, "" if there is none
+ *   string — the path of wil.imports, "" if there is none
  *
  * Example:
  *   path := Find("/home/me/app")
@@ -63,14 +63,14 @@ type App struct {
 	// Entry is the module that holds main; "" if the form has no (entry Name).
 	Entry string
 	// Fields holds every field of the form by key, Entry's included. A key this
-	// rl does not know is kept, not an error, so an older rl reads a newer map.
+	// wil does not know is kept, not an error, so an older wil reads a newer map.
 	Fields map[string]string
 }
 
 /** ReadMap reads an import map.
  *
  * Parameters:
- *   path (string) — an rl.imports file
+ *   path (string) — a wil.imports file
  *
  * Returns:
  *   map[string]string — each module name to its directory, made absolute
@@ -80,7 +80,7 @@ type App struct {
  *     standard module
  *
  * Example:
- *   m, err := ReadMap("/home/me/app/rl.imports")
+ *   m, err := ReadMap("/home/me/app/wil.imports")
  */
 func ReadMap(path string) (map[string]string, error) {
 	m, _, err := ReadFile(path)
@@ -90,7 +90,7 @@ func ReadMap(path string) (map[string]string, error) {
 /** ReadApp reads the (app ...) form of an import map.
  *
  * Parameters:
- *   path (string) — an rl.imports file
+ *   path (string) — a wil.imports file
  *
  * Returns:
  *   *App — the form's fields; nil if the map has no (app ...) form
@@ -98,7 +98,7 @@ func ReadMap(path string) (map[string]string, error) {
  *     a key twice, or its (entry ...) is not a symbol
  *
  * Example:
- *   app, err := ReadApp("/home/me/app/rl.imports")
+ *   app, err := ReadApp("/home/me/app/wil.imports")
  */
 func ReadApp(path string) (*App, error) {
 	_, app, err := ReadFile(path)
@@ -108,7 +108,7 @@ func ReadApp(path string) (*App, error) {
 /** ReadFile reads an import map whole: the modules and the (app ...) form.
  *
  * Parameters:
- *   path (string) — an rl.imports file
+ *   path (string) — a wil.imports file
  *
  * Returns:
  *   map[string]string — as ReadMap
@@ -116,7 +116,7 @@ func ReadApp(path string) (*App, error) {
  *   error — as ReadMap and ReadApp
  *
  * Example:
- *   m, app, err := ReadFile("/home/me/app/rl.imports")
+ *   m, app, err := ReadFile("/home/me/app/wil.imports")
  */
 func ReadFile(path string) (map[string]string, *App, error) {
 	text, err := os.ReadFile(path)

@@ -5,7 +5,7 @@ import (
 	"io"
 	"syscall"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 // ioChunk is the most one Io.read gives, whatever count a program asks for.

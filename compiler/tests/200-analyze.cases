@@ -1,4 +1,4 @@
-# Pass 2, analyze (compiler/200-analyze.rl). Each case is a source program, a
+# Pass 2, analyze (compiler/200-analyze.wil). Each case is a source program, a
 # line holding -- and what passes 1 and 2 give:
 #   (program globals constants procs (nlocals boxed form ...))
 # where a procedure is (params rest nlocals boxed ncaptures body).
@@ -100,9 +100,9 @@
 == a primitive spliced into an expansion
 (define-macro (m) car) (m)
 --
-#<primitive>rl error 1: bad-constant
+#<primitive>wil error 1: bad-constant
 
 == a bytevector spliced into quoted data
 (define-macro (m) (list (quote quote) (list (make-bytevector 1)))) (m)
 --
-(quote (#u8(0)))rl error 1: bad-constant
+(quote (#u8(0)))wil error 1: bad-constant

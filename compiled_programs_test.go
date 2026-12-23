@@ -1,4 +1,4 @@
-package rl_test
+package wil_test
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/wat"
+	"github.com/rsdoiel/wil/internal/wat"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
@@ -39,7 +39,7 @@ type outcome struct {
 }
 
 // runOn runs a module's _start with input on standard input, with runtime
-// loaded as "rl" first if there is one, and gives the evaluator stack depth.
+// loaded as "wil" first if there is one, and gives the evaluator stack depth.
 func runOn(t *testing.T, runtime, module []byte, input string) (outcome, uint64) {
 	t.Helper()
 	ctx := context.Background()
@@ -54,7 +54,7 @@ func runOn(t *testing.T, runtime, module []byte, input string) (outcome, uint64)
 	if runtime != nil {
 		first = runtime
 	}
-	base, err := rt.InstantiateWithConfig(ctx, first, config.WithName("rl"))
+	base, err := rt.InstantiateWithConfig(ctx, first, config.WithName("wil"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -20,7 +20,7 @@
   (define (test-anchor t)
     (begin (expect t "spaces" (anchor "A program") "a-program")
       (expect t "punctuation" (anchor "Test, vet and fmt!") "test-vet-and-fmt")
-      (expect t "code" (anchor "`rl fmt` options") "rl-fmt-options")
+      (expect t "code" (anchor "`wil fmt` options") "wil-fmt-options")
       (expect t "beyond ASCII" (anchor "Café menu") "café-menu")
       (expect t "a dash" (anchor "v0.0.1 — 2026-12-21") "v001--2026-12-21")))
   (define (test-closing-sequence t)

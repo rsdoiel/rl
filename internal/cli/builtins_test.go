@@ -7,14 +7,14 @@ import (
 	"testing"
 )
 
-// runBare writes src as a bare program and runs it with rl FILE.rl.
+// runBare writes src as a bare program and runs it with wil FILE.wil.
 func runBare(t *testing.T, src string) (int, string, string) {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "p.rl")
+	file := filepath.Join(t.TempDir(), "p.wil")
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return runRL("", file)
+	return runWIL("", file)
 }
 
 // The built-in macros and procedures behave as in Scheme, in bare programs.
@@ -75,27 +75,27 @@ func TestBuiltinsInModules(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("Twice.rl", `(module Twice
+	write("Twice.wil", `(module Twice
   (export twice)
   (define (twice xs) (map (lambda (x) (* 2 x)) xs)))
 `)
-	write("Main.rl", `(module Main
+	write("Main.wil", `(module Main
   (import Twice)
   (define (label n) (cond ((< n 3) "small") ((>= n 6) "big") (else "middle")))
   (define (main)
     (for-each (lambda (n) (write-string (label n)) (write-string " "))
               (map (lambda (x) (+ x 1)) (Twice.twice (list 0 1 2 3))))))
 `)
-	write("rl.imports", `(imports (Twice "."))`+"\n")
+	write("wil.imports", `(imports (Twice "."))`+"\n")
 	for _, step := range [][]string{
-		{"compile", filepath.Join(dir, "Twice.rl")},
-		{"compile", filepath.Join(dir, "Main.rl")},
+		{"compile", filepath.Join(dir, "Twice.wil")},
+		{"compile", filepath.Join(dir, "Main.wil")},
 	} {
-		if code, _, stderr := runRL("", step...); code != 0 {
+		if code, _, stderr := runWIL("", step...); code != 0 {
 			t.Fatalf("%v: exit %d, %s", step, code, stderr)
 		}
 	}
-	code, stdout, stderr := runRL("", "run", filepath.Join(dir, "Main"))
+	code, stdout, stderr := runWIL("", "run", filepath.Join(dir, "Main"))
 	if code != 0 || stdout != "small middle middle big " || stderr != "" {
 		t.Errorf("run: exit %d, stdout %q, stderr %q", code, stdout, stderr)
 	}

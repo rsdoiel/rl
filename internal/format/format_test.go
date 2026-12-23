@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
 func fmtString(t *testing.T, src string) string {
@@ -104,13 +104,13 @@ func shapeOf(t *testing.T, src []byte) string {
 	return b.String()
 }
 
-// TestRepoFiles formats every .rl file of the repository: the forms and the
+// TestRepoFiles formats every .wil file of the repository: the forms and the
 // comments are the same, formatting twice changes nothing, and no line is
 // wider than 80 columns unless it is a comment or holds a long atom or string.
 func TestRepoFiles(t *testing.T) {
 	n := 0
 	filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".rl") {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".wil") {
 			return nil
 		}
 		src, err := os.ReadFile(path)
@@ -137,6 +137,6 @@ func TestRepoFiles(t *testing.T) {
 		return nil
 	})
 	if n == 0 {
-		t.Fatal("no .rl files found")
+		t.Fatal("no .wil files found")
 	}
 }

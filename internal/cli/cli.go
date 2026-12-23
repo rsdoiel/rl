@@ -1,4 +1,4 @@
-// Package cli is the command line of rl.
+// Package cli is the command line of wil.
 package cli
 
 import (
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rsdoiel/rl"
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/imports"
-	"github.com/rsdoiel/rl/internal/stdlib"
+	"github.com/rsdoiel/wil"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/imports"
+	"github.com/rsdoiel/wil/internal/stdlib"
 )
 
 // Exit codes: the workspace convention.
@@ -29,7 +29,7 @@ const (
 	exitInternal = 70
 )
 
-/** Run is the rl command.
+/** Run is the wil command.
  *
  * Parameters:
  *   appName (string) — the name the program was called by
@@ -41,7 +41,7 @@ const (
  *   int — the exit code
  *
  * Example:
- *   code := Run("rl", []string{"hello.rl"}, os.Stdin, os.Stdout, os.Stderr)
+ *   code := Run("wil", []string{"hello.wil"}, os.Stdin, os.Stdout, os.Stderr)
  */
 func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet(appName, flag.ContinueOnError)
@@ -61,11 +61,11 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 		return fail(exitUsage, "%v", err)
 	}
 	showVersion := func() int {
-		fmt.Fprintf(stdout, "%s %s %s\n", appName, rl.Version, rl.ReleaseHash)
+		fmt.Fprintf(stdout, "%s %s %s\n", appName, wil.Version, wil.ReleaseHash)
 		return exitOK
 	}
 	showLicense := func() int {
-		fmt.Fprint(stdout, rl.LicenseText)
+		fmt.Fprint(stdout, wil.LicenseText)
 		return exitOK
 	}
 	switch {
@@ -115,12 +115,12 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	}
 	if len(rest) != 1 {
 		if verb == "" {
-			return fail(exitUsage, "usage: %s [compile|build|run] FILE.rl", appName)
+			return fail(exitUsage, "usage: %s [compile|build|run] FILE.wil", appName)
 		}
 		if verb == "run" {
 			return fail(exitUsage, "usage: %s run Name [ARG ...]", appName)
 		}
-		return fail(exitUsage, "usage: %s %s FILE.rl", appName, verb)
+		return fail(exitUsage, "usage: %s %s FILE.wil", appName, verb)
 	}
 	name := rest[0]
 	if verb == "run" {
@@ -153,7 +153,7 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case err == nil:
 		return exitOK
 	case errors.As(err, &trap):
-		// the runtime has written its own line for an rl error
+		// the runtime has written its own line for a wil error
 		if !trap.Reported {
 			return fail(exitTrapped, "%s: %v", name, trap)
 		}
@@ -162,10 +162,10 @@ func Run(appName string, args []string, stdin io.Reader, stdout, stderr io.Write
 	return fail(exitInternal, "%s: %v", name, err)
 }
 
-// verbs are the words rl takes before its arguments.
+// verbs are the words wil takes before its arguments.
 var verbs = []string{"compile", "build", "run", "test", "vet", "fmt", "help", "version", "license"}
 
-// helpVerb is rl help [index | TOPIC], and -help with the same arguments.
+// helpVerb is wil help [index | TOPIC], and -help with the same arguments.
 func helpVerb(appName string, args []string, stdout io.Writer, fail func(int, string, ...any) int) int {
 	switch len(args) {
 	case 0:
@@ -184,7 +184,7 @@ const exited = -1
 // function with its error code, else what wazero said.
 func trapText(trap *host.TrapError) string {
 	if trap.Message != "" {
-		return fmt.Sprintf("rl error %d: %s", trap.Code, trap.Message)
+		return fmt.Sprintf("wil error %d: %s", trap.Code, trap.Message)
 	}
 	return trap.Error()
 }
@@ -222,13 +222,13 @@ func compileNamed(ctx context.Context, name, base string, source []byte,
 		if strings.EqualFold(stem, module) {
 			return "", nil, nil, fail(exitData, "%s: the file name differs from module %s only in case", name, module)
 		}
-		return "", nil, nil, fail(exitData, "%s: the file must be named %s.rl for module %s", name, module, module)
+		return "", nil, nil, fail(exitData, "%s: the file must be named %s.wil for module %s", name, module, module)
 	}
 	return module, symbols, wasm, exitOK
 }
 
 // runModule runs what name says: an application
-// directory, or a compiled module with the imports rl.imports finds. It does
+// directory, or a compiled module with the imports wil.imports finds. It does
 // not compile.
 func runModule(name string, programArgs []string, stdin io.Reader, stdout, stderr io.Writer,
 	fail func(int, string, ...any) int) int {

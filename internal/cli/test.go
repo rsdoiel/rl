@@ -15,25 +15,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/imports"
-	"github.com/rsdoiel/rl/internal/modules"
-	"github.com/rsdoiel/rl/internal/stdlib"
-	"github.com/rsdoiel/rl/internal/testmod"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/imports"
+	"github.com/rsdoiel/wil/internal/modules"
+	"github.com/rsdoiel/wil/internal/stdlib"
+	"github.com/rsdoiel/wil/internal/testmod"
 )
 
 // exitTimeout is the code of a run that passed its -timeout.
 const exitTimeout = 2
 
-// testOptions are what the flags of rl test say.
+// testOptions are what the flags of wil test say.
 type testOptions struct {
 	verbose bool
 	run     *regexp.Regexp
 	timeout time.Duration
 }
 
-// runTests is the rl test verb: for each module that has a
-// Name_test.rl beside it, one run of its tests.
+// runTests is the wil test verb: for each module that has a
+// Name_test.wil beside it, one run of its tests.
 func runTests(appName string, args []string, stdout, stderr io.Writer, fail func(int, string, ...any) int) int {
 	flags := flag.NewFlagSet(appName+" test", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -84,14 +84,14 @@ func runTests(appName string, args []string, stdout, stderr io.Writer, fail func
 	return worst
 }
 
-// moduleFiles turns the arguments into the Name.rl files to test, as Go's
+// moduleFiles turns the arguments into the Name.wil files to test, as Go's
 // commands take packages: nothing is the current directory, a directory is
-// its own .rl files, DIR/... is the directory and those below it, and a
-// Name_test.rl stands for Name.rl.
+// its own .wil files, DIR/... is the directory and those below it, and a
+// Name_test.wil stands for Name.wil.
 func moduleFiles(args []string) ([]string, error) { return findFiles(args, true) }
 
 // findFiles is moduleFiles and, with modules false, the same walk that keeps
-// every .rl file, a _test.rl file as itself (rl vet).
+// every .wil file, a _test.wil file as itself (wil vet).
 func findFiles(args []string, modules bool) ([]string, error) {
 	if len(args) == 0 {
 		args = []string{"."}
@@ -100,8 +100,8 @@ func findFiles(args []string, modules bool) ([]string, error) {
 	seen := map[string]bool{}
 	add := func(p string) {
 		p = filepath.Clean(p)
-		if base := filepath.Base(p); modules && strings.HasSuffix(base, "_test.rl") {
-			p = filepath.Join(filepath.Dir(p), strings.TrimSuffix(base, "_test.rl")+".rl")
+		if base := filepath.Base(p); modules && strings.HasSuffix(base, "_test.wil") {
+			p = filepath.Join(filepath.Dir(p), strings.TrimSuffix(base, "_test.wil")+".wil")
 		}
 		if !seen[p] {
 			seen[p] = true
@@ -114,7 +114,7 @@ func findFiles(args []string, modules bool) ([]string, error) {
 			return err
 		}
 		for _, e := range entries {
-			if !e.IsDir() && strings.HasSuffix(e.Name(), ".rl") {
+			if !e.IsDir() && strings.HasSuffix(e.Name(), ".wil") {
 				add(filepath.Join(dir, e.Name()))
 			}
 		}
@@ -163,20 +163,20 @@ func findFiles(args []string, modules bool) ([]string, error) {
 // testModule runs the tests of one module and writes its lines; the code is
 // the exit code of that run.
 func testModule(file string, opts testOptions, deadline time.Time, stdout, stderr io.Writer) int {
-	name := strings.TrimSuffix(filepath.Base(file), ".rl")
-	testFile := strings.TrimSuffix(file, ".rl") + "_test.rl"
+	name := strings.TrimSuffix(filepath.Base(file), ".wil")
+	testFile := strings.TrimSuffix(file, ".wil") + "_test.wil"
 	testSrc, err := os.ReadFile(testFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		fmt.Fprintf(stdout, "?   \t%s\t[no test files]\n", name)
 		return exitOK
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "rl: %v\n", err)
+		fmt.Fprintf(stderr, "wil: %v\n", err)
 		return exitNoInput
 	}
 	moduleSrc, err := os.ReadFile(file)
 	if err != nil {
-		fmt.Fprintf(stderr, "rl: %v\n", err)
+		fmt.Fprintf(stderr, "wil: %v\n", err)
 		return exitNoInput
 	}
 	ctx := context.Background()
@@ -191,7 +191,7 @@ func testModule(file string, opts testOptions, deadline time.Time, stdout, stder
 			fmt.Fprintf(stdout, "FAIL: test timed out after %s\nFAIL\t%s\t%.3fs\n", opts.timeout, name, time.Since(start).Seconds())
 			return exitTimeout
 		}
-		fmt.Fprintf(stderr, "rl: "+format+"\n", a...)
+		fmt.Fprintf(stderr, "wil: "+format+"\n", a...)
 		fmt.Fprintf(stdout, "FAIL\t%s [build failed]\n", name)
 		return exitData
 	}
@@ -221,7 +221,7 @@ func testModule(file string, opts testOptions, deadline time.Time, stdout, stder
 		if ctx.Err() != nil {
 			return refused("%v", err)
 		}
-		fmt.Fprintf(stderr, "rl: %v\n", err)
+		fmt.Fprintf(stderr, "wil: %v\n", err)
 		return exitInternal
 	}
 	defer s.Close()
@@ -231,11 +231,11 @@ func testModule(file string, opts testOptions, deadline time.Time, stdout, stder
 	reg := modules.NewRegistry()
 	for _, m := range append(stdlib.All(env), state.Module()) {
 		if err := s.Register(m); err != nil {
-			fmt.Fprintf(stderr, "rl: %v\n", err)
+			fmt.Fprintf(stderr, "wil: %v\n", err)
 			return exitInternal
 		}
 		if err := reg.Add(m); err != nil {
-			fmt.Fprintf(stderr, "rl: %v\n", err)
+			fmt.Fprintf(stderr, "wil: %v\n", err)
 			return exitInternal
 		}
 	}
@@ -347,21 +347,21 @@ func testModule(file string, opts testOptions, deadline time.Time, stdout, stder
 func trapWords(t *host.TrapError) string {
 	switch {
 	case t.Message != "":
-		return fmt.Sprintf("rl error %d: %s", t.Code, t.Message)
+		return fmt.Sprintf("wil error %d: %s", t.Code, t.Message)
 	case t.Code != 0 && t.Value != nil:
-		return fmt.Sprintf("rl error %d: %v", t.Code, t.Value)
+		return fmt.Sprintf("wil error %d: %v", t.Code, t.Value)
 	case t.Code != 0:
-		return fmt.Sprintf("rl error %d: %s", t.Code, errorWords[t.Code])
+		return fmt.Sprintf("wil error %d: %s", t.Code, errorWords[t.Code])
 	}
 	return t.Error()
 }
 
-// dropRuntimeLine removes the "rl error CODE: VALUE" line the runtime wrote
+// dropRuntimeLine removes the "wil error CODE: VALUE" line the runtime wrote
 // when a test trapped (a stop writes one too): the last such line, which may
 // follow text a test wrote without a newline.
 func dropRuntimeLine(b *bytes.Buffer) {
 	text := b.String()
-	at := strings.LastIndex(text, "rl error ")
+	at := strings.LastIndex(text, "wil error ")
 	if at < 0 || strings.Contains(strings.TrimSuffix(text[at:], "\n"), "\n") {
 		return
 	}
@@ -390,7 +390,7 @@ func indent(w *strings.Builder, lines []string, shown bool) {
 }
 
 // loadImports loads, in the session, every module the source imports that the
-// host does not provide, each after its own imports, found through rl.imports
+// host does not provide, each after its own imports, found through wil.imports
 // as run finds them.
 func loadImports(s *host.Session, source []byte, dir string) error {
 	names, err := imports.Names(source)

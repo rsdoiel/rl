@@ -1,16 +1,16 @@
-package rl
+package wil
 
 import (
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 /** Func is the Go function behind an export or a method. The Call and every
  * Value it gives or receives are valid only until the function returns.
  *
  * Example:
- *   var double rl.Func = func(c *rl.Call, args []rl.Value) (rl.Value, error) {
+ *   var double wil.Func = func(c *wil.Call, args []wil.Value) (wil.Value, error) {
  *       n, err := args[0].Int()
- *       if err != nil { return rl.Value{}, err }
+ *       if err != nil { return wil.Value{}, err }
  *       return c.Int(n * 2)
  *   }
  */
@@ -68,10 +68,10 @@ type Interface struct {
 }
 
 /** Module is a module written in Go. A program imports it by name, as it
- * imports one written in rl.
+ * imports one written in wil.
  *
  * Example:
- *   err := s.Register(rl.Module{Name: "Page", Exports: []rl.Export{{Name: "title", Argc: 0, Fn: title}}})
+ *   err := s.Register(wil.Module{Name: "Page", Exports: []wil.Export{{Name: "title", Argc: 0, Fn: title}}})
  */
 type Module struct {
 	Name       string

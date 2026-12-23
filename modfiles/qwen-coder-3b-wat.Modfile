@@ -1,4 +1,4 @@
-# qwen-coder-3b-wat: qwen2.5-coder:3b plus the rl WAT system prompt. Build: ollama create qwen-coder-3b-wat -f qwen-coder-3b-wat.Modfile
+# qwen-coder-3b-wat: qwen2.5-coder:3b plus the wil WAT system prompt. Build: ollama create qwen-coder-3b-wat -f qwen-coder-3b-wat.Modfile
 # tools/calibrate.py overrides temperature, seed, num_ctx and num_predict per request, so only SYSTEM differs from the base model.
 FROM qwen2.5-coder:3b
 

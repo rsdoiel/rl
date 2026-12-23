@@ -1,38 +1,38 @@
-package rl
+package wil
 
 import (
 	"errors"
 	"fmt"
 	"strconv"
 
-	"github.com/rsdoiel/rl/internal/host"
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/host"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
-/** RLError is an error of the rl runtime: a code (CONTRACT.md, errors) and
+/** WILError is an error of the wil runtime: a code (CONTRACT.md, errors) and
  * the value it carries. A Go function that returns one, or an error wrapping
- * one, raises that rl error in the program. A failure of rl code called from
+ * one, raises that wil error in the program. A failure of wil code called from
  * Go (Call.CallGeneric, Session.Call) comes back as one.
  *
  * Fields:
- *   Code — the rl error code
+ *   Code — the wil error code
  *   Message — text for the Go side; when Value is the zero Value, the program
  *     sees it as a string
  *   Value — what the error carries; the zero Value is unspecified. It is valid
  *     only while the Call that made it is running.
- *   Cause — the trap that raised the error, when it came out of rl code. Leave
+ *   Cause — the trap that raised the error, when it came out of wil code. Leave
  *     it alone: the session raises that trap again, so the error is reported
  *     once and keeps its code.
  */
-type RLError struct {
+type WILError struct {
 	Code    int
 	Message string
 	Value   Value
 	Cause   error
 }
 
-func (e *RLError) Error() string {
-	s := "rl error " + strconv.Itoa(e.Code)
+func (e *WILError) Error() string {
+	s := "wil error " + strconv.Itoa(e.Code)
 	if e.Message != "" {
 		s += ": " + e.Message
 	}
@@ -40,25 +40,25 @@ func (e *RLError) Error() string {
 }
 
 // Unwrap gives Cause, so errors.As can reach the trap.
-func (e *RLError) Unwrap() error { return e.Cause }
+func (e *WILError) Unwrap() error { return e.Cause }
 
-/** Errorf makes an RLError with a numbered code, for a Go function to return.
+/** Errorf makes an WILError with a numbered code, for a Go function to return.
  *
  * Example:
- *   return rl.Value{}, rl.Errorf(12, "no page %d", n)
+ *   return wil.Value{}, wil.Errorf(12, "no page %d", n)
  */
-func Errorf(code int, format string, a ...any) *RLError {
-	return &RLError{Code: code, Message: fmt.Sprintf(format, a...)}
+func Errorf(code int, format string, a ...any) *WILError {
+	return &WILError{Code: code, Message: fmt.Sprintf(format, a...)}
 }
 
 // toInternalErr turns an error a Go function returned into the one the host
 // raises. c makes the value of a message.
 func toInternalErr(err error, c *modules.Call) error {
-	var pub *RLError
+	var pub *WILError
 	if !errors.As(err, &pub) {
 		return err
 	}
-	out := &modules.RLError{Code: pub.Code, Value: pub.Value.v, Cause: pub.Cause}
+	out := &modules.WILError{Code: pub.Code, Value: pub.Value.v, Cause: pub.Cause}
 	if pub.Value.v == (modules.Value{}) && pub.Message != "" {
 		if v, serr := c.String(pub.Message); serr == nil {
 			out.Value = v
@@ -72,9 +72,9 @@ func wrapErr(err error) error {
 	if err == nil {
 		return nil
 	}
-	var rle *modules.RLError
+	var rle *modules.WILError
 	if errors.As(err, &rle) {
-		return &RLError{Code: rle.Code, Value: Value{rle.Value}, Cause: rle.Cause}
+		return &WILError{Code: rle.Code, Value: Value{rle.Value}, Cause: rle.Cause}
 	}
 	return err
 }
@@ -100,12 +100,12 @@ func (e *CompileError) Error() string {
 /** TrapError says a running program trapped.
  *
  * Fields:
- *   Code — the rl error code the runtime recorded, 0 if none
- *   Message — the text a Go function failed with (rl error 24)
+ *   Code — the wil error code the runtime recorded, 0 if none
+ *   Message — the text a Go function failed with (wil error 24)
  *   Value — what the error carried, as Session.Call gives a value (the 5 of
  *     "not a pair: 5"); nil when it carried nothing, when the code is 24 (the
- *     text is in Message) and when the value cannot leave rl
- *   Reported — the runtime already wrote an "rl error" line on the session's
+ *     text is in Message) and when the value cannot leave wil
+ *   Reported — the runtime already wrote an "wil error" line on the session's
  *     standard error
  */
 type TrapError struct {
@@ -118,7 +118,7 @@ type TrapError struct {
 
 func (e *TrapError) Error() string {
 	if e.Message != "" {
-		return fmt.Sprintf("rl error %d: %s", e.Code, e.Message)
+		return fmt.Sprintf("wil error %d: %s", e.Code, e.Message)
 	}
 	return e.err.Error()
 }

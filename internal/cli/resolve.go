@@ -8,15 +8,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rsdoiel/rl"
-	"github.com/rsdoiel/rl/internal/imports"
+	"github.com/rsdoiel/wil"
+	"github.com/rsdoiel/wil/internal/imports"
 )
 
-// runTarget is what rl run found: the stem of the module to load (the path
+// runTarget is what wil run found: the stem of the module to load (the path
 // without .wasm or .symb) and where its imports are.
 type runTarget struct {
 	stem    string
-	mapFile string // the rl.imports to read; "" if there is none
+	mapFile string // the wil.imports to read; "" if there is none
 	appDir  string // the application directory; "" for a bare module
 }
 
@@ -25,7 +25,7 @@ type notFound struct{ msg string }
 
 func (e *notFound) Error() string { return e.msg }
 
-// resolveRun turns the argument of rl run into a target.
+// resolveRun turns the argument of wil run into a target.
 // An argument with a separator, or . or .., is used as given and never
 // searched. A bare name is tried as a compiled module in the current
 // directory, then as an application directory there, then in each directory of
@@ -104,7 +104,7 @@ func isApplication(dir string) bool {
 }
 
 // openApplication checks a directory named to run and makes its target. The
-// version check is here: an rl older than the one that built it is an error.
+// version check is here: a wil older than the one that built it is an error.
 func openApplication(dir string) (runTarget, error) {
 	entry, ok, err := entryOf(dir)
 	if err != nil {
@@ -118,13 +118,13 @@ func openApplication(dir string) (runTarget, error) {
 	if _, err := os.Stat(mapFile); err == nil {
 		t.mapFile = mapFile
 		if app, err := imports.ReadApp(mapFile); err == nil && app != nil {
-			if want := app.Fields["rl-version"]; want != "" {
-				older, err := versionBefore(rl.Version, want)
+			if want := app.Fields["wil-version"]; want != "" {
+				older, err := versionBefore(wil.Version, want)
 				if err != nil {
 					return runTarget{}, fmt.Errorf("%s: %v", mapFile, err)
 				}
 				if older {
-					return runTarget{}, fmt.Errorf("%s was built by rl %s and this is rl %s; use rl %s or later", dir, want, rl.Version, want)
+					return runTarget{}, fmt.Errorf("%s was built by wil %s and this is wil %s; use wil %s or later", dir, want, wil.Version, want)
 				}
 			}
 		}

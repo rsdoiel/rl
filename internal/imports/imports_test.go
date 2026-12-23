@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 func write(t *testing.T, path, text string) {
@@ -43,17 +43,17 @@ func TestNames(t *testing.T) {
 
 func TestFindAndReadMap(t *testing.T) {
 	root := t.TempDir()
-	write(t, filepath.Join(root, "rl.imports"), "; libs\n(imports (Text \"lib/Text\") (Calc \"/abs/Calc\"))")
-	write(t, filepath.Join(root, "a", "b", "x.rl"), "")
-	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "rl.imports") {
+	write(t, filepath.Join(root, "wil.imports"), "; libs\n(imports (Text \"lib/Text\") (Calc \"/abs/Calc\"))")
+	write(t, filepath.Join(root, "a", "b", "x.wil"), "")
+	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "wil.imports") {
 		t.Errorf("Find gave %q", got)
 	}
 	// the nearest map wins
-	write(t, filepath.Join(root, "a", "rl.imports"), "(imports)")
-	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "a", "rl.imports") {
+	write(t, filepath.Join(root, "a", "wil.imports"), "(imports)")
+	if got := Find(filepath.Join(root, "a", "b")); got != filepath.Join(root, "a", "wil.imports") {
 		t.Errorf("Find gave %q", got)
 	}
-	m, err := ReadMap(filepath.Join(root, "rl.imports"))
+	m, err := ReadMap(filepath.Join(root, "wil.imports"))
 	want := map[string]string{"Text": filepath.Join(root, "lib/Text"), "Calc": "/abs/Calc"}
 	if err != nil || !reflect.DeepEqual(m, want) {
 		t.Errorf("ReadMap gave %v, %v", m, err)
@@ -72,7 +72,7 @@ func TestReadMapErrors(t *testing.T) {
 		`(app (entry A))`:           "want one",
 		`(imports`:                  "not closed",
 	} {
-		path := filepath.Join(t.TempDir(), "rl.imports")
+		path := filepath.Join(t.TempDir(), "wil.imports")
 		write(t, path, text)
 		if _, err := ReadMap(path); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", text, err, want)
@@ -82,7 +82,7 @@ func TestReadMapErrors(t *testing.T) {
 
 func TestSymbols(t *testing.T) {
 	root := t.TempDir()
-	write(t, filepath.Join(root, "rl.imports"), `(imports (B "lib/B") (C "lib/C"))`)
+	write(t, filepath.Join(root, "wil.imports"), `(imports (B "lib/B") (C "lib/C"))`)
 	write(t, filepath.Join(root, "lib/B/B.symb"), "(symbols B (key 1))\n")
 	write(t, filepath.Join(root, "lib/C/C.symb"), "(symbols C (key 2))")
 	src := filepath.Join(root, "app")
@@ -100,7 +100,7 @@ func TestSymbols(t *testing.T) {
 		}
 	}
 	// a map entry whose files are missing
-	write(t, filepath.Join(root, "rl.imports"), `(imports (E "nowhere"))`)
+	write(t, filepath.Join(root, "wil.imports"), `(imports (E "nowhere"))`)
 	if _, err := Symbols([]byte("(module A (import E))"), src); err == nil || !strings.Contains(err.Error(), "compile it first") {
 		t.Errorf("missing file: %v", err)
 	}
@@ -111,16 +111,16 @@ func TestSymbols(t *testing.T) {
 }
 
 func TestReadApp(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "rl.imports")
+	path := filepath.Join(t.TempDir(), "wil.imports")
 	write(t, path, `(imports (B "lib/B"))
 ; the application
 (app
   (entry myapp)
-  (rl-version "0.0.33")
+  (wil-version "0.0.33")
   (git-dirty true)
   (future-key "kept"))`)
 	app, err := ReadApp(path)
-	want := map[string]string{"entry": "myapp", "rl-version": "0.0.33", "git-dirty": "true", "future-key": "kept"}
+	want := map[string]string{"entry": "myapp", "wil-version": "0.0.33", "git-dirty": "true", "future-key": "kept"}
 	if err != nil || app == nil || app.Entry != "myapp" || !reflect.DeepEqual(app.Fields, want) {
 		t.Fatalf("ReadApp gave %+v, %v", app, err)
 	}
@@ -133,7 +133,7 @@ func TestReadApp(t *testing.T) {
 		t.Errorf("no app form gave %+v, %v", app, err)
 	}
 	// an app form with no entry is a hand-written tree's
-	write(t, path, `(imports) (app (rl-version "1"))`)
+	write(t, path, `(imports) (app (wil-version "1"))`)
 	if app, err := ReadApp(path); err != nil || app == nil || app.Entry != "" {
 		t.Errorf("no entry gave %+v, %v", app, err)
 	}

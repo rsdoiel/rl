@@ -27,10 +27,26 @@
 <ul>
 <li><strong>Renamed from rl to wil</strong>, WAT Implemented Lisp. The
 name <code>rl</code> belongs to another language. The repository is now
-github.com/rsdoiel/wil; GitHub redirects the old address. The command,
-the source file extension and the import file change with it
-(<code>wil</code>, <code>.wil</code>, <code>wil.imports</code>). Entries
-below this one, for v0.0.1 and earlier, keep the old name.</li>
+github.com/rsdoiel/wil; GitHub redirects the old address. Entries below
+this one, for v0.0.1 and earlier, keep the old name. What changes for
+you:
+<ul>
+<li>The command is <code>wil</code>, and its manual pages are
+<code>wil(1)</code>, <code>wil-build(1)</code> and so on, with
+<code>wil help TOPIC</code> for each.</li>
+<li>Source files end in <code>.wil</code>, test files are
+<code>Name_test.wil</code>, and an application directory names its entry
+module in <code>wil.imports</code>.</li>
+<li>The Go module is <code>github.com/rsdoiel/wil</code> and the package
+is <code>wil</code>. The error type <code>RLError</code> is
+<code>WILError</code>.</li>
+<li>A run-time error is reported on standard error as
+<code>wil error CODE: VALUE</code>, where it said
+<code>rl error</code>.</li>
+<li>The environment variables <code>RL_SELF</code> and
+<code>RL_MEASURE</code> are <code>WIL_SELF</code> and
+<code>WIL_MEASURE</code>.</li>
+</ul></li>
 </ul>
 <h3 id="added">Added</h3>
 <ul>

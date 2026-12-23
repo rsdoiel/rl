@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/rsdoiel/rl/internal/modules"
+	"github.com/rsdoiel/wil/internal/modules"
 )
 
 func gcSession(t *testing.T, limit uint32) *Session {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/rsdoiel/rl/internal/syntax"
+	"github.com/rsdoiel/wil/internal/syntax"
 )
 
 /** CombineError says why a module and its test file cannot be put together.
@@ -102,7 +102,7 @@ func testName(label string, n *syntax.Node) (string, error) {
 /** Combine puts a module and its test file into one module (decision
  * 2): the imports of both, the exports of the module and then each test, and
  * the body of the module and then the body of the test file. Tests then reach
- * the module's private definitions. The result is for rl test to compile and
+ * the module's private definitions. The result is for wil test to compile and
  * throw away; nothing here changes the module's own build.
  *
  * The test file is one (module Name ...) form with the module's name, an
@@ -110,8 +110,8 @@ func testName(label string, n *syntax.Node) (string, error) {
  * export clause: its tests are the top-level (define (test-NAME t) ...) forms.
  *
  * Parameters:
- *   module ([]byte) — the source of Name.rl
- *   test ([]byte) — the source of Name_test.rl
+ *   module ([]byte) — the source of Name.wil
+ *   test ([]byte) — the source of Name_test.wil
  *
  * Returns:
  *   []byte — the combined source

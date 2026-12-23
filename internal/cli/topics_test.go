@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// indexNames reads the topic names from `rl help index`.
+// indexNames reads the topic names from `wil help index`.
 func indexNames(t *testing.T) []string {
 	t.Helper()
 	code, out, errs := run(t, "", "", "help", "index")
@@ -26,9 +26,9 @@ func indexNames(t *testing.T) []string {
 	return names
 }
 
-// pageName is a topic's manual page, as SEE ALSO writes it: rl-test(1).
+// pageName is a topic's manual page, as SEE ALSO writes it: wil-test(1).
 func pageName(t Topic) string {
-	return fmt.Sprintf("rl-%s(%d)", t.Name, t.Section)
+	return fmt.Sprintf("wil-%s(%d)", t.Name, t.Section)
 }
 
 func TestHelpIndexListsTheTopics(t *testing.T) {
@@ -44,7 +44,7 @@ func TestEveryWayToAskForATopic(t *testing.T) {
 		{"test", "-h"}, {"test", "-help"},
 	} {
 		code, out, errs := run(t, "", "", args...)
-		if code != 0 || !strings.HasPrefix(out, "---\ntitle: rl-test\nsection: 1\n") || !strings.Contains(out, "-run PATTERN") {
+		if code != 0 || !strings.HasPrefix(out, "---\ntitle: wil-test\nsection: 1\n") || !strings.Contains(out, "-run PATTERN") {
 			t.Errorf("%v: exit %d, stdout %.80q, stderr %q", args, code, out, errs)
 		}
 	}
@@ -57,7 +57,7 @@ func TestEveryVerbHasItsPage(t *testing.T) {
 			continue
 		}
 		code, out, errs := run(t, "", "", verb, "-h")
-		if code != 0 || !strings.HasPrefix(out, "---\ntitle: rl-"+verb+"\nsection: 1\n") {
+		if code != 0 || !strings.HasPrefix(out, "---\ntitle: wil-"+verb+"\nsection: 1\n") {
 			t.Errorf("%s -h: exit %d, stdout %.80q, stderr %q", verb, code, out, errs)
 		}
 	}
@@ -92,28 +92,28 @@ func TestUnknownOrExtraTopicIsUsage(t *testing.T) {
 func TestTheMainPageNamesTheIndexAndEveryTopic(t *testing.T) {
 	_, page, _ := run(t, "", "", "-help")
 	if !strings.Contains(page, "help index") {
-		t.Error("the rl(1) page does not mention help index")
+		t.Error("the wil(1) page does not mention help index")
 	}
 	for _, topic := range Topics {
 		if !strings.Contains(page, pageName(topic)) {
-			t.Errorf("SEE ALSO of the rl(1) page lacks %s", pageName(topic))
+			t.Errorf("SEE ALSO of the wil(1) page lacks %s", pageName(topic))
 		}
 	}
 }
 
 // Every page a topic names in its text is a page that exists.
 func TestTopicsNameOnlyPagesThatExist(t *testing.T) {
-	known := map[string]bool{"rl(1)": true}
+	known := map[string]bool{"wil(1)": true}
 	for _, topic := range Topics {
 		known[pageName(topic)] = true
 	}
-	ref := regexp.MustCompile(`rl(-[a-z-]+)?\([0-9]\)`)
+	ref := regexp.MustCompile(`wil(-[a-z-]+)?\([0-9]\)`)
 	pages := []string{helpText}
 	for _, topic := range Topics {
 		pages = append(pages, topicPage(topic))
 	}
 	for _, page := range pages {
-		page = strings.ReplaceAll(page, "{app_name}", "rl")
+		page = strings.ReplaceAll(page, "{app_name}", "wil")
 		for _, name := range ref.FindAllString(page, -1) {
 			if !known[name] {
 				t.Errorf("a page names %s, which does not exist", name)
@@ -137,7 +137,7 @@ func body(s string) string {
 	return s
 }
 
-// The committed pages are what `rl -help` and `rl help TOPIC` say now:
+// The committed pages are what `wil -help` and `wil help TOPIC` say now:
 // `make man-pages` writes them.
 func TestManPagesAreCurrent(t *testing.T) {
 	check := func(file string, args ...string) {
@@ -151,21 +151,21 @@ func TestManPagesAreCurrent(t *testing.T) {
 			t.Errorf("%s is out of date: run make man-pages", file)
 		}
 	}
-	check("rl.1.md", "-help")
+	check("wil.1.md", "-help")
 	var listed []string
 	for _, topic := range Topics {
-		file := fmt.Sprintf("rl-%s.%d.md", topic.Name, topic.Section)
+		file := fmt.Sprintf("wil-%s.%d.md", topic.Name, topic.Section)
 		listed = append(listed, file)
 		check(file, "help", topic.Name)
 	}
-	onDisk, _ := filepath.Glob(filepath.Join("..", "..", "rl-*.[17].md"))
+	onDisk, _ := filepath.Glob(filepath.Join("..", "..", "wil-*.[17].md"))
 	for i, p := range onDisk {
 		onDisk[i] = filepath.Base(p)
 	}
 	sort.Strings(onDisk)
 	sort.Strings(listed)
 	if strings.Join(onDisk, " ") != strings.Join(listed, " ") {
-		t.Errorf("rl-*.md pages %v, topics %v", onDisk, listed)
+		t.Errorf("wil-*.md pages %v, topics %v", onDisk, listed)
 	}
 }
 

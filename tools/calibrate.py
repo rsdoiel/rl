@@ -7,7 +7,7 @@ usage: uv run tools/calibrate.py MODEL [--attempts 3] [--tasks is_digit,is_delim
 
 For each task the function is removed from a scratch copy of the repository,
 the model is given the contract, reference functions and the function header,
-and its answer is put back and run through tools/rlgate. A failure is sent back
+and its answer is put back and run through tools/wilgate. A failure is sent back
 for another attempt. With --fresh nothing is sent back: every attempt is a new
 conversation with its own seed and all of them run, which gives a pass rate.
 --example nearest adds the most similar other function from tools/corpus.py. One JSON line per attempt goes to testout/calibrate-*.jsonl.
@@ -184,9 +184,9 @@ GATE_TIMEOUT = 60
 
 
 def run_gate(gate_n, work):
-    """(exit code, output) of tools/rlgate; exit None on timeout. The gate runs in its own
+    """(exit code, output) of tools/wilgate; exit None on timeout. The gate runs in its own
     process group so that a looping harness is killed with it and not left spinning."""
-    p = subprocess.Popen(["tools/rlgate", str(gate_n)], cwd=work, text=True, start_new_session=True,
+    p = subprocess.Popen(["tools/wilgate", str(gate_n)], cwd=work, text=True, start_new_session=True,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
         out, _ = p.communicate(timeout=GATE_TIMEOUT)
@@ -207,7 +207,7 @@ def example_block(task, unit_text):
 
 def run_task(model, task, attempts, timeout, log, prompt_kind="full", fresh=False, example="none"):
     unit, gate_n = TASKS[task]
-    scratch = Path(tempfile.mkdtemp(prefix="rlcal-"))
+    scratch = Path(tempfile.mkdtemp(prefix="wilcal-"))
     work = scratch / "repo"
     shutil.copytree(REPO, work, ignore=shutil.ignore_patterns(".git", "build", "bin", "testout", "__pycache__"))
     upath = work / "seed/units" / unit
