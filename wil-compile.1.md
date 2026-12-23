@@ -1,19 +1,19 @@
 ---
-title: rl-compile
+title: wil-compile
 section: 1
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-compile - compile a module to Name.wasm and Name.symb
+wil-compile - compile a module to Name.wasm and Name.symb
 
 # SYNOPSIS
 
-rl compile Name.rl
+wil compile Name.wil
 
 # DESCRIPTION
 
@@ -21,10 +21,10 @@ rl compile Name.rl
 Name.wasm and Name.symb beside it. The file must be named for its module, in
 the same case. The symbol file lists the module's imports and exports.
 
-Each imported module must be compiled first. rl.imports, found in the source's
+Each imported module must be compiled first. wil.imports, found in the source's
 directory or the nearest one above it, says where its files are (see
-rl-imports(7)). The standard modules (Os, Io, Path, Strings, Fmt) are
-built into rl and need no entry.
+wil-imports(7)). The standard modules (Os, Io, Path, Strings, Fmt) are
+built into wil and need no entry.
 
 # EXIT STATUS
 
@@ -39,11 +39,11 @@ built into rl and need no entry.
   file is not named for its module
 
 66
-: Name.rl is missing or unreadable
+: Name.wil is missing or unreadable
 
 70
 : Name.wasm or Name.symb could not be written
 
 # SEE ALSO
 
-rl(1), rl-build(1), rl-imports(7)
+wil(1), wil-build(1), wil-imports(7)

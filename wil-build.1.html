@@ -3,9 +3,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>rl</title>
+    <title>wil</title>
     <link rel="stylesheet" href="css/site.css">
-    <link rel="alternate" type="text/markdown" href="rl-build.1.md">
+    <link rel="alternate" type="text/markdown" href="wil-build.1.md">
 </head>
 <body>
 <a href="#main-content" class="visually-hidden">Skip to main content</a>
@@ -17,25 +17,25 @@
     <li><a href="CHANGES.html">Changes</a></li>
     <li><a href="LICENSE">LICENSE</a></li>
     <li><a href="about.html">About</a></li>
-    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+    <li><a href="https://github.com/rsdoiel/wil">Code Repository</a></li>
 </ul>
 </nav>
 <section id="main-content" tabindex="-1">
 <h1 id="name">NAME</h1>
-<p>rl-build - write an application directory for a module that has a
+<p>wil-build - write an application directory for a module that has a
 main</p>
 <h1 id="synopsis">SYNOPSIS</h1>
-<p>rl build [-o DIR] Name.rl</p>
+<p>wil build [-o DIR] Name.wil</p>
 <h1 id="description">DESCRIPTION</h1>
 <p><strong>build</strong> takes a module that has a main and writes an
 application directory: the module’s Name.wasm and Name.symb, the files
-of every module it imports, and an rl.imports that maps each module to
+of every module it imports, and a wil.imports that maps each module to
 the directory itself and names the entry module in an (app …) form, with
-the rl version and the time built.</p>
+the wil version and the time built.</p>
 <p>Without -o the directory is named for the source, in the current
 directory. A directory that <strong>build</strong> did not make, and
 that is not empty, is refused. A bare program (no module form) is run
-with rl FILE.rl and cannot be built.</p>
+with wil FILE.wil and cannot be built.</p>
 <h1 id="options">OPTIONS</h1>
 <dl>
 <dt>-o DIR</dt>
@@ -64,7 +64,7 @@ the module has no main, or the directory is refused
 </dd>
 <dt>66</dt>
 <dd>
-Name.rl is missing or unreadable
+Name.wil is missing or unreadable
 </dd>
 <dt>70</dt>
 <dd>
@@ -72,10 +72,10 @@ the directory could not be written
 </dd>
 </dl>
 <h1 id="see-also">SEE ALSO</h1>
-<p>rl(1), rl-run(1), rl-imports(7)</p>
+<p>wil(1), wil-run(1), wil-imports(7)</p>
 </section>
 <footer>
-<p>rl. This page is also published as <a href="rl-build.1.md">Markdown</a>.</p>
+<p>wil. This page is also published as <a href="wil-build.1.md">Markdown</a>.</p>
 </footer>
 </body>
 </html>

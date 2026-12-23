@@ -1,25 +1,25 @@
 ---
-title: rl-modules
+title: wil-modules
 section: 7
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-modules - the built-in modules: Os, Io, Path, Strings, Fmt and Test
+wil-modules - the built-in modules: Os, Io, Path, Strings, Fmt and Test
 
 # DESCRIPTION
 
-Six modules are built into rl and need no entry in rl.imports. A module
+Six modules are built into wil and need no entry in wil.imports. A module
 names one with (import Strings) and calls a procedure as in (Strings.index S T).
-Test is registered only by **test**, for the tests in Name_test.rl files.
+Test is registered only by **test**, for the tests in Name_test.wil files.
 
 A procedure with no answer gives #f, not a magic number. A wrong type is error
 11, a bad index or range error 12, and an input or output failure error 21
-(see rl-exit-status(7) for what an error does to a program). Strings
+(see wil-exit-status(7) for what an error does to a program). Strings
 are UTF-8, and every offset and count is in bytes unless a name says rune.
 
 # OS
@@ -222,4 +222,4 @@ one with Fmt.sprintf.
 
 # SEE ALSO
 
-rl(1), rl-imports(7), rl-test(1), rl-exit-status(7)
+wil(1), wil-imports(7), wil-test(1), wil-exit-status(7)

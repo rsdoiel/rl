@@ -1,23 +1,23 @@
 ---
-title: rl-fmt
+title: wil-fmt
 section: 1
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-fmt - lay out .rl files in the one rl way
+wil-fmt - lay out .wil files in the one wil way
 
 # SYNOPSIS
 
-rl fmt [-list] [-d] [PATH ...]
+wil fmt [-list] [-d] [PATH ...]
 
 # DESCRIPTION
 
-**fmt** lays out .rl files in the one way there is, with no options for style:
+**fmt** lays out .wil files in the one way there is, with no options for style:
 two columns of indent, 80 wide. The output depends only on the forms, not on
 how they were broken before.
 
@@ -56,10 +56,10 @@ A file that differs is rewritten in place and its name printed. PATH is as for
 : the command line is wrong
 
 65
-: a file cannot be read as rl (the file is left alone)
+: a file cannot be read as wil (the file is left alone)
 
 With several files, the highest code.
 
 # SEE ALSO
 
-rl(1), rl-vet(1)
+wil(1), wil-vet(1)

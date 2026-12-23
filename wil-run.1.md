@@ -1,33 +1,33 @@
 ---
-title: rl-run
+title: wil-run
 section: 1
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-run - run an application directory or a compiled module
+wil-run - run an application directory or a compiled module
 
 # SYNOPSIS
 
-rl run Name [ARG ...]
+wil run Name [ARG ...]
 
 # DESCRIPTION
 
 **run** takes the name of an application directory or of a compiled module and
 runs its main without compiling anything. A module may be given with or without
-.rl, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
-found through rl.imports as for **compile**, and calls main, which takes no
+.wil, .wasm or .symb; run loads Name.symb and Name.wasm, then each import first,
+found through wil.imports as for **compile**, and calls main, which takes no
 arguments. A module without main is an error. A changed module must be compiled
 again first; a file that is out of step with its symbol file is refused.
 
 The rest of the command line, ARG ..., is the program's own: it reads it with
 (Os.args), a list of strings, which must be valid UTF-8 (exit 65 if not).
 
-How a name is found is in rl-imports(7).
+How a name is found is in wil-imports(7).
 
 # EXIT STATUS
 
@@ -55,4 +55,4 @@ any code from 0 to 255
 
 # SEE ALSO
 
-rl(1), rl-build(1), rl-imports(7)
+wil(1), wil-build(1), wil-imports(7)

@@ -1,24 +1,24 @@
 ---
-title: rl-test
+title: wil-test
 section: 1
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-test - run the tests in Name_test.rl files
+wil-test - run the tests in Name_test.wil files
 
 # SYNOPSIS
 
-rl test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
+wil test [-v] [-run PATTERN] [-timeout DURATION] [PATH ...]
 
 # DESCRIPTION
 
-**test** runs the tests of each module that has a Name_test.rl beside its
-Name.rl. PATH is a file, a directory (its own .rl files) or DIR/... (the
+**test** runs the tests of each module that has a Name_test.wil beside its
+Name.wil. PATH is a file, a directory (its own .wil files) or DIR/... (the
 directory and those below it); with none it is the current directory.
 
 The test file is one (module Name (import Test) ...) form with no export
@@ -65,4 +65,4 @@ With several modules, the highest code.
 
 # SEE ALSO
 
-rl(1), rl-vet(1), rl-fmt(1)
+wil(1), wil-vet(1), wil-fmt(1)

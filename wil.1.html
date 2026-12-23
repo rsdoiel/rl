@@ -3,9 +3,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>rl</title>
+    <title>wil</title>
     <link rel="stylesheet" href="css/site.css">
-    <link rel="alternate" type="text/markdown" href="rl.1.md">
+    <link rel="alternate" type="text/markdown" href="wil.1.md">
 </head>
 <body>
 <a href="#main-content" class="visually-hidden">Skip to main content</a>
@@ -17,28 +17,28 @@
     <li><a href="CHANGES.html">Changes</a></li>
     <li><a href="LICENSE">LICENSE</a></li>
     <li><a href="about.html">About</a></li>
-    <li><a href="https://github.com/rsdoiel/rl">Code Repository</a></li>
+    <li><a href="https://github.com/rsdoiel/wil">Code Repository</a></li>
 </ul>
 </nav>
 <section id="main-content" tabindex="-1">
 <h1 id="name">NAME</h1>
-<p>rl - compile and run a Robert’s Lisp program</p>
+<p>wil - compile and run a WAT Implemented Lisp program</p>
 <h1 id="synopsis">SYNOPSIS</h1>
-<p>rl FILE.rl</p>
-<p>rl compile Name.rl</p>
-<p>rl build [-o DIR] Name.rl</p>
-<p>rl run Name [ARG …]</p>
-<p>rl test [-v] [-run PATTERN] [-timeout DURATION] [PATH …]</p>
-<p>rl vet [PATH …]</p>
-<p>rl fmt [-list] [-d] [PATH …]</p>
-<p>rl help [index | TOPIC]</p>
-<p>rl version</p>
-<p>rl license</p>
-<p>rl -h | -v | -l</p>
+<p>wil FILE.wil</p>
+<p>wil compile Name.wil</p>
+<p>wil build [-o DIR] Name.wil</p>
+<p>wil run Name [ARG …]</p>
+<p>wil test [-v] [-run PATTERN] [-timeout DURATION] [PATH …]</p>
+<p>wil vet [PATH …]</p>
+<p>wil fmt [-list] [-d] [PATH …]</p>
+<p>wil help [index | TOPIC]</p>
+<p>wil version</p>
+<p>wil license</p>
+<p>wil -h | -v | -l</p>
 <h1 id="description">DESCRIPTION</h1>
-<p>Compiles FILE.rl to WebAssembly and runs it with wazero. Nothing else
-needs to be installed.</p>
-<p>The program’s standard input, output and error are those of rl. Its
+<p>Compiles FILE.wil to WebAssembly and runs it with wazero. Nothing
+else needs to be installed.</p>
+<p>The program’s standard input, output and error are those of wil. Its
 first (read) reads <strong>all of standard input</strong>, so at a
 terminal it waits for end of file (Ctrl-D) before it gives the first
 item. A program that never reads does not wait.</p>
@@ -53,7 +53,7 @@ and everything else as eq? does. A program cannot redefine or set! any
 of these names.</p>
 <p>A program in modules is compiled, built and run with the verbs, and
 its source is tested, vetted and laid out with the others. Each verb has
-a page of its own: rl help VERB, or rl VERB -h.</p>
+a page of its own: wil help VERB, or wil VERB -h.</p>
 <dl>
 <dt>compile</dt>
 <dd>
@@ -69,15 +69,15 @@ run an application directory or a compiled module
 </dd>
 <dt>test</dt>
 <dd>
-run the tests in Name_test.rl files
+run the tests in Name_test.wil files
 </dd>
 <dt>vet</dt>
 <dd>
-report mistakes in .rl files that are very likely wrong
+report mistakes in .wil files that are very likely wrong
 </dd>
 <dt>fmt</dt>
 <dd>
-lay out .rl files in the one rl way
+lay out .wil files in the one wil way
 </dd>
 <dt>help</dt>
 <dd>
@@ -108,7 +108,7 @@ display the license
 </dd>
 </dl>
 <h1 id="exit-status">EXIT STATUS</h1>
-<p>For rl FILE.rl and <strong>run</strong>:</p>
+<p>For wil FILE.wil and <strong>run</strong>:</p>
 <dl>
 <dt>0</dt>
 <dd>
@@ -118,7 +118,7 @@ the program ran, or a module’s main called (Os.exit 0) under
 <dt>any code from 0 to 255</dt>
 <dd>
 a module’s main called (Os.exit CODE) under <strong>run</strong>; a bare
-program (FILE.rl with no module form) cannot import Os, so it cannot
+program (FILE.wil with no module form) cannot import Os, so it cannot
 choose its code
 </dd>
 <dt>1</dt>
@@ -136,7 +136,7 @@ import is missing, its files are out of step, or the module has no main
 </dd>
 <dt>66</dt>
 <dd>
-FILE.rl, or a compiled file for <strong>run</strong>, is missing or
+FILE.wil, or a compiled file for <strong>run</strong>, is missing or
 unreadable
 </dd>
 <dt>70</dt>
@@ -144,14 +144,14 @@ unreadable
 the compiled program could not be loaded
 </dd>
 </dl>
-<p>Each verb’s page gives its own codes; rl-exit-status(7) has them
+<p>Each verb’s page gives its own codes; wil-exit-status(7) has them
 all.</p>
 <h1 id="see-also">SEE ALSO</h1>
-<p>rl-compile(1), rl-build(1), rl-run(1), rl-test(1), rl-vet(1),
-rl-fmt(1), rl-imports(7), rl-modules(7), rl-exit-status(7)</p>
+<p>wil-compile(1), wil-build(1), wil-run(1), wil-test(1), wil-vet(1),
+wil-fmt(1), wil-imports(7), wil-modules(7), wil-exit-status(7)</p>
 </section>
 <footer>
-<p>rl. This page is also published as <a href="rl.1.md">Markdown</a>.</p>
+<p>wil. This page is also published as <a href="wil.1.md">Markdown</a>.</p>
 </footer>
 </body>
 </html>

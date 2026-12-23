@@ -1,30 +1,30 @@
 ---
-title: rl-build
+title: wil-build
 section: 1
 header: user manual
-footer: version 0.0.1 78f9d00
+footer: version 0.0.1 b442be7
 date: 2026-12-21
 author: R. S. Doiel
 ---
 
 # NAME
 
-rl-build - write an application directory for a module that has a main
+wil-build - write an application directory for a module that has a main
 
 # SYNOPSIS
 
-rl build [-o DIR] Name.rl
+wil build [-o DIR] Name.wil
 
 # DESCRIPTION
 
 **build** takes a module that has a main and writes an application directory:
 the module's Name.wasm and Name.symb, the files of every module it imports, and
-an rl.imports that maps each module to the directory itself and names the entry
-module in an (app ...) form, with the rl version and the time built.
+a wil.imports that maps each module to the directory itself and names the entry
+module in an (app ...) form, with the wil version and the time built.
 
 Without -o the directory is named for the source, in the current directory. A
 directory that **build** did not make, and that is not empty, is refused. A
-bare program (no module form) is run with rl FILE.rl and cannot be
+bare program (no module form) is run with wil FILE.wil and cannot be
 built.
 
 # OPTIONS
@@ -48,11 +48,11 @@ built.
   module has no main, or the directory is refused
 
 66
-: Name.rl is missing or unreadable
+: Name.wil is missing or unreadable
 
 70
 : the directory could not be written
 
 # SEE ALSO
 
-rl(1), rl-run(1), rl-imports(7)
+wil(1), wil-run(1), wil-imports(7)
